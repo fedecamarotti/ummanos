@@ -1,0 +1,1852 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>/* iPhone: evita el zoom automático al tocar un campo (que deja menús y botones fuera de pantalla); se puede seguir haciendo zoom con los dedos */
+if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
+  var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
+}</script>
+<link rel="manifest" href="/manifest.webmanifest?v=202611151245">
+<link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=2">
+<meta name="theme-color" content="#fffcf5">
+<title>ummana</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="preload" as="image" href="caja/images/logo.png">
+<style id="ummLoaderCss">
+#ummLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f8f3e8,#efe3c4);transition:opacity .45s ease,visibility .45s ease;}
+#ummLoader .ul-logo{position:relative;width:min(58vw,260px);}
+#ummLoader .ul-logo img{display:block;width:100%;height:auto;}
+#ummLoader .ul-base{filter:brightness(0) invert(1) drop-shadow(0 1px 6px rgba(150,130,90,.18));}
+#ummLoader .ul-fill{position:absolute;inset:0;clip-path:inset(0 100% 0 0);animation:ulLlenar 1.9s cubic-bezier(.45,.05,.35,1) infinite;}
+@keyframes ulLlenar{0%{clip-path:inset(0 100% 0 0)}65%,85%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0);opacity:.0}}
+body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
+</style>
+<style>
+ *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+ body {
+ font-family: 'Montserrat', sans-serif;
+ background: #fffcf5;
+ min-height: 100vh;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ }
+ #login-screen {
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ gap: 40px;
+ animation: fadeIn 0.8s ease both;
+ }
+ #login-screen img { height: clamp(2.8rem, 8vw, 5.5rem); width: auto; filter: brightness(0) saturate(100%) invert(18%) sepia(5%) saturate(500%) hue-rotate(10deg) brightness(95%); }
+ #login-form {
+ display: flex;
+ flex-direction: column;
+ gap: 14px;
+ width: 260px;
+ }
+ #login-form input {
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.8rem;
+ font-weight: 400;
+ letter-spacing: 0.08em;
+ padding: 12px 16px;
+ border: 1px solid #e6dbc2;
+ border-radius: 2px;
+ background: #fffcf5;
+ color: #111;
+ outline: none;
+ transition: border-color 0.25s;
+ }
+ #login-form input::placeholder { color: #888; }
+ #login-form input:focus { border-color: #777; }
+ #login-form button {
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.7rem;
+ font-weight: 400;
+ letter-spacing: 0.15em;
+ text-transform: lowercase;
+ padding: 12px 16px;
+ background: #e6d8b6;
+ color: #3a2f1c;
+ border: none;
+ border-radius: 2px;
+ cursor: pointer;
+ margin-top: 4px;
+ transition: background 0.2s, transform 0.15s;
+ }
+ #login-form button:hover { background: #dccba3; }
+ #login-form button:active { transform: scale(0.98); }
+ #error-msg {
+ font-size: 0.72rem;
+ letter-spacing: 0.06em;
+ color: #9a3030;
+ text-align: center;
+ min-height: 1rem;
+ opacity: 0;
+ transition: opacity 0.3s;
+ }
+ #error-msg.visible { opacity: 1; }
+ #admin-screen {
+ display: none;
+ flex-direction: column;
+ align-items: center;
+ width: 100%;
+ min-height: 100vh;
+ padding: 60px 40px 80px;
+ animation: fadeIn 0.8s ease both;
+ }
+ #admin-screen img { height: clamp(1.6rem, 4vw, 2.2rem); width: auto; margin-bottom: 48px; filter: brightness(0) saturate(100%) invert(18%) sepia(5%) saturate(500%) hue-rotate(10deg) brightness(95%); }
+ .admin-list {
+ width: 100%;
+ max-width: 640px;
+ display: flex;
+ flex-direction: column;
+ gap: 10px;
+ }
+ .admin-item {
+ padding: 18px 22px;
+ border: 1px solid #e6dbc2;
+ border-radius: 3px;
+ background: #fffcf5;
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.72rem;
+ font-weight: 500;
+ letter-spacing: 0.14em;
+ color: #222;
+ cursor: pointer;
+ transition: background 0.2s;
+ }
+ .admin-item:hover { background: #f6f0de; }
+ .admin-list .acc-item { border: 1px solid #e6dbc2; border-radius: 3px; overflow: hidden; }
+ .admin-list .acc-header {
+ width: 100%;
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ padding: 18px 22px;
+ background: #fffcf5;
+ border: none;
+ cursor: pointer;
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.72rem;
+ font-weight: 500;
+ letter-spacing: 0.14em;
+ color: #222;
+ text-align: left;
+ transition: background 0.2s;
+ }
+ .admin-list .acc-header:hover { background: #f6f0de; }
+ .admin-list .acc-body { background: #f6f0de; }
+ .admin-list .acc-body ul li { display: flex; align-items: center; justify-content: space-between; padding: 11px 22px; border-bottom: 1px solid rgba(0,0,0,0.04); }
+ .admin-list .acc-body ul li:last-child { border-bottom: none; }
+ .admin-list .file-name { font-family: 'Montserrat', sans-serif; font-size: 0.72rem; font-weight: 400; letter-spacing: 0.1em; color: #333; }
+ .charts-grid {
+ width: 100%;
+ max-width: 882px;
+ display: flex;
+ flex-direction: column;
+ gap: 22px;
+ }
+ .chart-card {
+ border: 1px solid #e6dbc2;
+ border-radius: 3px;
+ background: #fffcf5;
+ padding: 25px 27px;
+ }
+ .chart-card-header {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ cursor: pointer;
+ user-select: none;
+ -webkit-tap-highlight-color: transparent;
+ }
+ .chart-card.open .chart-card-header { margin-bottom: 16px; }
+ .chart-card-header-right {
+ display: flex;
+ align-items: center;
+ gap: 13px;
+ }
+ .chart-arrow {
+ width: 16px;
+ height: 16px;
+ color: #777;
+ transition: transform 0.25s ease;
+ flex-shrink: 0;
+ }
+ .chart-card.open .chart-arrow { transform: rotate(180deg); }
+ .chart-title {
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.79rem;
+ font-weight: 500;
+ letter-spacing: 0.14em;
+ color: #222;
+ }
+ .btn-edit {
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.63rem;
+ font-weight: 500;
+ letter-spacing: 0.1em;
+ padding: 8px 14px;
+ border-radius: 2px;
+ border: 1px solid #d8c69c;
+ background: transparent;
+ color: #3a3a38;
+ cursor: pointer;
+ transition: background 0.2s, color 0.2s;
+ }
+ .btn-edit:hover { background: #e6d8b6; color: #3a2f1c; }
+ .chart-body { position: relative; display: none; }
+ .chart-card.open .chart-body { display: block; }
+ .chart-svg { width: 100%; height: auto; display: block; }
+ .chart-empty {
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.7rem;
+ letter-spacing: 0.06em;
+ color: #999;
+ text-align: center;
+ padding: 45px 0;
+ }
+ .chart-legend {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 11px 20px;
+ justify-content: center;
+ margin-top: 13px;
+ }
+ .chart-legend-item {
+ display: flex;
+ align-items: center;
+ gap: 6px;
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.65rem;
+ letter-spacing: 0.08em;
+ color: #555;
+ }
+ .chart-legend-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+ @media (max-width: 600px) {
+ .charts-grid { gap: 14px; }
+ .chart-card { padding: 15px 14px; border-radius: 4px; }
+ .chart-card.open .chart-card-header { margin-bottom: 10px; }
+ .chart-card-header-right { gap: 8px; }
+ .chart-arrow { width: 13px; height: 13px; }
+ .chart-title { font-size: 0.6rem; letter-spacing: 0.09em; }
+ .btn-edit { font-size: 0.52rem; padding: 6px 10px; letter-spacing: 0.06em; }
+ .chart-empty { font-size: 0.6rem; padding: 30px 0; }
+ .chart-legend { gap: 6px 12px; margin-top: 9px; }
+ .chart-legend-item { font-size: 0.54rem; gap: 4px; letter-spacing: 0.04em; }
+ .chart-legend-dot { width: 7px; height: 7px; }
+ .chart-modal { max-width: 88vw; padding: 22px 18px; }
+ .chart-modal-title { font-size: 0.62rem; }
+ .chart-field label { font-size: 0.52rem; }
+ .chart-field select, .chart-field input { font-size: 0.7rem; padding: 8px 10px; }
+ .pie-edit-row select { font-size: 0.62rem; padding: 7px 8px; }
+ .pie-edit-row input { font-size: 0.68rem; width: 66px; padding: 7px 8px; }
+ .pie-row-add { font-size: 0.56rem; padding: 8px; }
+ .pie-month-select { font-size: 0.58rem; padding: 6px 10px; }
+ }
+ .chart-modal-overlay {
+ display: none;
+ position: fixed;
+ inset: 0;
+ background: rgba(0,0,0,0.55);
+ z-index: 1000;
+ align-items: center;
+ justify-content: center;
+ padding: 24px;
+ }
+ .chart-modal-overlay.open { display: flex; }
+ .chart-modal {
+ background: #fffcf5;
+ border-radius: 4px;
+ padding: 30px 28px;
+ width: 100%;
+ max-width: 340px;
+ display: flex;
+ flex-direction: column;
+ gap: 16px;
+ animation: fadeIn 0.25s ease both;
+ }
+ .chart-modal-title {
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.72rem;
+ font-weight: 500;
+ letter-spacing: 0.14em;
+ color: #222;
+ text-align: center;
+ margin-bottom: 4px;
+ }
+ .chart-modal-row { display: flex; gap: 10px; }
+ .chart-field { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+ .chart-field label {
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.6rem;
+ font-weight: 500;
+ letter-spacing: 0.1em;
+ color: #777;
+ text-transform: uppercase;
+ }
+ .chart-field select, .chart-field input {
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.78rem;
+ padding: 10px 12px;
+ border: 1px solid #e6dbc2;
+ border-radius: 2px;
+ background: #fff;
+ color: #111;
+ outline: none;
+ transition: border-color 0.2s;
+ }
+ .chart-field select:focus, .chart-field input:focus { border-color: #777; }
+ .chart-modal-actions { display: flex; gap: 10px; margin-top: 6px; }
+ .chart-modal-actions button {
+ flex: 1;
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.68rem;
+ font-weight: 500;
+ letter-spacing: 0.1em;
+ padding: 11px 14px;
+ border-radius: 2px;
+ cursor: pointer;
+ border: none;
+ transition: opacity 0.2s;
+ }
+ .btn-cancel { background: #f0e8cf; color: #3a3a38; }
+ .btn-save { background: #e6d8b6; color: #3a2f1c; }
+ .chart-modal-actions button:hover { opacity: 0.8; }
+ .chart-modal-status {
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.65rem;
+ letter-spacing: 0.06em;
+ color: #9a3030;
+ text-align: center;
+ min-height: 0.9rem;
+ }
+ .pie-edit-row {
+ display: flex;
+ gap: 8px;
+ align-items: center;
+ margin-bottom: 8px;
+ }
+ .pie-edit-row select {
+ flex: 1;
+ min-width: 0;
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.72rem;
+ padding: 9px 10px;
+ border: 1px solid #e6dbc2;
+ border-radius: 2px;
+ background: #fff;
+ color: #111;
+ outline: none;
+ }
+ .pie-edit-row input {
+ width: 80px;
+ flex-shrink: 0;
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.78rem;
+ padding: 9px 10px;
+ border: 1px solid #e6dbc2;
+ border-radius: 2px;
+ background: #fff;
+ color: #111;
+ outline: none;
+ }
+ .pie-row-remove {
+ flex-shrink: 0;
+ width: 28px;
+ height: 28px;
+ border-radius: 2px;
+ border: 1px solid #e6dbc2;
+ background: transparent;
+ color: #9a3030;
+ font-size: 0.9rem;
+ line-height: 1;
+ cursor: pointer;
+ }
+ .pie-row-remove:hover { background: #f4e5e5; }
+ .pie-row-add {
+ width: 100%;
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.66rem;
+ font-weight: 500;
+ letter-spacing: 0.08em;
+ padding: 10px;
+ margin-top: 2px;
+ border-radius: 2px;
+ border: 1px dashed #b0a89c;
+ background: transparent;
+ color: #555;
+ cursor: pointer;
+ transition: background 0.2s;
+ }
+ .pie-row-add:hover { background: #f6f0de; }
+ .pie-month-selector { display: flex; justify-content: center; margin-bottom: 12px; }
+ .pie-month-select {
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.68rem;
+ letter-spacing: 0.06em;
+ padding: 8px 12px;
+ border: 1px solid #e6dbc2;
+ border-radius: 2px;
+ background: #fff;
+ color: #333;
+ outline: none;
+ }
+ #img-modal {
+ display: none;
+ position: fixed;
+ inset: 0;
+ background: rgba(0,0,0,0.82);
+ z-index: 1000;
+ align-items: center;
+ justify-content: center;
+ flex-direction: column;
+ padding: 24px;
+ }
+ #img-modal.open { display: flex; }
+ #img-modal-inner {
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ gap: 20px;
+ max-width: 95vw;
+ max-height: 90vh;
+ }
+ #img-modal-img {
+ max-width: 100%;
+ max-height: 78vh;
+ object-fit: contain;
+ border-radius: 3px;
+ filter: none;
+ }
+ #img-modal button {
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.7rem;
+ letter-spacing: 0.14em;
+ color: rgba(255,255,255,0.7);
+ background: none;
+ border: 1px solid rgba(255,255,255,0.3);
+ border-radius: 2px;
+ padding: 8px 24px;
+ cursor: pointer;
+ transition: color 0.2s, border-color 0.2s;
+ }
+ #img-modal button:hover { color: #fff; border-color: rgba(255,255,255,0.8); }
+ #pro-screen {
+ display: none;
+ flex-direction: column;
+ align-items: center;
+ width: 100%;
+ min-height: 100vh;
+ padding: 60px 20px 80px;
+ animation: fadeIn 0.8s ease both;
+ }
+ #pro-screen img { height: clamp(1.6rem, 4vw, 2.2rem); width: auto; margin-bottom: 36px; filter: brightness(0) saturate(100%) invert(18%) sepia(5%) saturate(500%) hue-rotate(10deg) brightness(95%); }
+ .quick-links {
+ width: 100%;
+ max-width: 640px;
+ display: flex;
+ flex-direction: column;
+ gap: 4px;
+ margin-bottom: 28px;
+ }
+ .quick-links a {
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.8rem;
+ font-weight: 400;
+ letter-spacing: 0.1em;
+ color: #3a3a38;
+ text-decoration: none;
+ padding: 10px 4px;
+ border-bottom: 1px solid #e6dbc2;
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ transition: color 0.2s, padding-left 0.2s;
+ }
+ .quick-links a:first-child { border-top: 1px solid #e6dbc2; }
+ .quick-links a::after {
+ content: '↗';
+ font-size: 0.7rem;
+ opacity: 0.35;
+ }
+ .quick-links a:hover {
+ color: #111;
+ padding-left: 6px;
+ }
+ .info-section {
+ width: 100%;
+ max-width: 640px;
+ margin-bottom: 32px;
+ border: 1px solid #e6dbc2;
+ border-radius: 3px;
+ overflow: hidden;
+ }
+ .info-title {
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.68rem;
+ font-weight: 500;
+ letter-spacing: 0.14em;
+ color: #222;
+ padding: 14px 22px 10px;
+ background: #fffcf5;
+ }
+ .info-link {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ padding: 11px 22px;
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.78rem;
+ font-weight: 400;
+ letter-spacing: 0.05em;
+ color: #3a3a38;
+ text-decoration: none;
+ background: #f6f0de;
+ border-top: 1px solid #e6dbc2;
+ transition: background 0.15s, color 0.15s;
+ }
+ .info-link::after { content: '↗'; font-size: 0.7rem; opacity: 0.4; }
+ .info-link:hover { background: #f0e8cf; color: #111; }
+ .accordion-wrap {
+ display: flex;
+ flex-direction: column;
+ gap: 10px;
+ }
+ .acc-item { border: 1px solid #e6dbc2; border-radius: 3px; overflow: hidden; }
+ .acc-header {
+ width: 100%;
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ padding: 18px 22px;
+ background: #fffcf5;
+ border: none;
+ cursor: pointer;
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.72rem;
+ font-weight: 500;
+ letter-spacing: 0.14em;
+ color: #222;
+ text-align: left;
+ transition: background 0.2s;
+ }
+ .acc-header:hover { background: #f6f0de; }
+ .acc-arrow { width: 14px; height: 14px; flex-shrink: 0; transition: transform 0.3s ease; }
+ .acc-item.open .acc-arrow { transform: rotate(180deg); }
+ .acc-body {
+ max-height: 0;
+ overflow: hidden;
+ transition: max-height 0.4s ease;
+ background: #f6f0de;
+ }
+ .acc-item.open .acc-body { max-height: 1400px; border-top: 1px solid #e6dbc2; }
+ .acc-body ul { list-style: none; padding: 8px 0; }
+ .acc-subtitle {
+ padding: 10px 22px 4px;
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.6rem;
+ font-weight: 500;
+ letter-spacing: 0.16em;
+ color: #999;
+ text-transform: uppercase;
+ border-bottom: none !important;
+ }
+ .acc-body ul li {
+ display: flex;
+ align-items: center;
+ border-bottom: 1px solid rgba(0,0,0,0.04);
+ }
+ .acc-body ul li:last-child { border-bottom: none; }
+ .file-name {
+ flex: 1;
+ display: flex;
+ align-items: center;
+ gap: 10px;
+ padding: 11px 12px 11px 22px;
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.75rem;
+ font-weight: 400;
+ letter-spacing: 0.04em;
+ color: #333;
+ }
+ .file-name svg { flex-shrink: 0; opacity: 0.6; }
+ .file-actions {
+ display: flex;
+ align-items: center;
+ gap: 5px;
+ padding: 0 14px 0 0;
+ flex-shrink: 0;
+ }
+ .btn-ver, .btn-dl, .btn-open {
+ display: inline-flex;
+ align-items: center;
+ gap: 4px;
+ padding: 5px 9px;
+ border-radius: 2px;
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.6rem;
+ font-weight: 500;
+ letter-spacing: 0.08em;
+ text-decoration: none;
+ white-space: nowrap;
+ transition: opacity 0.2s;
+ border: none;
+ cursor: pointer;
+ }
+ .btn-ver { background: #7a7a72; color: #fff; }
+ .btn-dl { background: #e6d8b6; color: #3a2f1c; }
+ .btn-open { background: #e6d8b6; color: #3a2f1c; }
+ .btn-ver:hover, .btn-dl:hover, .btn-open:hover { opacity: 0.75; }
+ #logout-btn {
+ position: fixed;
+ top: 22px;
+ right: 24px;
+ font-family: 'Montserrat', sans-serif;
+ font-size: 0.65rem;
+ letter-spacing: 0.12em;
+ color: #555;
+ background: none;
+ border: none;
+ cursor: pointer;
+ opacity: 0.4;
+ display: none;
+ transition: opacity 0.2s;
+ }
+ #logout-btn:hover { opacity: 0.9; }
+ #home-btn {
+ position: fixed; top: 22px; left: 24px;
+ font-family: 'Montserrat', sans-serif; font-size: 0.65rem; letter-spacing: 0.12em;
+ color: #555; background: none; border: none; cursor: pointer; opacity: 0.4;
+ display: none; transition: opacity 0.2s;
+ }
+ #home-btn:hover { opacity: 0.9; }
+ #home-screen {
+ display: none; flex-direction: column; align-items: center; gap: 40px;
+ animation: fadeIn 0.8s ease both;
+ }
+ #home-screen img { height: clamp(2.8rem, 8vw, 5.5rem); width: auto; filter: brightness(0) saturate(100%) invert(18%) sepia(5%) saturate(500%) hue-rotate(10deg) brightness(95%); }
+ #home-hola { font-size: 0.72rem; letter-spacing: 0.12em; color: #777; text-transform: lowercase; margin-top: -22px; }
+ .home-botones { display: flex; flex-direction: column; gap: 12px; width: 260px; }
+ .home-botones button, .home-botones a {
+ font-family: 'Montserrat', sans-serif; font-size: 0.7rem; font-weight: 400; letter-spacing: 0.15em;
+ text-transform: lowercase; padding: 14px 16px; background: #e6d8b6; color: #3a2f1c;
+ border: none; border-radius: 2px; cursor: pointer; text-align: center; text-decoration: none;
+ transition: background 0.2s, transform 0.15s;
+ }
+ .home-botones button:hover, .home-botones a:hover { background: #dccba3; }
+ .home-botones button:active, .home-botones a:active { transform: scale(0.98); }
+ @keyframes fadeIn {
+ from { opacity: 0; transform: translateY(10px); }
+ to { opacity: 1; transform: translateY(0); }
+ }
+
+ /* ---------- Paleta y login de la caja ---------- */
+ body { background: linear-gradient(135deg, #f8f3e8, #efe3c4) fixed; color: #24262b; }
+ .btn-ver { background: #f0e8cf !important; color: #3a2f1c !important; }
+ .btn-ver:hover { background: #e6d8b6 !important; }
+ #login-screen {
+ position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+ gap: 0; padding: 16px; background: linear-gradient(135deg, #f8f3e8, #efe3c4); animation: none;
+ }
+ .login-card {
+ background: #fffcf5; border: 1px solid #e6dbc2; border-radius: 16px;
+ padding: 36px 34px; width: 100%; max-width: 360px; box-shadow: 0 12px 40px rgba(20,20,30,0.08);
+ animation: fadeIn 0.6s ease both;
+ }
+ .login-logo { height: 40px; display: block; margin: 0 auto 10px; filter: none !important; }
+ .login-sub { font-size: 12px; color: #9c9179; margin-bottom: 22px; text-align: center; }
+ .login-field { margin-bottom: 14px; }
+ .login-field label { display: block; font-size: 11px; font-weight: 600; color: #9c9179; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.3px; }
+ .login-field input {
+ width: 100%; padding: 10px 12px; border: 1px solid #e6dbc2; border-radius: 8px;
+ font-family: 'Montserrat', sans-serif; font-size: 13px; color: #24262b; background: #fdfbf2; outline: none;
+ }
+ .login-field input:focus { border-color: #c9b183; background: #fffcf5; }
+ .login-btn, .home-botones button, .home-botones a {
+ display: block; width: 100%; padding: 11px; margin-top: 6px; border: 1px solid #d8c69c; border-radius: 8px;
+ background: #e6d8b6; color: #3a2f1c; font-family: 'Montserrat', sans-serif; font-size: 13px; font-weight: 600;
+ letter-spacing: 0; text-transform: none; text-align: center; text-decoration: none; cursor: pointer;
+ transition: background 0.2s, transform 0.15s;
+ }
+ .login-btn:hover, .home-botones button:hover, .home-botones a:hover { background: #dccba3; }
+ .login-btn:active, .home-botones button:active, .home-botones a:active { transform: scale(0.98); }
+ #error-msg {
+ display: none; opacity: 1; min-height: 0; text-align: left; letter-spacing: 0;
+ background: #fdeeee; border: 1px solid #f3d3d3; color: #a13a3a; font-size: 11.5px;
+ padding: 9px 12px; border-radius: 8px; margin: 0 0 14px;
+ }
+ #error-msg.visible { display: block; }
+ body.cargando #login-screen { display: none; }
+ #home-screen { gap: 0; }
+ #home-screen .login-card { text-align: center; }
+ #home-hola { margin: 0 0 18px; font-size: 13px; letter-spacing: 0; text-transform: none; color: #9c9179; }
+ .home-botones { width: 100%; gap: 10px; }
+ .home-botones { gap: 12px; }
+ #home-screen .login-card { width: min(360px, calc(100vw - 32px)); }
+ .home-botones button, .home-botones a {
+ position: relative; display: block; width: 100%; margin: 0; padding: 18px 44px;
+ background: #fff; border: 1px solid #e6dbc2; border-radius: 14px; color: #3a2f1c;
+ font-family: 'Montserrat', sans-serif; font-size: 13px; font-weight: 400; letter-spacing: .16em; text-transform: uppercase; text-align: center;
+ transition: transform .25s, box-shadow .25s, border-color .25s, color .25s;
+ }
+ .home-botones button::after, .home-botones a::after {
+ content: ''; position: absolute; right: 18px; top: 50%; width: 16px; height: 16px; margin-top: -8px; background: #cbbf9f;
+ -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;
+ mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;
+ transition: background .25s, transform .25s;
+ }
+ .home-botones button:hover, .home-botones a:hover { background: #fff; color: #6f7f5e; border-color: rgba(111,127,94,.4); transform: translateY(-3px); box-shadow: 0 12px 26px rgba(111,127,94,.2); }
+ .home-botones button:hover::after, .home-botones a:hover::after { background: #6f7f5e; transform: translateX(3px); }
+ .home-botones button:active, .home-botones a:active { transform: translateY(-1px); }
+</style>
+</head>
+<body id="body" class="cargando">
+<div id="ummLoader" aria-hidden="true"><div class="ul-logo"><img class="ul-base" src="caja/images/logo.png" alt=""><img class="ul-fill" src="caja/images/logo.png" alt=""></div></div>
+<svg style="display:none"><defs>
+<symbol id="ico-sheet" viewBox="0 0 24 24" width="14" height="14"><rect fill="none" stroke="currentColor" stroke-width="2" x="3" y="3" width="18" height="18" rx="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M3 9h18M9 21V9"/></symbol><symbol id="ico-pdf" viewBox="0 0 24 24" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="2" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline fill="none" stroke="currentColor" stroke-width="2" points="14 2 14 8 20 8"/></symbol>
+<symbol id="ico-eye" viewBox="0 0 24 24" width="10" height="10"><path fill="none" stroke="currentColor" stroke-width="2" d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle fill="none" stroke="currentColor" stroke-width="2" cx="12" cy="12" r="3"/></symbol>
+<symbol id="ico-dl" viewBox="0 0 24 24" width="10" height="10"><path fill="none" stroke="currentColor" stroke-width="2.5" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline fill="none" stroke="currentColor" stroke-width="2.5" points="7 10 12 15 17 10"/><line fill="none" stroke="currentColor" stroke-width="2.5" x1="12" y1="15" x2="12" y2="3"/></symbol>
+</defs></svg>
+<!-- LOGIN --><div id="login-screen"><div class="login-card"><img src="caja/images/logo.png" alt="Ummana" class="login-logo" /><div class="login-sub">Ingresá con tu usuario para continuar</div><p id="error-msg">Usuario o contraseña incorrectos.</p><div class="login-field"><label for="username">Email</label><input type="email" id="username" autocomplete="username" /></div><div class="login-field"><label for="password">Contraseña</label><input type="password" id="password" autocomplete="current-password" /></div><button class="login-btn" onclick="handleLogin()">Ingresar</button></div></div><!-- INICIO (usuarios personales) --><div id="home-screen"><div class="login-card"><img src="caja/images/logo.png" alt="Ummana" class="login-logo" /><p id="home-hola">Hola</p><div class="home-botones"><button onclick="irGlosario()">Glosario</button><a id="home-caja" href="caja/">Caja diaria</a><a id="home-sueros" href="caja/">Sueroterapia</a></div></div></div><!-- ADMIN -->
+<div id="admin-screen"><img src="image/logoummanabc.png" alt="ummana" /><div class="charts-grid" id="charts-grid">
+<div class="chart-card" data-chart-id="renta">
+<div class="chart-card-header" onclick="toggleChartCard(this)"><h3 class="chart-title">RENTA</h3><div class="chart-card-header-right"><button class="btn-edit" onclick="event.stopPropagation(); openChartEditor('renta')">editar</button><svg class="chart-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div></div>
+<div class="chart-body">
+<svg class="chart-svg" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid meet"></svg>
+<p class="chart-empty">Todavía no hay datos cargados.</p>
+<div class="chart-legend"></div>
+</div>
+</div>
+<div class="chart-card" data-chart-id="sueroterapiaPacientes">
+<div class="chart-card-header" onclick="toggleChartCard(this)"><h3 class="chart-title">SUEROTERAPIA PACIENTES</h3><div class="chart-card-header-right"><button class="btn-edit" onclick="event.stopPropagation(); openChartEditor('sueroterapiaPacientes')">editar</button><svg class="chart-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div></div>
+<div class="chart-body">
+<svg class="chart-svg" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid meet"></svg>
+<p class="chart-empty">Todavía no hay datos cargados.</p>
+<div class="chart-legend"></div>
+</div>
+</div>
+<div class="chart-card" data-chart-id="sueroterapiaRenta">
+<div class="chart-card-header" onclick="toggleChartCard(this)"><h3 class="chart-title">SUEROTERAPIA RENTA</h3><div class="chart-card-header-right"><button class="btn-edit" onclick="event.stopPropagation(); openChartEditor('sueroterapiaRenta')">editar</button><svg class="chart-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div></div>
+<div class="chart-body">
+<svg class="chart-svg" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid meet"></svg>
+<p class="chart-empty">Todavía no hay datos cargados.</p>
+<div class="chart-legend"></div>
+</div>
+</div>
+<div class="chart-card" data-chart-id="totalClasesPrueba">
+<div class="chart-card-header" onclick="toggleChartCard(this)"><h3 class="chart-title">TOTAL CLASES DE PRUEBA</h3><div class="chart-card-header-right"><button class="btn-edit" onclick="event.stopPropagation(); openChartEditor('totalClasesPrueba')">editar</button><svg class="chart-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div></div>
+<div class="chart-body">
+<svg class="chart-svg" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid meet"></svg>
+<p class="chart-empty">Todavía no hay datos cargados.</p>
+<div class="chart-legend"></div>
+</div>
+</div>
+<div class="chart-card" data-chart-id="clasesVendidasPorEstilo">
+<div class="chart-card-header" onclick="toggleChartCard(this)"><h3 class="chart-title">CLASES VENDIDAS POR ESTILO</h3><div class="chart-card-header-right"><button class="btn-edit" onclick="event.stopPropagation(); openChartEditor('clasesVendidasPorEstilo')">editar</button><svg class="chart-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div></div>
+<div class="chart-body">
+<svg class="chart-svg" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid meet"></svg>
+<p class="chart-empty">Todavía no hay datos cargados.</p>
+<div class="chart-legend"></div>
+</div>
+</div>
+<div class="chart-card" data-chart-id="ingresoInversionPautas">
+<div class="chart-card-header" onclick="toggleChartCard(this)"><h3 class="chart-title">INGRESO / INVERSIÓN PAUTAS</h3><div class="chart-card-header-right"><button class="btn-edit" onclick="event.stopPropagation(); openChartEditor('ingresoInversionPautas')">editar</button><svg class="chart-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div></div>
+<div class="chart-body">
+<svg class="chart-svg" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid meet"></svg>
+<p class="chart-empty">Todavía no hay datos cargados.</p>
+<div class="chart-legend"></div>
+</div>
+</div>
+<div class="chart-card" data-chart-id="detalleIngresoPautas">
+<div class="chart-card-header" onclick="toggleChartCard(this)"><h3 class="chart-title">DETALLE INGRESO POR PAUTAS</h3><div class="chart-card-header-right"><button class="btn-edit" onclick="event.stopPropagation(); openChartEditor('detalleIngresoPautas')">editar</button><svg class="chart-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div></div>
+<div class="chart-body">
+<div class="pie-month-selector"><select class="pie-month-select" onchange="onPieMonthChange('detalleIngresoPautas', this.value)"></select></div>
+<svg class="chart-svg" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid meet"></svg>
+<p class="chart-empty">Todavía no hay datos cargados.</p>
+<div class="chart-legend"></div>
+</div>
+</div>
+</div>
+</div><!-- MODAL EDICIÓN DE GRÁFICOS -->
+<div id="chart-edit-modal" class="chart-modal-overlay" onclick="closeChartEditor(event)">
+<div class="chart-modal" onclick="event.stopPropagation()">
+<p class="chart-modal-title" id="chart-modal-title">SUEROTERAPIA PACIENTES</p>
+<div class="chart-modal-row">
+<div class="chart-field"><label>año</label><select id="chart-year"></select></div>
+<div class="chart-field"><label>mes</label><select id="chart-month"></select></div>
+</div>
+<div id="chart-modal-fields"></div>
+<p class="chart-modal-status" id="chart-modal-status"></p>
+<div class="chart-modal-actions"><button class="btn-cancel" onclick="closeChartEditor()">cancelar</button><button class="btn-save" onclick="saveChartEntry()">guardar</button></div>
+</div>
+</div><!-- MODAL -->
+<div id="img-modal" onclick="closeModal()"><div id="img-modal-inner" onclick="event.stopPropagation()"><img id="img-modal-img" src="" alt="" /><button onclick="closeModal()">cerrar</button></div>
+</div><!-- PROFESIONALES --><div id="pro-screen"><img src="image/logoummanabc.png" alt="ummana" /><div class="info-section"><p class="info-title">INFORMACIÓN IMPORTANTE PARA PROFESIONALES</p><a class="info-link" href="planillas/Guia-de-evolucion-en-Dr-App.pdf" target="_blank">Guía de evolución en Dr.App</a><a class="info-link" href="planillas/Orden-de-consultorios-e-insumos.pdf" target="_blank">Orden de consultorios e insumos</a><a class="info-link" href="planillas/Procedimiento-institucional-jornadas-y-talleres.pdf" target="_blank">Procedimiento institucional: Organización y liquidación de jornadas y talleres</a></div><div class="accordion-wrap"><!-- PLANILLAS GENERALES --><div class="acc-item"><button class="acc-header" onclick="toggleAcc(this)">PLANILLAS GENERALES<svg class="acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><div class="acc-body"><ul><li><span class="file-name"><svg width="18" height="18"><use href="#ico-sheet"/></svg>Planilla de derivación</span><div class="file-actions"><a class="btn-open" href="https://docs.google.com/spreadsheets/d/13TBCoaNd9KLnsB5828kBcVkD1iIeMe9k/edit?gid=584419732#gid=584419732" target="_blank">abrir planilla</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-sheet"/></svg>Planilla para redes</span><div class="file-actions"><a class="btn-open" href="https://docs.google.com/spreadsheets/d/1ITi1AkMb2qAuoiSPFj2Qb7UzoUzzk6MBtN3-y49pV0Q/edit?gid=0#gid=0" target="_blank">abrir planilla</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Sueroterapia modalidades e insumos</span><div class="file-actions"><a class="btn-ver" href="planillas/Sueroterapia-modalidades-de-tratamiento-e-insumos.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Sueroterapia-modalidades-de-tratamiento-e-insumos.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Vademécum magistral</span><div class="file-actions"><a class="btn-ver" href="planillas/Vademecum-magistral.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Vademecum-magistral.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li></ul></div></div><!-- ACTIVIDAD FÍSICA --><div class="acc-item"><button class="acc-header" onclick="toggleAcc(this)">ACTIVIDAD FÍSICA<svg class="acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><div class="acc-body"><ul><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Actividad física para la mujer sana</span><div class="file-actions"><a class="btn-ver" href="planillas/Actividad-fisica-para-mujeres-sanas.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Actividad-fisica-para-mujeres-sanas.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Actividad física recomendada para la estimulación vagal</span><div class="file-actions"><a class="btn-ver" href="planillas/Actividad-fisica-recomendada-para-la-estimulacion-vagal.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Actividad-fisica-recomendada-para-la-estimulacion-vagal.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li></ul></div></div><!-- COSMETOLOGÍA --><div class="acc-item"><button class="acc-header" onclick="toggleAcc(this)">COSMETOLOGÍA<svg class="acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><div class="acc-body"><ul><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Indicaciones post microneedling</span><div class="file-actions"><a class="btn-ver" href="planillas/Microneedling-cuidados-post-tratamiento.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Microneedling-cuidados-post-tratamiento.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Indicaciones post peeling</span><div class="file-actions"><a class="btn-ver" href="planillas/Peeling-cuidados-post-tratamiento.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Peeling-cuidados-post-tratamiento.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Indicaciones post radiofrecuencia Endymed</span><div class="file-actions"><a class="btn-ver" href="planillas/Radiofrecuencia-cuidados-post-tratamiento.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Radiofrecuencia-cuidados-post-tratamiento.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Método de trabajo</span><div class="file-actions"><a class="btn-ver" href="planillas/Cosmetologia-metodo-de-trabajo.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Cosmetologia-metodo-de-trabajo.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li></ul></div></div><!-- DERMATOLOGÍA Y ESTÉTICA --><div class="acc-item"><button class="acc-header" onclick="toggleAcc(this)">DERMATOLOGÍA Y ESTÉTICA<svg class="acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><div class="acc-body"><ul><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Bioestimuladores</span><div class="file-actions"><a class="btn-ver" href="planillas/Bioestimuladores-informacion-del-tratamiento-e-indicaciones.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Bioestimuladores-informacion-del-tratamiento-e-indicaciones.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Cuidados post biopsia</span><div class="file-actions"><a class="btn-ver" href="planillas/Biopsia-cuidados-post-procedimiento.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Biopsia-cuidados-post-procedimiento.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Láser CO2 facial</span><div class="file-actions"><a class="btn-ver" href="planillas/Laser-CO2-facial-lutronic.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Laser-CO2-facial-lutronic.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Láser CO2 para cicatrices</span><div class="file-actions"><a class="btn-ver" href="planillas/Laser-CO2-para-cicatrices-lutronic.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Laser-CO2-para-cicatrices-lutronic.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Mesoterapia capilar</span><div class="file-actions"><a class="btn-ver" href="planillas/Mesoterapia-capilar-informacion-del-tratamiento-e-indicaciones.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Mesoterapia-capilar-informacion-del-tratamiento-e-indicaciones.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Mesoterapia facial</span><div class="file-actions"><a class="btn-ver" href="planillas/Mesoterapia-facial-informacion-del-tratamiento-e-indicaciones.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Mesoterapia-facial-informacion-del-tratamiento-e-indicaciones.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Peeling facial</span><div class="file-actions"><a class="btn-ver" href="planillas/Peeling-facial-informacion-del-tratamiento-e-indicaciones.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Peeling-facial-informacion-del-tratamiento-e-indicaciones.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>PRP (Plasma Rico en Plaquetas)</span><div class="file-actions"><a class="btn-ver" href="planillas/PRP-plasma-rico-en-plaquetas.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/PRP-plasma-rico-en-plaquetas.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Radiofrecuencia corporal Endymed</span><div class="file-actions"><a class="btn-ver" href="planillas/Radiofrecuencia-corporal-endymed.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Radiofrecuencia-corporal-endymed.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Radiofrecuencia facial Endymed</span><div class="file-actions"><a class="btn-ver" href="planillas/Radiofrecuencia-facial-endymed.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Radiofrecuencia-facial-endymed.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Segunda etapa tratamiento Láser CO2</span><div class="file-actions"><a class="btn-ver" href="planillas/Laser-CO2-segunda-etapa-del-tratamiento.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Laser-CO2-segunda-etapa-del-tratamiento.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Toxina botulínica Dysport</span><div class="file-actions"><a class="btn-ver" href="planillas/Toxina-botulinica-dysport.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Toxina-botulinica-dysport.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li></ul></div></div><!-- ESTRÉS ADRENAL --><div class="acc-item"><button class="acc-header" onclick="toggleAcc(this)">ESTRÉS ADRENAL<svg class="acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><div class="acc-body"><ul><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Hábitos diarios de relajación y regulación</span><div class="file-actions"><a class="btn-ver" href="planillas/Habitos-diarios-de-relajacion-y-regulacion.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Habitos-diarios-de-relajacion-y-regulacion.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Protocolo de exposición progresiva al frío</span><div class="file-actions"><a class="btn-ver" href="planillas/Protocolo-de-exposicion-progresiva-al-frio.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Protocolo-de-exposicion-progresiva-al-frio.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Protocolo de respiración diafragmática</span><div class="file-actions"><a class="btn-ver" href="planillas/Respiracion-diafragmatica-protocolo.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Respiracion-diafragmatica-protocolo.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li></ul></div></div><!-- GASTROENTEROLOGÍA --><div class="acc-item"><button class="acc-header" onclick="toggleAcc(this)">GASTROENTEROLOGÍA<svg class="acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><div class="acc-body"><ul><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Acidez gástrica y reflujo</span><div class="file-actions"><a class="btn-ver" href="planillas/Acidez-gastrica-y-reflujo-estrategias-nutricionales-y-habitos.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Acidez-gastrica-y-reflujo-estrategias-nutricionales-y-habitos.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Indicaciones Test de aire aspirado</span><div class="file-actions"><a class="btn-ver" href="planillas/Test-de-hidrogeno-en-aire-espirado-para-SIBO.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Test-de-hidrogeno-en-aire-espirado-para-SIBO.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Medidas naturales para el abordaje de la acidez gástrica</span><div class="file-actions"><a class="btn-ver" href="planillas/Medidas-naturales-para-abordar-la-acidez-gastrica.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Medidas-naturales-para-abordar-la-acidez-gastrica.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Medidas naturales para favorecer la evacuación</span><div class="file-actions"><a class="btn-ver" href="planillas/Medidas-naturales-para-favorecer-la-evacuacion.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Medidas-naturales-para-favorecer-la-evacuacion.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li></ul></div></div><!-- GINECOLOGÍA --><div class="acc-item"><button class="acc-header" onclick="toggleAcc(this)">GINECOLOGÍA<svg class="acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><div class="acc-body"><ul><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Guía para el cuidado de la microbiota vaginal</span><div class="file-actions"><a class="btn-ver" href="planillas/Microbiota-vaginal-guia-para-su-cuidado.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Microbiota-vaginal-guia-para-su-cuidado.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>HIFU</span><div class="file-actions"><a class="btn-ver" href="planillas/HIFU-ultrasonido-focalizado-de-alta-intensidad.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/HIFU-ultrasonido-focalizado-de-alta-intensidad.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Láser genital femenino</span><div class="file-actions"><a class="btn-ver" href="planillas/Laser-genital-femenino-informacion-del-tratamiento-e-indicaciones.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Laser-genital-femenino-informacion-del-tratamiento-e-indicaciones.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Pellet testosterona</span><div class="file-actions"><a class="btn-ver" href="planillas/Pellet-de-testosterona-informacion-del-tratamiento-e-indicaciones.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Pellet-de-testosterona-informacion-del-tratamiento-e-indicaciones.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>PRP / Ácido hialurónico vaginal</span><div class="file-actions"><a class="btn-ver" href="planillas/PRP-acido-hialuronico-vaginal-informacion-del-tratamiento-e-indicaciones.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/PRP-acido-hialuronico-vaginal-informacion-del-tratamiento-e-indicaciones.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li></ul></div></div><!-- MEDITACIÓN / MINDFULNESS --><div class="acc-item"><button class="acc-header" onclick="toggleAcc(this)">MEDITACIÓN / MINDFULNESS<svg class="acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><div class="acc-body"><ul><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Práctica informal del Mindfulness</span><div class="file-actions"><a class="btn-ver" href="planillas/Mindfulness-practica-informal.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Mindfulness-practica-informal.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Técnica RAIN (lluvia de autocompasión)</span><div class="file-actions"><a class="btn-ver" href="planillas/Tecnica-RAIN-lluvia-de-autocompasion.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Tecnica-RAIN-lluvia-de-autocompasion.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Técnicas de Step Out (salidas)</span><div class="file-actions"><a class="btn-ver" href="planillas/Tecnica-de-step-out-salida.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Tecnica-de-step-out-salida.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li></ul></div></div><!-- NUTRICIÓN --><div class="acc-item"><button class="acc-header" onclick="toggleAcc(this)">NUTRICIÓN<svg class="acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><div class="acc-body"><ul><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Aporte de hierro en alimentos</span><div class="file-actions"><a class="btn-ver" href="planillas/Aporte-de-hierro-en-alimentos.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Aporte-de-hierro-en-alimentos.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Ejemplos de comida para SIBO</span><div class="file-actions"><a class="btn-ver" href="planillas/Ejemplos-de-comida-para-SIBO-primera-etapa-de-SIBO-IMO.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Ejemplos-de-comida-para-SIBO-primera-etapa-de-SIBO-IMO.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Estrategias para bajar el índice glucémico de los alimentos</span><div class="file-actions"><a class="btn-ver" href="planillas/Indice-glucemico-estrategias-para-bajarlo.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Indice-glucemico-estrategias-para-bajarlo.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>FODMAPS - ¿Qué es?</span><div class="file-actions"><a class="btn-ver" href="planillas/FODMAPs-que-son.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/FODMAPs-que-son.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Grupos de alimentos para una alimentación saludable</span><div class="file-actions"><a class="btn-ver" href="planillas/Grupos-de-alimentos-para-una-alimentacion-saludable.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Grupos-de-alimentos-para-una-alimentacion-saludable.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Organización diaria</span><div class="file-actions"><a class="btn-ver" href="planillas/Organizacion-diaria-de-la-alimentacion.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Organizacion-diaria-de-la-alimentacion.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Pautas para continuar tu cambio en la alimentación consciente</span><div class="file-actions"><a class="btn-ver" href="planillas/Pautas-para-continuar-tus-cambios-de-alimentacion-consciente.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Pautas-para-continuar-tus-cambios-de-alimentacion-consciente.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Plan Detox antiinflamatorio</span><div class="file-actions"><a class="btn-ver" href="planillas/Plan-detox-antiinflamatorio.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Plan-detox-antiinflamatorio.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Primeras pautas para comenzar tu cambio en la alimentación</span><div class="file-actions"><a class="btn-ver" href="planillas/Primeras-pautas-para-comenzar-tus-cambios-en-tu-alimentacion.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Primeras-pautas-para-comenzar-tus-cambios-en-tu-alimentacion.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>SIBO</span><div class="file-actions"><a class="btn-ver" href="planillas/SIBO-sobrecrecimiento-bacteriano.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/SIBO-sobrecrecimiento-bacteriano.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>SIBO - Diagrama de comidas</span><div class="file-actions"><a class="btn-ver" href="planillas/SIBO-diagrama-de-comidas.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/SIBO-diagrama-de-comidas.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Síntomas digestivos en síndrome de inflamación intestinal</span><div class="file-actions"><a class="btn-ver" href="planillas/Sintomas-digestivos-sindrome-de-inflamacion-intestinal.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Sintomas-digestivos-sindrome-de-inflamacion-intestinal.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Tratamiento antibiótico en SIBO e IMO</span><div class="file-actions"><a class="btn-ver" href="planillas/Tratamiento-antibiotico-en-SIBO-e-IMO.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Tratamiento-antibiotico-en-SIBO-e-IMO.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Triglicéridos. Estrategias nutricionales y hábitos para mejorar sus niveles</span><div class="file-actions"><a class="btn-ver" href="planillas/Trigliceridos-estrategias-nutricionales-y-habitos.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Trigliceridos-estrategias-nutricionales-y-habitos.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li></ul></div></div><!-- SUEÑO Y DESCANSO --><div class="acc-item"><button class="acc-header" onclick="toggleAcc(this)">SUEÑO Y DESCANSO<svg class="acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><div class="acc-body"><ul><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Certificado / Constancia médica</span><div class="file-actions"><a class="btn-ver" href="planillas/Constancia-medica-CPAP-medical-certificate.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Constancia-medica-CPAP-medical-certificate.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Cómo usar tu Xylitol</span><div class="file-actions"><a class="btn-ver" href="planillas/Como-usar-tu-Xylisol-lavado-nasal-100-ml.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Como-usar-tu-Xylisol-lavado-nasal-100-ml.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>CPAP: Cuándo debo cambiar la mascarilla</span><div class="file-actions"><a class="btn-ver" href="planillas/CPAP-cuando-cambiar-la-mascarilla.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/CPAP-cuando-cambiar-la-mascarilla.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>CPAP: Fugas</span><div class="file-actions"><a class="btn-ver" href="planillas/CPAP-fugas-elevadas.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/CPAP-fugas-elevadas.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>CPAP: Guía para entender y usar tu CPAP</span><div class="file-actions"><a class="btn-ver" href="planillas/CPAP-guia-para-entenderlo-y-utilizarlo.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/CPAP-guia-para-entenderlo-y-utilizarlo.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>CPAP: Hoja educativa para paciente</span><div class="file-actions"><a class="btn-ver" href="planillas/CPAP-fijo-o-automatico-cual-es-la-diferencia.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/CPAP-fijo-o-automatico-cual-es-la-diferencia.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>CPAP: Humidificador</span><div class="file-actions"><a class="btn-ver" href="planillas/CPAP-humidificador.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/CPAP-humidificador.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>CPAP: Otras preguntas</span><div class="file-actions"><a class="btn-ver" href="planillas/CPAP-preguntas-importantes.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/CPAP-preguntas-importantes.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>CPAP: Uso en avión</span><div class="file-actions"><a class="btn-ver" href="planillas/CPAP-viaje-en-avion.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/CPAP-viaje-en-avion.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Guía de alimentación antiinflamatoria</span><div class="file-actions"><a class="btn-ver" href="planillas/Guia-de-alimentacion-antiinflamatoria.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Guia-de-alimentacion-antiinflamatoria.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>La importancia de evaluar el cortisol en saliva</span><div class="file-actions"><a class="btn-ver" href="planillas/Cortisol-en-saliva-la-importancia-de-evaluarlo.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Cortisol-en-saliva-la-importancia-de-evaluarlo.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>¿Por qué se me tapan y destapan los oídos?</span><div class="file-actions"><a class="btn-ver" href="planillas/Oidos-tapados-por-que-se-me-tapan-y-destapan.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Oidos-tapados-por-que-se-me-tapan-y-destapan.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Reglas de higiene del sueño</span><div class="file-actions"><a class="btn-ver" href="planillas/Higiene-del-sueno-reglas-para-dormir-mejor.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Higiene-del-sueno-reglas-para-dormir-mejor.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Técnicas de estimulación vagal para favorecer el descanso</span><div class="file-actions"><a class="btn-ver" href="planillas/Estimulacion-vagal-tecnicas-para-favorecer-el-descanso.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Estimulacion-vagal-tecnicas-para-favorecer-el-descanso.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li></ul></div></div><!-- UROLOGÍA --><div class="acc-item"><button class="acc-header" onclick="toggleAcc(this)">UROLOGÍA<svg class="acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><div class="acc-body"><ul><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Preparación para ecografía renovesical con medición de volumen pre y post micción</span><div class="file-actions"><a class="btn-ver" href="planillas/Ecografia-renovesical-preparacion.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Ecografia-renovesical-preparacion.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li><li><span class="file-name"><svg width="18" height="18"><use href="#ico-pdf"/></svg>Preparación para flujometría urinaria</span><div class="file-actions"><a class="btn-ver" href="planillas/Flujometria-urinaria-preparacion.pdf" target="_blank"><svg width="10" height="10"><use href="#ico-eye"/></svg>ver</a><a class="btn-dl" href="planillas/Flujometria-urinaria-preparacion.pdf" download><svg width="10" height="10"><use href="#ico-dl"/></svg>descargar</a></div></li></ul></div></div></div></div><button id="logout-btn" onclick="handleLogout()">salir</button><button id="home-btn" onclick="irInicio()">← INICIO</button><script type="module">
+ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+ import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+ import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteField } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+ const firebaseConfig = {
+ apiKey: "AIzaSyAql_waJ1I2gIeV6V3MCwVx0OhncgxCsko",
+ authDomain: "ummanasistema.firebaseapp.com",
+ projectId: "ummanasistema",
+ storageBucket: "ummanasistema.firebasestorage.app",
+ messagingSenderId: "370814125756",
+ appId: "1:370814125756:web:0a42e08ba90376fab032b9"
+ };
+ const app = initializeApp(firebaseConfig);
+ const auth = getAuth(app);
+ const db = getFirestore(app);
+
+ // ===== CONFIGURACIÓN DE GRÁFICOS =====
+ // Para agregar un nuevo gráfico: sumar una entrada acá con su id, título y campos,
+ // y agregar la tarjeta correspondiente en el HTML de #charts-grid con el mismo data-chart-id.
+ const CHARTS_CONFIG = {
+ renta: {
+ title: 'RENTA',
+ type: 'bar',
+ dynamicCategories: true,
+ valueFormat: 'currency',
+ showValueLabels: false,
+ categories: [
+ 'ALQUILERES', 'CLASES', 'OFICIOS', 'JORNADAS',
+ 'SUEROS', 'SUPLEMENTACIÓN', 'CREMAS', 'COLÁGENOS'
+ ],
+ categoryColors: [
+ '#4a7ba3', '#5f8f6b', '#c98fa0', '#c9a24b',
+ '#c1704f', '#8672a8', '#4f9098', '#6f8299'
+ ]
+ },
+ sueroterapiaPacientes: {
+ title: 'SUEROTERAPIA PACIENTES',
+ type: 'bar',
+ showValueLabels: true,
+ fields: [
+ { key: 'manana', label: 'PACIENTES MAÑANA', color: '#c9a55c' },
+ { key: 'tarde', label: 'PACIENTES TARDE', color: '#5f9e78' }
+ ]
+ },
+ sueroterapiaRenta: {
+ title: 'SUEROTERAPIA RENTA',
+ type: 'bar',
+ valueFormat: 'currency',
+ showValueLabels: true,
+ fields: [
+ { key: 'manana', label: 'RENTA MAÑANA', color: '#c9a55c', step: '0.01' },
+ { key: 'tarde', label: 'RENTA TARDE', color: '#5f9e78', step: '0.01' }
+ ]
+ },
+ totalClasesPrueba: {
+ title: 'TOTAL CLASES DE PRUEBA',
+ type: 'bar',
+ showValueLabels: true,
+ fields: [
+ { key: 'clases', label: 'CLASES DE PRUEBA', color: '#4a7ba3' },
+ { key: 'asistencias', label: 'ASISTENCIAS', color: '#cf9a52' },
+ { key: 'vendidas', label: 'VENDIDAS', color: '#6b8f71' }
+ ]
+ },
+ clasesVendidasPorEstilo: {
+ title: 'CLASES VENDIDAS POR ESTILO',
+ fields: [
+ { key: 'taiChi', label: 'TAI CHI', color: '#4a7ba3' },
+ { key: 'meditacion', label: 'MEDITACIÓN', color: '#9c7fc0' },
+ { key: 'ashtangaVinyasa', label: 'ASHTANGA VINYASA', color: '#5f9e78' },
+ { key: 'ashtangaMysore', label: 'ASHTANGA MYSORE', color: '#c46b8a' },
+ { key: 'yogaSuave', label: 'YOGA SUAVE', color: '#d9a054' },
+ { key: 'hathaYoga', label: 'HATHA YOGA', color: '#4fa39c' }
+ ]
+ },
+ ingresoInversionPautas: {
+ title: 'INGRESO / INVERSIÓN PAUTAS',
+ type: 'bar',
+ valueFormat: 'currency',
+ showValueLabels: true,
+ fields: [
+ { key: 'ingreso', label: 'INGRESO POR PAUTAS', color: '#6b8f71', step: '0.01' },
+ { key: 'inversion', label: 'INVERSIÓN PAUTAS', color: '#b56b56', step: '0.01' }
+ ]
+ },
+ detalleIngresoPautas: {
+ title: 'DETALLE INGRESO POR PAUTAS',
+ type: 'pie',
+ dynamicCategories: true,
+ valueFormat: 'currency',
+ categories: [
+ 'BIENESTAR', 'COSMETOLOGÍA', 'CURSOS Y TALLERES', 'GASTROENTEROLOGÍA',
+ 'GINECOLOGÍA', 'KINESIOLOGÍA', 'MED. DEL DOLOR', 'MED. FUNCIONAL',
+ 'NUTRICIÓN', 'SUEÑO Y DESCANSO', 'SUEROTERAPIA', 'UROLOGÍA'
+ ],
+ categoryColors: [
+ '#5f8f6b', '#c98fa0', '#d4ac54', '#c1704f', '#a15c82', '#4f9098',
+ '#8672a8', '#4a7ba3', '#8a6242', '#5c6b99', '#cf6a54', '#6f8299'
+ ]
+ }
+ };
+ // Formatea un número como moneda abreviada: 1.245.324,50 -> $1.2M | 950.342,23 -> $950K
+ function formatCurrencyAbbrev(value) {
+ const num = Number(value) || 0;
+ const sign = num < 0 ? '-' : '';
+ const abs = Math.abs(num);
+ if (abs >= 1000000) {
+ let m = (abs / 1000000).toFixed(1).replace(/\.0$/, '');
+ return sign + '$' + m + 'M';
+ }
+ if (abs >= 1000) return sign + '$' + Math.round(abs / 1000) + 'K';
+ return sign + '$' + Math.round(abs);
+ }
+ const VALUE_FORMATTERS = {
+ number: v => String(Math.round(Number(v) || 0)),
+ currency: formatCurrencyAbbrev
+ };
+ function formatChartValue(config, v) {
+ const fmt = VALUE_FORMATTERS[config.valueFormat] || VALUE_FORMATTERS.number;
+ return fmt(v);
+ }
+ function categoryColor(config, categoria) {
+ const idx = (config.categories || []).indexOf(categoria);
+ return idx >= 0 ? config.categoryColors[idx] : '#999';
+ }
+ // Un mes "tiene datos" si, según el tipo de gráfico, hay al menos un valor cargado > 0.
+ // Se usa al leer (no solo al guardar) para que meses viejos guardados en 0 tampoco se muestren.
+ function monthHasData(config, entry) {
+ if (!entry) return false;
+ if (config.dynamicCategories) {
+ return Array.isArray(entry) && entry.some(r => r.categoria && Number(r.valor) > 0);
+ }
+ return (config.fields || []).some(f => Number(entry[f.key]) > 0);
+ }
+ // Devuelve un "salto" redondo (1, 2 o 5 x potencia de 10) para que el eje Y quede en números lindos
+ function niceAxisStep(rawMax, divisions) {
+ const rough = rawMax / divisions;
+ const magnitude = Math.pow(10, Math.floor(Math.log10(rough)));
+ const residual = rough / magnitude;
+ let niceResidual;
+ if (residual <= 1) niceResidual = 1;
+ else if (residual <= 2) niceResidual = 2;
+ else if (residual <= 5) niceResidual = 5;
+ else niceResidual = 10;
+ return niceResidual * magnitude;
+ }
+ const MONTHS = [
+ { v: '01', l: 'ENERO' }, { v: '02', l: 'FEBRERO' }, { v: '03', l: 'MARZO' },
+ { v: '04', l: 'ABRIL' }, { v: '05', l: 'MAYO' }, { v: '06', l: 'JUNIO' },
+ { v: '07', l: 'JULIO' }, { v: '08', l: 'AGOSTO' }, { v: '09', l: 'SEPTIEMBRE' },
+ { v: '10', l: 'OCTUBRE' }, { v: '11', l: 'NOVIEMBRE' }, { v: '12', l: 'DICIEMBRE' }
+ ];
+ const YEARS = ['2025','2026','2027','2028','2029','2030'];
+ const chartsData = {}; // cache en memoria: { chartId: { 'YYYY-MM': {campo: valor, ...} } }
+ let currentEditingChart = null;
+
+ async function loadChartData(chartId) {
+ try {
+ const snap = await getDoc(doc(db, 'adminCharts', chartId));
+ chartsData[chartId] = snap.exists() ? (snap.data().entries || {}) : {};
+ renderChart(chartId);
+ } catch (e) {
+ console.error('Error cargando el gráfico', chartId, e);
+ const card = document.querySelector(`.chart-card[data-chart-id="${chartId}"]`);
+ if (card) {
+ const empty = card.querySelector('.chart-empty');
+ if (empty) { empty.textContent = 'No se pudo cargar el gráfico (' + (e.code || e.message) + ')'; empty.style.display = 'block'; }
+ }
+ }
+ }
+
+ async function loadAllCharts() {
+ for (const chartId of Object.keys(CHARTS_CONFIG)) {
+ await loadChartData(chartId);
+ }
+ }
+
+ function renderChart(chartId) {
+ const config = CHARTS_CONFIG[chartId];
+ if (config.type === 'pie') { renderPieChart(chartId); return; }
+ if (config.dynamicCategories) { renderDynamicBarChart(chartId); return; }
+ const card = document.querySelector(`.chart-card[data-chart-id="${chartId}"]`);
+ if (!card) return;
+ const svg = card.querySelector('.chart-svg');
+ const empty = card.querySelector('.chart-empty');
+ const legend = card.querySelector('.chart-legend');
+ const entries = chartsData[chartId] || {};
+ const keys = Object.keys(entries).filter(k => monthHasData(config, entries[k])).sort();
+ svg.innerHTML = '';
+ legend.innerHTML = '';
+ if (keys.length === 0) {
+ empty.style.display = 'block';
+ svg.style.display = 'none';
+ legend.style.display = 'none';
+ return;
+ }
+ empty.style.display = 'none';
+ svg.style.display = 'block';
+ legend.style.display = 'flex';
+ const W = 640, H = 300, padL = 44, padR = 20, padT = 20, padB = 40;
+ const plotW = W - padL - padR, plotH = H - padT - padB;
+ let maxVal = 0;
+ keys.forEach(k => {
+ config.fields.forEach(f => { maxVal = Math.max(maxVal, Number(entries[k][f.key]) || 0); });
+ });
+ maxVal = maxVal === 0 ? 10 : Math.ceil(maxVal * 1.15);
+ const isBar = config.type === 'bar';
+ const groupWidth = plotW / keys.length;
+ const xStep = keys.length > 1 ? plotW / (keys.length - 1) : 0;
+ const yScale = v => padT + plotH - (v / maxVal) * plotH;
+ const xScale = i => keys.length > 1 ? padL + i * xStep : padL + plotW / 2;
+ // en barras, cada mes ocupa un "grupo" centrado; en líneas, cada mes es un punto
+ const labelX = i => isBar ? padL + i * groupWidth + groupWidth / 2 : xScale(i);
+ const ns = 'http://www.w3.org/2000/svg';
+ // grilla horizontal
+ for (let g = 0; g <= 4; g++) {
+ const y = padT + (plotH / 4) * g;
+ const line = document.createElementNS(ns, 'line');
+ line.setAttribute('x1', padL); line.setAttribute('x2', W - padR);
+ line.setAttribute('y1', y); line.setAttribute('y2', y);
+ line.setAttribute('stroke', '#e0ddd9'); line.setAttribute('stroke-width', '1');
+ svg.appendChild(line);
+ const label = document.createElementNS(ns, 'text');
+ label.setAttribute('x', padL - 8); label.setAttribute('y', y + 3);
+ label.setAttribute('text-anchor', 'end'); label.setAttribute('font-size', '9');
+ label.setAttribute('font-family', 'Montserrat, sans-serif'); label.setAttribute('fill', '#999');
+ label.textContent = formatChartValue(config, maxVal - (maxVal / 4) * g);
+ svg.appendChild(label);
+ }
+ // etiquetas eje X
+ keys.forEach((k, i) => {
+ const [y, m] = k.split('-');
+ const monthLabel = (MONTHS.find(mm => mm.v === m) || {}).l || m;
+ const label = document.createElementNS(ns, 'text');
+ label.setAttribute('x', labelX(i)); label.setAttribute('y', H - padB + 18);
+ label.setAttribute('text-anchor', 'middle'); label.setAttribute('font-size', '8.5');
+ label.setAttribute('font-family', 'Montserrat, sans-serif'); label.setAttribute('fill', '#777');
+ label.setAttribute('letter-spacing', '0.03em');
+ label.textContent = `${monthLabel.slice(0,3)} ${y}`;
+ svg.appendChild(label);
+ });
+ if (isBar) {
+ // barras agrupadas por mes (finas, centradas, con separación entre meses)
+ const barGap = 6;
+ const barsPerGroup = config.fields.length;
+ const groupPadding = groupWidth * 0.1;
+ const usableWidth = groupWidth - groupPadding;
+ const naturalBarWidth = Math.max(4, (usableWidth - barGap * (barsPerGroup - 1)) / barsPerGroup);
+ const barWidth = Math.max(3, naturalBarWidth * 0.6);
+ const clusterWidth = barsPerGroup * barWidth + (barsPerGroup - 1) * barGap;
+ config.fields.forEach((f, fi) => {
+ keys.forEach((k, i) => {
+ const val = Number(entries[k][f.key]) || 0;
+ const groupX = padL + i * groupWidth;
+ const startX = groupX + (groupWidth - clusterWidth) / 2;
+ const barX = startX + fi * (barWidth + barGap);
+ const y = yScale(val);
+ const rect = document.createElementNS(ns, 'rect');
+ rect.setAttribute('x', barX); rect.setAttribute('y', y);
+ rect.setAttribute('width', barWidth); rect.setAttribute('height', (padT + plotH) - y);
+ rect.setAttribute('fill', f.color); rect.setAttribute('rx', '2');
+ svg.appendChild(rect);
+ if (config.showValueLabels && val > 0) {
+ const vLabel = document.createElementNS(ns, 'text');
+ vLabel.setAttribute('x', barX + barWidth / 2);
+ vLabel.setAttribute('y', y - 7);
+ vLabel.setAttribute('text-anchor', 'middle'); vLabel.setAttribute('font-size', '8');
+ vLabel.setAttribute('font-family', 'Montserrat, sans-serif'); vLabel.setAttribute('font-weight', '600');
+ vLabel.setAttribute('fill', f.color);
+ vLabel.textContent = formatChartValue(config, val);
+ svg.appendChild(vLabel);
+ }
+ });
+ const item = document.createElement('div');
+ item.className = 'chart-legend-item';
+ item.innerHTML = `<span class="chart-legend-dot" style="background:${f.color}"></span>${f.label}`;
+ legend.appendChild(item);
+ });
+ } else {
+ // líneas por campo
+ config.fields.forEach(f => {
+ const points = keys.map((k, i) => `${xScale(i)},${yScale(Number(entries[k][f.key]) || 0)}`).join(' ');
+ const polyline = document.createElementNS(ns, 'polyline');
+ polyline.setAttribute('points', points);
+ polyline.setAttribute('fill', 'none');
+ polyline.setAttribute('stroke', f.color);
+ polyline.setAttribute('stroke-width', '2');
+ polyline.setAttribute('stroke-linejoin', 'round');
+ polyline.setAttribute('stroke-linecap', 'round');
+ svg.appendChild(polyline);
+ keys.forEach((k, i) => {
+ const c = document.createElementNS(ns, 'circle');
+ c.setAttribute('cx', xScale(i)); c.setAttribute('cy', yScale(Number(entries[k][f.key]) || 0));
+ c.setAttribute('r', '3'); c.setAttribute('fill', f.color);
+ svg.appendChild(c);
+ if (config.showValueLabels) {
+ const vLabel = document.createElementNS(ns, 'text');
+ vLabel.setAttribute('x', xScale(i));
+ vLabel.setAttribute('y', yScale(Number(entries[k][f.key]) || 0) - 10);
+ vLabel.setAttribute('text-anchor', 'middle'); vLabel.setAttribute('font-size', '8.5');
+ vLabel.setAttribute('font-family', 'Montserrat, sans-serif'); vLabel.setAttribute('font-weight', '600');
+ vLabel.setAttribute('fill', f.color);
+ vLabel.textContent = formatChartValue(config, entries[k][f.key]);
+ svg.appendChild(vLabel);
+ }
+ });
+ const item = document.createElement('div');
+ item.className = 'chart-legend-item';
+ item.innerHTML = `<span class="chart-legend-dot" style="background:${f.color}"></span>${f.label}`;
+ legend.appendChild(item);
+ });
+ }
+ }
+
+ // ===== GRÁFICO DE TORTA (mes seleccionable) =====
+ const pieSelectedMonth = {};
+ function populatePieMonthSelect(chartId) {
+ const config = CHARTS_CONFIG[chartId];
+ const card = document.querySelector(`.chart-card[data-chart-id="${chartId}"]`);
+ const select = card.querySelector('.pie-month-select');
+ const entries = chartsData[chartId] || {};
+ const keys = Object.keys(entries).filter(k => monthHasData(config, entries[k])).sort();
+ select.innerHTML = keys.map(k => {
+ const [y, m] = k.split('-');
+ const monthLabel = (MONTHS.find(mm => mm.v === m) || {}).l || m;
+ return `<option value="${k}">${monthLabel} ${y}</option>`;
+ }).join('');
+ if (!pieSelectedMonth[chartId] || !keys.includes(pieSelectedMonth[chartId])) {
+ pieSelectedMonth[chartId] = keys[keys.length - 1];
+ }
+ select.value = pieSelectedMonth[chartId];
+ }
+ function onPieMonthChange(chartId, key) {
+ pieSelectedMonth[chartId] = key;
+ renderPieChart(chartId);
+ }
+ function renderPieChart(chartId) {
+ const config = CHARTS_CONFIG[chartId];
+ const card = document.querySelector(`.chart-card[data-chart-id="${chartId}"]`);
+ if (!card) return;
+ const svg = card.querySelector('.chart-svg');
+ const empty = card.querySelector('.chart-empty');
+ const legend = card.querySelector('.chart-legend');
+ const monthSelector = card.querySelector('.pie-month-selector');
+ const entries = chartsData[chartId] || {};
+ const keys = Object.keys(entries).filter(k => monthHasData(config, entries[k])).sort();
+ svg.innerHTML = '';
+ legend.innerHTML = '';
+ legend.style.display = 'none';
+ if (keys.length === 0) {
+ empty.style.display = 'block';
+ svg.style.display = 'none';
+ monthSelector.style.display = 'none';
+ return;
+ }
+ populatePieMonthSelect(chartId);
+ empty.style.display = 'none';
+ svg.style.display = 'block';
+ monthSelector.style.display = 'block';
+ const key = pieSelectedMonth[chartId];
+ const rows = ((entries[key] || []).filter(r => r.categoria && Number(r.valor) > 0));
+ const ns = 'http://www.w3.org/2000/svg';
+ const cx = 320, cy = 150, r = 102;
+ if (rows.length === 0) {
+ const msg = document.createElementNS(ns, 'text');
+ msg.setAttribute('x', cx); msg.setAttribute('y', cy);
+ msg.setAttribute('text-anchor', 'middle'); msg.setAttribute('font-size', '10');
+ msg.setAttribute('font-family', 'Montserrat, sans-serif'); msg.setAttribute('fill', '#999');
+ msg.textContent = 'Sin datos para este mes.';
+ svg.appendChild(msg);
+ return;
+ }
+ const total = rows.reduce((s, r) => s + Number(r.valor), 0);
+ const polarAt = (radius, angleDeg) => {
+ const rad = (angleDeg - 90) * Math.PI / 180;
+ return { x: cx + radius * Math.cos(rad), y: cy + radius * Math.sin(rad) };
+ };
+ // 1) dibujar las porciones y juntar los datos de etiqueta (todavía sin acomodar solapes)
+ let startAngle = 0;
+ const labelData = [];
+ rows.forEach(row => {
+ const val = Number(row.valor);
+ const angle = total > 0 ? (val / total) * 360 : 0;
+ const endAngle = startAngle + angle;
+ const midAngle = startAngle + angle / 2;
+ const color = categoryColor(config, row.categoria);
+ if (rows.length === 1) {
+ const circle = document.createElementNS(ns, 'circle');
+ circle.setAttribute('cx', cx); circle.setAttribute('cy', cy); circle.setAttribute('r', r);
+ circle.setAttribute('fill', color);
+ svg.appendChild(circle);
+ } else {
+ const p1 = polarAt(r, startAngle), p2 = polarAt(r, endAngle);
+ const largeArc = angle > 180 ? 1 : 0;
+ const path = document.createElementNS(ns, 'path');
+ path.setAttribute('d', `M ${cx} ${cy} L ${p1.x} ${p1.y} A ${r} ${r} 0 ${largeArc} 1 ${p2.x} ${p2.y} Z`);
+ path.setAttribute('fill', color);
+ path.setAttribute('stroke', '#fcfaf8'); path.setAttribute('stroke-width', '1.5');
+ svg.appendChild(path);
+ }
+ const edge = polarAt(r, midAngle);
+ const nub = polarAt(r + 14, midAngle);
+ const side = nub.x >= cx ? 1 : -1;
+ const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+ labelData.push({
+ edge, nub, side,
+ targetX: cx + side * 182,
+ naturalY: nub.y,
+ finalY: nub.y,
+ color, name: row.categoria,
+ valueText: `${formatChartValue(config, val)} (${pct}%)`
+ });
+ startAngle = endAngle;
+ });
+ // 2) acomodar solapes verticales entre etiquetas del mismo lado (izquierda / derecha)
+ const minY = 26, maxY = 274, minGap = 24;
+ [1, -1].forEach(side => {
+ const group = labelData.filter(l => l.side === side).sort((a, b) => a.naturalY - b.naturalY);
+ if (group.length === 0) return;
+ group.forEach(l => { l.finalY = Math.min(Math.max(l.naturalY, minY), maxY); });
+ for (let i = 1; i < group.length; i++) {
+ if (group[i].finalY - group[i - 1].finalY < minGap) group[i].finalY = group[i - 1].finalY + minGap;
+ }
+ if (group[group.length - 1].finalY > maxY) {
+ group[group.length - 1].finalY = maxY;
+ for (let i = group.length - 2; i >= 0; i--) {
+ if (group[i + 1].finalY - group[i].finalY < minGap) group[i].finalY = group[i + 1].finalY - minGap;
+ }
+ }
+ });
+ // 3) dibujar las líneas guía (con quiebre) y el texto, ya sin solapes
+ labelData.forEach(l => {
+ const bendX = cx + l.side * (r + 32);
+ const guide = document.createElementNS(ns, 'polyline');
+ guide.setAttribute('points', `${l.edge.x},${l.edge.y} ${l.nub.x},${l.nub.y} ${bendX},${l.finalY} ${l.targetX},${l.finalY}`);
+ guide.setAttribute('fill', 'none');
+ guide.setAttribute('stroke', l.color);
+ guide.setAttribute('stroke-width', '1');
+ svg.appendChild(guide);
+ const nameLabel = document.createElementNS(ns, 'text');
+ nameLabel.setAttribute('x', l.targetX); nameLabel.setAttribute('y', l.finalY - 4);
+ nameLabel.setAttribute('text-anchor', 'middle'); nameLabel.setAttribute('font-size', '8.5');
+ nameLabel.setAttribute('font-family', 'Montserrat, sans-serif'); nameLabel.setAttribute('font-weight', '600');
+ nameLabel.setAttribute('letter-spacing', '0.04em');
+ nameLabel.setAttribute('fill', '#333');
+ nameLabel.textContent = l.name;
+ svg.appendChild(nameLabel);
+ const valueLabel = document.createElementNS(ns, 'text');
+ valueLabel.setAttribute('x', l.targetX); valueLabel.setAttribute('y', l.finalY + 8);
+ valueLabel.setAttribute('text-anchor', 'middle'); valueLabel.setAttribute('font-size', '8');
+ valueLabel.setAttribute('font-family', 'Montserrat, sans-serif'); valueLabel.setAttribute('font-weight', '500');
+ valueLabel.setAttribute('fill', l.color);
+ valueLabel.textContent = l.valueText;
+ svg.appendChild(valueLabel);
+ });
+ }
+
+ // ===== GRÁFICO DE BARRAS CON RUBROS DINÁMICOS (ej: RENTA) =====
+ function renderDynamicBarChart(chartId) {
+ const config = CHARTS_CONFIG[chartId];
+ const card = document.querySelector(`.chart-card[data-chart-id="${chartId}"]`);
+ if (!card) return;
+ const svg = card.querySelector('.chart-svg');
+ const empty = card.querySelector('.chart-empty');
+ const legend = card.querySelector('.chart-legend');
+ const entries = chartsData[chartId] || {};
+ const keys = Object.keys(entries).sort();
+ svg.innerHTML = '';
+ legend.innerHTML = '';
+ const monthRows = {};
+ keys.forEach(k => { monthRows[k] = (entries[k] || []).filter(r => r.categoria && Number(r.valor) > 0); });
+ const activeKeys = keys.filter(k => monthRows[k].length > 0);
+ if (activeKeys.length === 0) {
+ empty.style.display = 'block';
+ svg.style.display = 'none';
+ legend.style.display = 'none';
+ return;
+ }
+ empty.style.display = 'none';
+ svg.style.display = 'block';
+ legend.style.display = 'flex';
+ const W = 640, H = 300, padL = 44, padR = 20, padT = 20, padB = 40;
+ const plotW = W - padL - padR, plotH = H - padT - padB;
+ let dataMax = 0;
+ activeKeys.forEach(k => { monthRows[k].forEach(r => { dataMax = Math.max(dataMax, Number(r.valor)); }); });
+ if (dataMax === 0) dataMax = 10;
+ const step = niceAxisStep(dataMax, 4);
+ const maxVal = step * 4;
+ const groupWidth = plotW / activeKeys.length;
+ const yScale = v => padT + plotH - (v / maxVal) * plotH;
+ const ns = 'http://www.w3.org/2000/svg';
+ // grilla: líneas principales cada "step" (2, 4, 6, 8...) y una línea punteada más suave en cada mitad (1, 3, 5, 7...)
+ for (let g = 0; g <= 4; g++) {
+ const val = step * g;
+ const y = padT + plotH - (val / maxVal) * plotH;
+ const line = document.createElementNS(ns, 'line');
+ line.setAttribute('x1', padL); line.setAttribute('x2', W - padR);
+ line.setAttribute('y1', y); line.setAttribute('y2', y);
+ line.setAttribute('stroke', '#e0ddd9'); line.setAttribute('stroke-width', '1');
+ svg.appendChild(line);
+ const label = document.createElementNS(ns, 'text');
+ label.setAttribute('x', padL - 8); label.setAttribute('y', y + 3);
+ label.setAttribute('text-anchor', 'end'); label.setAttribute('font-size', '9');
+ label.setAttribute('font-family', 'Montserrat, sans-serif'); label.setAttribute('fill', '#999');
+ label.textContent = formatChartValue(config, val);
+ svg.appendChild(label);
+ if (g < 4) {
+ const subVal = val + step / 2;
+ const subY = padT + plotH - (subVal / maxVal) * plotH;
+ const subLine = document.createElementNS(ns, 'line');
+ subLine.setAttribute('x1', padL); subLine.setAttribute('x2', W - padR);
+ subLine.setAttribute('y1', subY); subLine.setAttribute('y2', subY);
+ subLine.setAttribute('stroke', '#ece9e4'); subLine.setAttribute('stroke-width', '1');
+ subLine.setAttribute('stroke-dasharray', '3,3');
+ svg.appendChild(subLine);
+ }
+ }
+ const usedCategories = new Set();
+ activeKeys.forEach((k, i) => {
+ const [y, m] = k.split('-');
+ const monthLabel = (MONTHS.find(mm => mm.v === m) || {}).l || m;
+ const groupX = padL + i * groupWidth;
+ const label = document.createElementNS(ns, 'text');
+ label.setAttribute('x', groupX + groupWidth / 2); label.setAttribute('y', H - padB + 18);
+ label.setAttribute('text-anchor', 'middle'); label.setAttribute('font-size', '8.5');
+ label.setAttribute('font-family', 'Montserrat, sans-serif'); label.setAttribute('fill', '#777');
+ label.setAttribute('letter-spacing', '0.03em');
+ label.textContent = `${monthLabel.slice(0,3)} ${y}`;
+ svg.appendChild(label);
+ const rows = monthRows[k];
+ const barGap = 6;
+ const groupPadding = groupWidth * 0.1;
+ const usableWidth = groupWidth - groupPadding;
+ const naturalBarWidth = Math.max(4, (usableWidth - barGap * (rows.length - 1)) / rows.length);
+ const barWidth = Math.max(3, naturalBarWidth * 0.85);
+ const clusterWidth = rows.length * barWidth + (rows.length - 1) * barGap;
+ const startX = groupX + (groupWidth - clusterWidth) / 2;
+ rows.forEach((row, ri) => {
+ const val = Number(row.valor);
+ const color = categoryColor(config, row.categoria);
+ usedCategories.add(row.categoria);
+ const barX = startX + ri * (barWidth + barGap);
+ const yPos = yScale(val);
+ const rect = document.createElementNS(ns, 'rect');
+ rect.setAttribute('x', barX); rect.setAttribute('y', yPos);
+ rect.setAttribute('width', barWidth); rect.setAttribute('height', (padT + plotH) - yPos);
+ rect.setAttribute('fill', color); rect.setAttribute('rx', '2');
+ svg.appendChild(rect);
+ if (config.showValueLabels) {
+ const vLabel = document.createElementNS(ns, 'text');
+ vLabel.setAttribute('x', barX + barWidth / 2); vLabel.setAttribute('y', yPos - 6);
+ vLabel.setAttribute('text-anchor', 'middle'); vLabel.setAttribute('font-size', '7');
+ vLabel.setAttribute('font-family', 'Montserrat, sans-serif'); vLabel.setAttribute('font-weight', '600');
+ vLabel.setAttribute('fill', color);
+ vLabel.textContent = formatChartValue(config, val);
+ svg.appendChild(vLabel);
+ }
+ });
+ });
+ config.categories.forEach(cat => {
+ if (!usedCategories.has(cat)) return;
+ const item = document.createElement('div');
+ item.className = 'chart-legend-item';
+ const color = categoryColor(config, cat);
+ item.innerHTML = `<span class="chart-legend-dot" style="background:${color}"></span>${cat}`;
+ legend.appendChild(item);
+ });
+ }
+
+ function populateYearMonthSelects() {
+ const yearSel = document.getElementById('chart-year');
+ const monthSel = document.getElementById('chart-month');
+ yearSel.innerHTML = YEARS.map(y => `<option value="${y}">${y}</option>`).join('');
+ monthSel.innerHTML = MONTHS.map(m => `<option value="${m.v}">${m.l}</option>`).join('');
+ }
+
+ function fillFieldsFromEntry(chartId, year, month) {
+ const config = CHARTS_CONFIG[chartId];
+ const key = `${year}-${month}`;
+ const entry = (chartsData[chartId] || {})[key] || {};
+ config.fields.forEach(f => {
+ const input = document.getElementById(`chart-field-${f.key}`);
+ if (input) input.value = entry[f.key] !== undefined ? entry[f.key] : '';
+ });
+ }
+
+ // ===== EDICIÓN DE FILAS DINÁMICAS (gráfico de torta) =====
+ let pieEditRows = [];
+ function renderPieEditRows() {
+ const config = CHARTS_CONFIG[currentEditingChart];
+ const container = document.getElementById('chart-modal-fields');
+ const rowsHtml = pieEditRows.map((row, i) => `
+ <div class="pie-edit-row">
+ <select onchange="updatePieRow(${i}, 'categoria', this.value)">
+ <option value="">elegí...</option>
+ ${config.categories.map(c => `<option value="${c}" ${row.categoria === c ? 'selected' : ''}>${c}</option>`).join('')}
+ </select>
+ <input type="number" min="0" step="0.01" placeholder="0" value="${row.valor !== undefined && row.valor !== '' ? row.valor : ''}" oninput="updatePieRow(${i}, 'valor', this.value)" />
+ <button type="button" class="pie-row-remove" onclick="removePieRow(${i})" aria-label="quitar">×</button>
+ </div>
+ `).join('');
+ container.innerHTML = rowsHtml + `<button type="button" class="pie-row-add" onclick="addPieRow()">+ agregar rubro</button>`;
+ }
+ function addPieRow() {
+ pieEditRows.push({ categoria: '', valor: '' });
+ renderPieEditRows();
+ }
+ function removePieRow(i) {
+ pieEditRows.splice(i, 1);
+ if (pieEditRows.length === 0) pieEditRows.push({ categoria: '', valor: '' });
+ renderPieEditRows();
+ }
+ function updatePieRow(i, field, value) {
+ if (!pieEditRows[i]) return;
+ pieEditRows[i][field] = value;
+ }
+ function fillPieRowsFromEntry(chartId, year, month) {
+ const key = `${year}-${month}`;
+ const existing = (chartsData[chartId] || {})[key];
+ pieEditRows = existing && existing.length ? existing.map(r => ({ categoria: r.categoria, valor: r.valor })) : [{ categoria: '', valor: '' }];
+ renderPieEditRows();
+ }
+
+ function openChartEditor(chartId) {
+ currentEditingChart = chartId;
+ const config = CHARTS_CONFIG[chartId];
+ document.getElementById('chart-modal-title').textContent = config.title;
+ document.getElementById('chart-modal-status').textContent = '';
+ const now = new Date();
+ const yearSel = document.getElementById('chart-year');
+ const monthSel = document.getElementById('chart-month');
+ yearSel.value = String(now.getFullYear());
+ monthSel.value = String(now.getMonth() + 1).padStart(2, '0');
+ if (!yearSel.value) yearSel.selectedIndex = 0;
+ if (config.dynamicCategories) {
+ fillPieRowsFromEntry(chartId, yearSel.value, monthSel.value);
+ yearSel.onchange = () => fillPieRowsFromEntry(chartId, yearSel.value, monthSel.value);
+ monthSel.onchange = () => fillPieRowsFromEntry(chartId, yearSel.value, monthSel.value);
+ } else {
+ const fieldsContainer = document.getElementById('chart-modal-fields');
+ fieldsContainer.innerHTML = config.fields.map(f => `
+ <div class="chart-field">
+ <label>${f.label}</label>
+ <input type="number" min="0" step="${f.step || '1'}" id="chart-field-${f.key}" placeholder="0" />
+ </div>
+ `).join('');
+ fillFieldsFromEntry(chartId, yearSel.value, monthSel.value);
+ yearSel.onchange = () => fillFieldsFromEntry(chartId, yearSel.value, monthSel.value);
+ monthSel.onchange = () => fillFieldsFromEntry(chartId, yearSel.value, monthSel.value);
+ }
+ document.getElementById('chart-edit-modal').classList.add('open');
+ }
+
+ function closeChartEditor(e) {
+ if (e && e.target !== e.currentTarget) return;
+ document.getElementById('chart-edit-modal').classList.remove('open');
+ currentEditingChart = null;
+ }
+
+ async function saveChartEntry() {
+ if (!currentEditingChart) return;
+ const chartId = currentEditingChart;
+ const config = CHARTS_CONFIG[chartId];
+ const year = document.getElementById('chart-year').value;
+ const month = document.getElementById('chart-month').value;
+ const key = `${year}-${month}`;
+ const status = document.getElementById('chart-modal-status');
+ let entry;
+ if (config.dynamicCategories) {
+ entry = pieEditRows
+ .filter(r => r.categoria && r.valor !== '' && r.valor !== undefined)
+ .map(r => ({ categoria: r.categoria, valor: Number(r.valor) || 0 }));
+ } else {
+ entry = {};
+ config.fields.forEach(f => {
+ const val = document.getElementById(`chart-field-${f.key}`).value;
+ entry[f.key] = val === '' ? 0 : Number(val);
+ });
+ }
+ status.textContent = 'guardando...';
+ status.style.color = '#777';
+ try {
+ chartsData[chartId] = chartsData[chartId] || {};
+ const isEmpty = config.dynamicCategories
+ ? entry.length === 0
+ : Object.values(entry).every(v => Number(v) === 0);
+ let savePromise;
+ if (isEmpty) {
+ delete chartsData[chartId][key];
+ savePromise = updateDoc(doc(db, 'adminCharts', chartId), { [`entries.${key}`]: deleteField() })
+ .catch(err => { if (err && err.code === 'not-found') return; throw err; });
+ } else {
+ chartsData[chartId][key] = entry;
+ savePromise = setDoc(doc(db, 'adminCharts', chartId), { entries: { [key]: entry } }, { merge: true });
+ }
+ const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('tiempo de espera agotado')), 12000));
+ await Promise.race([savePromise, timeoutPromise]);
+ if (config.type === 'pie' && !isEmpty) { pieSelectedMonth[chartId] = key; }
+ renderChart(chartId);
+ closeChartEditor();
+ } catch (e) {
+ console.error('Error guardando el gráfico', chartId, e);
+ status.textContent = 'error al guardar: ' + (e.code || e.message || 'desconocido');
+ status.style.color = '#9a3030';
+ }
+ }
+
+ function toggleChartCard(headerEl) {
+ const card = headerEl.closest('.chart-card');
+ if (card) card.classList.toggle('open');
+ }
+
+ window.openChartEditor = openChartEditor;
+ window.closeChartEditor = closeChartEditor;
+ window.saveChartEntry = saveChartEntry;
+ window.toggleChartCard = toggleChartCard;
+ window.addPieRow = addPieRow;
+ window.removePieRow = removePieRow;
+ window.updatePieRow = updatePieRow;
+ window.onPieMonthChange = onPieMonthChange;
+ populateYearMonthSelects();
+
+ function getRoleFromEmail(email) {
+ if (email === 'administracion@ummana.ar') return 'admin';
+ if (email === 'profesionales@ummana.ar') return 'pro';
+ return null;
+ }
+ // Usuarios personales (Fede, Pedro, Oriana, Tiara, Stephanie, Sabrina…): se leen de "usuarios"
+ const USUARIOS_CAJA = ['FEDE','FEDERICO','PEDRO','ORIANA','TIARA','STEPHANIE'];
+ let usuarioActual = null;
+ async function resolveRole(user) {
+ const r = getRoleFromEmail(user.email);
+ if (r) return r;
+ try {
+ const snap = await getDoc(doc(db, 'usuarios', user.uid));
+ if (!snap.exists()) return null;
+ usuarioActual = snap.data();
+ return 'home';
+ } catch (e) { return null; }
+ }
+ function primerNombre(u) {
+ return ((u && u.nombre) || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[\s,]+/)[0];
+ }
+ function esCaja(u) { return !!u && (u.rol === 'admin' || USUARIOS_CAJA.includes(primerNombre(u))); }
+ // Por ahora sin Sueroterapia (solo Glosario), aunque tengan la sección cargada
+ const SIN_SUEROS = ['VICTORIA','LUCIANA'];
+ function cargaSueros(u) { if (!u || SIN_SUEROS.includes(primerNombre(u))) return false; return (Array.isArray(u.secciones) && (u.secciones.includes('sueros') || u.secciones.includes('sueros-informes'))) || primerNombre(u) === 'SABRINA'; }
+ // Mantener sesión activa entre recargas
+ onAuthStateChanged(auth, async (user) => {
+ if (user) {
+ const role = await resolveRole(user);
+ if (role) showScreen(role);
+ }
+ document.body.classList.remove('cargando');   // recién ahora se muestra el login (si hace falta)
+ });
+ async function handleLogin() {
+ const email = document.getElementById('username').value.trim();
+ const password = document.getElementById('password').value;
+ const err = document.getElementById('error-msg');
+ try {
+ const result = await signInWithEmailAndPassword(auth, email, password);
+ const role = await resolveRole(result.user);
+ if (!role) { await signOut(auth); throw new Error('sin acceso'); }
+ err.classList.remove('visible');
+ showScreen(role);
+ } catch (e) {
+ err.classList.add('visible');
+ document.getElementById('password').value = '';
+ document.getElementById('password').focus();
+ }
+ }
+ function ocultarPantallas() {
+ ['home-screen','admin-screen','pro-screen'].forEach(id => document.getElementById(id).style.display = 'none');
+ document.getElementById('home-btn').style.display = 'none';
+ }
+ function showScreen(role) {
+ document.getElementById('login-screen').style.display = 'none';
+ document.getElementById('logout-btn').style.display = 'block';
+ ocultarPantallas();
+ if (role === 'home') {
+ const nom = (usuarioActual && usuarioActual.nombre || '').trim();
+ document.getElementById('home-hola').textContent = nom ? `Hola, ${nom}` : 'Hola';
+ document.getElementById('home-caja').style.display = esCaja(usuarioActual) ? '' : 'none';
+ document.getElementById('home-sueros').style.display = (!esCaja(usuarioActual) && cargaSueros(usuarioActual)) ? '' : 'none';
+ document.getElementById('home-screen').style.display = 'flex';
+ document.body.style.alignItems = 'center';
+ return;
+ }
+ if (role === 'admin') {
+ document.getElementById('admin-screen').style.display = 'flex';
+ document.body.style.alignItems = 'flex-start';
+ loadAllCharts();
+ } else {
+ document.getElementById('pro-screen').style.display = 'flex';
+ document.body.style.alignItems = 'flex-start';
+ }
+ }
+ // Desde el inicio: glosario (con botón para volver) 
+ function irGlosario() {
+ showScreen('pro');
+ document.getElementById('home-btn').style.display = 'block';
+ window.scrollTo(0, 0);
+ }
+ function irInicio() { showScreen('home'); }
+ window.irGlosario = irGlosario;
+ window.irInicio = irInicio;
+ async function handleLogout() {
+ await signOut(auth);
+ usuarioActual = null;
+ ocultarPantallas();
+ document.getElementById('logout-btn').style.display = 'none';
+ document.getElementById('login-screen').style.display = 'flex';
+ document.body.style.alignItems = 'center';
+ document.getElementById('username').value = '';
+ document.getElementById('password').value = '';
+ document.querySelectorAll('.acc-item').forEach(i => i.classList.remove('open'));
+ }
+ function toggleAcc(btn) {
+ btn.parentElement.classList.toggle('open');
+ }
+ function openModal(src) {
+ document.getElementById('img-modal-img').src = src;
+ document.getElementById('img-modal').classList.add('open');
+ }
+ function closeModal() {
+ document.getElementById('img-modal').classList.remove('open');
+ document.getElementById('img-modal-img').src = '';
+ }
+ window.openModal = openModal;
+ window.closeModal = closeModal;
+ window.handleLogin = handleLogin;
+ window.handleLogout = handleLogout;
+ window.toggleAcc = toggleAcc;
+ ['username','password'].forEach(id => {
+ document.getElementById(id).addEventListener('keydown', e => {
+ if (e.key === 'Enter') handleLogin();
+ });
+ });
+</script>
+<style id="glosCss">
+/* ===== GLOSARIO: diseño con barra lateral (Biblioteca Ummana) ===== */
+#pro-screen.gl, #pro-screen.gl *{font-family:'Montserrat', sans-serif;}
+#pro-screen.gl{padding:0 !important;align-items:stretch !important;flex-direction:row !important;position:fixed;inset:0;background:#f6f2e8;animation:none;z-index:5;}
+#pro-screen.gl > img, #pro-screen.gl > .info-section, #pro-screen.gl > .accordion-wrap, #pro-screen.gl > .quick-links{display:none !important;}
+body.gl-on #home-btn, body.gl-on #logout-btn{display:none !important;}
+.gl-side{width:330px;flex:none;background:#fffdf8;border-right:1px solid #ece4d2;padding:30px 20px 20px;display:flex;flex-direction:column;overflow-y:auto;}
+.gl-side .gl-logo{height:28px;width:auto;align-self:flex-start;margin:4px 12px 34px;filter:none !important;}
+.gl-lab{font-size:10px;letter-spacing:3px;color:#b0a58c;margin:0 12px 12px;font-weight:600;}
+.gl-cat{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border:none;background:none;border-radius:12px;font:inherit;font-size:13px;color:#5c574b;cursor:pointer;text-align:left;margin-bottom:2px;position:relative;transition:color .25s;}
+.gl-cat span{flex:1;} .gl-cat b{font-size:11px;color:#b0a58c;font-weight:400;transition:color .25s;}
+.gl-cat svg{flex:none;}
+.gl-cat:hover{background:#f6f0e1;}
+.gl-cat.on{color:#fff;background:transparent;} .gl-cat.on b{color:#cfd8c6;}
+.gl-pill{position:absolute;left:0;right:0;top:0;height:42px;border-radius:12px;background:#2f3a2c;transition:transform .35s cubic-bezier(.4,0,.2,1),height .35s;z-index:0;pointer-events:none;}
+.gl-cats{position:relative;} .gl-cat > *{position:relative;z-index:1;}
+.gl-pie{margin-top:auto;padding:18px 12px 4px;display:flex;justify-content:space-between;}
+.gl-pie button{border:none;background:none;font:inherit;font-size:11.5px;letter-spacing:.08em;color:#9c9179;cursor:pointer;padding:4px 0;}
+.gl-pie button:hover{color:#2f3a2c;}
+.gl-main{flex:1;min-width:0;overflow-y:auto;padding:44px 60px 60px;}
+.gl-head{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;}
+.gl-k{font-size:11px;letter-spacing:3px;color:#b69a62;font-weight:600;}
+.gl-tit{font-size:34px;font-weight:400;margin:8px 0 6px;color:#2a2a26;line-height:1.15;}
+.gl-sub{color:#9c9179;font-size:13px;}
+.gl-bus{width:300px;flex:none;margin-top:18px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a294' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") no-repeat 16px center/15px;border:1px solid #ece4d2;border-radius:30px;padding:11px 16px 11px 40px;font:inherit;font-size:13px;color:#2a2a26;outline:none;transition:border-color .2s,box-shadow .2s;}
+.gl-der{display:flex;flex-direction:column;align-items:flex-end;gap:16px;flex:none;}
+.gl-volver{border:none;background:none;font-size:12px;letter-spacing:.1em;color:#9c9179;cursor:pointer;padding:2px 0;transition:color .2s,transform .2s;}
+.gl-volver::before{content:'← ';}
+.gl-volver:hover{color:#2f3a2c;transform:translateX(-3px);}
+.gl-der .gl-bus{margin-top:0;}
+.gl-bus:focus{border-color:#cfd8c6;box-shadow:0 0 0 4px rgba(47,58,44,.06);}
+.gl-lista{margin-top:30px;display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.gl-f{background:#fff;border:1px solid #ece4d2;border-radius:16px;padding:16px 18px;display:flex;align-items:center;gap:14px;transition:transform .25s,box-shadow .25s,border-color .25s;opacity:0;transform:translateY(10px);animation:glIn .45s ease forwards;}
+.gl-f:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(47,58,44,.12);border-color:#cfd8c6;}
+@keyframes glIn{to{opacity:1;transform:none;}}
+.gl-fi{width:42px;height:42px;border-radius:11px;background:#eef1e8;color:#4f6046;display:flex;align-items:center;justify-content:center;flex:none;transition:background .25s,color .25s;}
+.gl-f:hover .gl-fi{background:#2f3a2c;color:#fff;}
+.gl-ft{font-weight:400;font-size:13.5px;color:#2a2a26;line-height:1.3;}
+.gl-fs{font-size:11px;color:#a9a294;margin-top:3px;}
+.gl-fa{margin-left:auto;display:flex;gap:8px;flex:none;}
+.gl-fa a{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;border:1px solid #ece4d2;border-radius:20px;padding:6px 11px;color:#5c574b;text-decoration:none;background:#fff;transition:background .2s,color .2s,border-color .2s;}
+.gl-fa a:hover{background:#2f3a2c;color:#fff;border-color:#2f3a2c;}
+.gl-fa a.sol{padding:6px 8px;}
+.gl-vacio{grid-column:1/-1;text-align:center;color:#a9a294;padding:40px 0;font-size:13px;}
+@media (max-width:760px){
+  #pro-screen.gl{flex-direction:column !important;position:static;min-height:100vh;}
+  .gl-main .gl-head{display:none;} .gl-main .gl-lista{display:none;}
+  .gl-main{display:none;}
+  .gl-mbus{display:block !important;width:calc(100% - 28px) !important;margin:0 14px 14px !important;}
+  .gl-side .gl-cats{display:block !important;padding:0 14px 30px !important;overflow:visible !important;}
+  .gl-side .gl-cat{display:flex !important;width:100% !important;white-space:normal !important;border:1px solid #ece4d2 !important;border-radius:16px !important;padding:15px 16px !important;font-size:14px !important;background:#fff !important;color:#2a2a26 !important;margin-bottom:10px;box-shadow:0 2px 6px rgba(47,58,44,.04);}
+  .gl-side .gl-cat svg{color:#9c8250;}
+  .gl-side .gl-cat .gl-chev{transition:transform .3s;color:#b0a58c;margin-left:6px;}
+  .gl-side .gl-cat.abierta{background:#2f3a2c !important;color:#fff !important;border-color:#2f3a2c !important;border-radius:16px 16px 4px 4px !important;margin-bottom:0;}
+  .gl-side .gl-cat.abierta svg{color:#d9c08a;} .gl-side .gl-cat.abierta b{color:#cfd8c6;}
+  .gl-side .gl-cat.abierta .gl-chev{transform:rotate(180deg);color:#cfd8c6;}
+  .gl-acc{overflow:hidden;max-height:0;transition:max-height .45s cubic-bezier(.4,0,.2,1);margin-bottom:10px;}
+  .gl-acc .gl-acc-in{background:#fbf8f0;border:1px solid #ece4d2;border-top:none;border-radius:0 0 16px 16px;padding:10px;display:flex;flex-direction:column;gap:8px;}
+  .gl-acc .gl-f{padding:12px 12px;border-radius:12px;}
+  .gl-acc .gl-fi{width:36px;height:36px;}
+  .gl-acc .gl-ft{font-size:13px;}
+  .gl-side{width:auto;border-right:none;border-bottom:1px solid #ece4d2;padding:18px 0 10px;overflow:visible;}
+  .gl-side .gl-logo{margin:0 18px 14px;height:24px;}
+  .gl-lab{margin:0 18px 8px;}
+  .gl-cats{display:flex;gap:6px;overflow-x:auto;padding:0 14px 6px;scrollbar-width:none;}
+  .gl-cat{width:auto;white-space:nowrap;border:1px solid #ece4d2;border-radius:20px;padding:8px 13px;font-size:12px;background:#fff;}
+  .gl-cat.on{background:#2f3a2c;border-color:#2f3a2c;}
+  .gl-pill{display:none;}
+  .gl-pie{position:absolute;top:18px;right:14px;margin:0;padding:0;gap:16px;}
+  .gl-side{position:relative;}
+  .gl-main{padding:22px 16px 40px;overflow:visible;}
+  .gl-head{flex-direction:column;gap:0;}
+  .gl-tit{font-size:26px;}
+  .gl-bus{width:100%;margin-top:14px;}
+  .gl-lista{grid-template-columns:1fr;margin-top:18px;}
+}
+</style>
+<script>
+/* Glosario (Biblioteca Ummana): arma la vista nueva a partir de los documentos que ya están en la página */
+(function(){
+  const pro = document.getElementById('pro-screen'); if(!pro) return;
+  const IC = {
+    file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+    sheet:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+    eye:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    dl:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+    open:'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+    grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    run:'<circle cx="13" cy="4" r="2"/><path d="m7 21 3-6 3 2v5"/><path d="M6 12l3-4 4 1 3 3 3 1"/>',
+    drop:'<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+    spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+    wave:'<path d="M2 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/><path d="M2 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0" opacity=".5"/>',
+    leaf:'<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.2-6.1"/>',
+    flower:'<circle cx="12" cy="12" r="3"/><path d="M12 2a4 4 0 0 1 0 7M12 22a4 4 0 0 1 0-7M2 12a4 4 0 0 1 7 0M22 12a4 4 0 0 1-7 0"/>',
+    moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+    apple:'<path d="M12 20.9c1.4 0 2.9 1.1 4.5.1 2.3-1.5 4.5-6.6 3.5-10-1-3.2-4.6-3.6-6-2.7-.8.5-1.4.8-2 .8s-1.2-.3-2-.8C8.6 7.4 5 7.8 4 11c-1 3.4 1.2 8.5 3.5 10 1.6 1 3.1-.1 4.5-.1Z"/><path d="M12 8c0-2 1-4 3-5"/>',
+    bed:'<path d="M2 20V8"/><path d="M2 12h20v8"/><path d="M2 17h20"/><path d="M6 12V9a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3"/>',
+    uro:'<path d="M12 2v6"/><path d="M8 8h8l-1 6a3 3 0 0 1-6 0Z"/><path d="M12 17v5"/>'
+  };
+  const svg = (n,s=16)=> `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[n]||IC.file}</svg>`;
+  const iconoCat = t=>{ t = t.toUpperCase();
+    return /PLANILLA/.test(t)?'grid':/ACTIVIDAD/.test(t)?'run':/COSMETO/.test(t)?'drop':/DERMATO/.test(t)?'spark':/ESTR[EÉ]S/.test(t)?'wave':/GASTRO/.test(t)?'leaf':/GINECO/.test(t)?'flower':/MEDITA|MINDFUL/.test(t)?'moon':/NUTRI/.test(t)?'apple':/SUE[NÑ]O/.test(t)?'bed':/URO/.test(t)?'uro':'file'; };
+  // "DERMATOLOGÍA Y ESTÉTICA" → "Dermatología y estética" (y después de "/" también mayúscula)
+  const lindo = t=> t.trim().toLowerCase().replace(/(^|\/\s*)([a-záéíóúñ])/g, (m,a,b)=> a + b.toUpperCase());
+  const esc = s=> String(s).replace(/[&<>"]/g, c=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  // datos
+  const cats = [];
+  const info = pro.querySelector('.info-section');
+  if(info){
+    const docs = [...info.querySelectorAll('a.info-link')].map(a=> ({t: a.textContent.trim(), ver: a.getAttribute('href'), dl: a.getAttribute('href'), tipo:'pdf'}));
+    if(docs.length) cats.push({t: 'Información importante', ic:'info', docs});
+  }
+  pro.querySelectorAll('.accordion-wrap .acc-item').forEach(it=>{
+    const h = it.querySelector('.acc-header'); if(!h) return;
+    const titulo = [...h.childNodes].filter(n=> n.nodeType===3).map(n=> n.textContent).join('').trim();
+    const docs = [...it.querySelectorAll('li')].map(li=>{
+      const nom = li.querySelector('.file-name'); const t = nom ? nom.textContent.trim() : '';
+      const ver = li.querySelector('a.btn-ver'), dl = li.querySelector('a.btn-dl'), ab = li.querySelector('a.btn-open');
+      return {t, ver: ver && ver.getAttribute('href'), dl: dl && dl.getAttribute('href'), abrir: ab && ab.getAttribute('href'), tipo: ab && !ver ? 'planilla' : 'pdf'};
+    }).filter(d=> d.t);
+    if(docs.length) cats.push({t: lindo(titulo), ic: iconoCat(titulo), docs});
+  });
+  if(!cats.length) return;
+  const total = cats.reduce((a,c)=> a + c.docs.length, 0);
+  // estructura
+  pro.classList.add('gl');
+  const side = document.createElement('aside'); side.className = 'gl-side';
+  side.innerHTML = `<img class="gl-logo" src="caja/images/logo.png" alt="ummana"><div class="gl-lab">BIBLIOTECA UMMANA</div>
+    <div class="gl-cats"><div class="gl-pill"></div>${cats.map((c,i)=> `<button type="button" class="gl-cat" data-i="${i}">${svg(c.ic)}<span>${esc(c.t)}</span><b>${c.docs.length}</b></button>`).join('')}</div>
+    <div class="gl-pie"><button type="button" id="glInicio">← INICIO</button><button type="button" id="glSalir">Salir</button></div>`;
+  // celular: buscador arriba de la lista y una flechita en cada especialidad
+  side.querySelector('.gl-lab').insertAdjacentHTML('afterend', '<input type="search" class="gl-bus gl-mbus" id="glMBus" placeholder="Buscar documento" autocomplete="off" style="display:none">');
+  side.querySelectorAll('.gl-cat').forEach(b=> b.insertAdjacentHTML('beforeend', '<svg class="gl-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>'));
+  const main = document.createElement('main'); main.className = 'gl-main';
+  main.innerHTML = `<div class="gl-head"><div><div class="gl-k" id="glK">ESPECIALIDAD</div><h2 class="gl-tit" id="glTit"></h2><div class="gl-sub" id="glSub"></div></div>
+    <div class="gl-der"><button type="button" class="gl-volver" id="glVolver">INICIO</button><input type="search" class="gl-bus" id="glBus" placeholder="Buscar entre los ${total} documentos" autocomplete="off"></div></div><div class="gl-lista" id="glLista"></div>`;
+  pro.appendChild(side); pro.appendChild(main);
+  const pill = side.querySelector('.gl-pill');
+  let actual = cats.length > 1 && cats[0].t==='Información importante' ? 0 : 0;
+  const tarjeta = (d, i, cat)=>{
+    const sub = d.tipo==='planilla' ? 'Planilla de Google' : 'PDF';
+    const acc = d.abrir
+      ? `<a href="${esc(d.abrir)}" target="_blank" rel="noopener">${svg('open',14)} Abrir</a>`
+      : `${d.ver ? `<a href="${esc(d.ver)}" target="_blank" rel="noopener">${svg('eye',14)} Ver</a>` : ''}${d.dl ? `<a class="sol" href="${esc(d.dl)}" download title="Descargar">${svg('dl',14)}</a>` : ''}`;
+    return `<div class="gl-f" style="animation-delay:${Math.min(i,12)*35}ms"><div class="gl-fi">${svg(d.tipo==='planilla' ? 'sheet' : 'file', 18)}</div><div><div class="gl-ft">${esc(d.t)}</div><div class="gl-fs">${sub}${cat ? ' · ' + esc(cat) : ''}</div></div><div class="gl-fa">${acc}</div></div>`;
+  };
+  const cantTxt = n=> `${n} ${n===1 ? 'documento' : 'documentos'}`;
+  function mover(){
+    const b = side.querySelector(`.gl-cat[data-i="${actual}"]`); if(!b) return;
+    pill.style.height = b.offsetHeight + 'px';
+    pill.style.transform = `translateY(${b.offsetTop}px)`;
+  }
+  function render(){
+    const q = document.getElementById('glBus').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+    side.querySelectorAll('.gl-cat').forEach(b=> b.classList.toggle('on', !q && +b.dataset.i===actual));
+    const lista = document.getElementById('glLista');
+    if(q){
+      const res = []; cats.forEach(c=> c.docs.forEach(d=>{ if(d.t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').includes(q)) res.push([d, c.t]); }));
+      document.getElementById('glK').textContent = 'BÚSQUEDA';
+      document.getElementById('glTit').textContent = 'Resultados';
+      document.getElementById('glSub').textContent = cantTxt(res.length);
+      lista.innerHTML = res.length ? res.map(([d,c],i)=> tarjeta(d,i,c)).join('') : '<div class="gl-vacio">No hay documentos con ese nombre.</div>';
+      pill.style.opacity = '0';
+      return;
+    }
+    pill.style.opacity = '1';
+    const c = cats[actual];
+    document.getElementById('glK').textContent = c.t==='Información importante' ? 'PARA PROFESIONALES' : 'ESPECIALIDAD';
+    document.getElementById('glTit').textContent = c.t;
+    document.getElementById('glSub').textContent = cantTxt(c.docs.length);
+    lista.innerHTML = c.docs.map((d,i)=> tarjeta(d,i)).join('');
+    mover();
+  }
+  const MQ = window.matchMedia('(max-width:760px)');
+  // Celular: cada especialidad es un botón que despliega sus archivos debajo
+  function toggleCel(b){
+    const abierta = b.classList.contains('abierta');
+    side.querySelectorAll('.gl-cat.abierta').forEach(x=>{ x.classList.remove('abierta'); const a = x.nextElementSibling; if(a && a.classList.contains('gl-acc')){ a.style.maxHeight = '0'; setTimeout(()=> a.remove(), 450); } });
+    if(abierta) return;
+    const c = cats[+b.dataset.i];
+    b.classList.add('abierta');
+    b.insertAdjacentHTML('afterend', `<div class="gl-acc"><div class="gl-acc-in">${c.docs.map((d,i)=> tarjeta(d,i)).join('')}</div></div>`);
+    const acc = b.nextElementSibling;
+    requestAnimationFrame(()=>{ acc.style.maxHeight = acc.scrollHeight + 'px'; });
+    setTimeout(()=> b.scrollIntoView({block:'start', behavior:'smooth'}), 120);
+  }
+  document.getElementById('glMBus').addEventListener('input', e=>{
+    const q = e.target.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    side.querySelectorAll('.gl-acc').forEach(a=> a.remove()); side.querySelectorAll('.gl-cat.abierta').forEach(x=> x.classList.remove('abierta'));
+    side.querySelectorAll('.gl-res').forEach(a=> a.remove());
+    side.querySelectorAll('.gl-cat').forEach(b=> b.style.display = q ? 'none' : '');
+    if(!q) return;
+    const res = []; cats.forEach(c=> c.docs.forEach(d=>{ if(d.t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(q)) res.push([d, c.t]); }));
+    side.querySelector('.gl-cats').insertAdjacentHTML('beforeend', `<div class="gl-res" style="display:flex;flex-direction:column;gap:8px">${res.length ? res.map(([d,c],i)=> tarjeta(d,i,c)).join('') : '<div class="gl-vacio">No hay documentos con ese nombre.</div>'}</div>`);
+  });
+  side.querySelector('.gl-cats').addEventListener('click', e=>{
+    const b = e.target.closest('.gl-cat'); if(!b) return;
+    if(MQ.matches){ toggleCel(b); return; }
+    actual = +b.dataset.i; document.getElementById('glBus').value = '';
+    render(); main.scrollTo({top:0, behavior:'smooth'});
+    if(window.matchMedia('(max-width:760px)').matches) b.scrollIntoView({inline:'center', block:'nearest', behavior:'smooth'});
+  });
+  document.getElementById('glBus').addEventListener('input', render);
+  document.getElementById('glSalir').onclick = ()=> document.getElementById('logout-btn').click();
+  document.getElementById('glInicio').onclick = ()=> document.getElementById('home-btn').click();
+  document.getElementById('glVolver').onclick = ()=> document.getElementById('home-btn').click();
+  // mostrar/ocultar según la pantalla activa (la lógica existente cambia el display de #pro-screen)
+  const sync = ()=>{
+    const visible = pro.style.display && pro.style.display !== 'none';
+    document.body.classList.toggle('gl-on', !!visible);
+    const sinInicio = document.getElementById('home-btn').style.display === 'none' || !document.getElementById('home-btn').style.display;
+    document.getElementById('glInicio').style.display = sinInicio ? 'none' : '';
+    document.getElementById('glVolver').style.visibility = sinInicio ? 'hidden' : '';
+    if(visible) requestAnimationFrame(mover);
+  };
+  new MutationObserver(sync).observe(pro, {attributes:true, attributeFilter:['style']});
+  new MutationObserver(sync).observe(document.getElementById('home-btn'), {attributes:true, attributeFilter:['style']});
+  window.addEventListener('resize', mover);
+  render(); sync();
+})();
+</script>
+
+</body>
+</html>

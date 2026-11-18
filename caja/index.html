@@ -1,0 +1,1881 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>/* iPhone: evita el zoom automático al tocar un campo (que deja menús y botones fuera de pantalla); se puede seguir haciendo zoom con los dedos */
+if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
+  var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
+}</script>
+<link rel="manifest" href="/manifest.webmanifest?v=202611181453">
+<link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202611181453">
+<meta name="theme-color" content="#fffcf5">
+<title>CAJA UMMANA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="preload" as="image" href="images/logo.png">
+<style id="ummLoaderCss">
+#ummLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f8f3e8,#efe3c4);transition:opacity .45s ease,visibility .45s ease;}
+#ummLoader .ul-logo{position:relative;width:min(58vw,260px);}
+#ummLoader .ul-logo img{display:block;width:100%;height:auto;}
+#ummLoader .ul-base{filter:brightness(0) invert(1) drop-shadow(0 1px 6px rgba(150,130,90,.18));}
+#ummLoader .ul-fill{position:absolute;inset:0;clip-path:inset(0 100% 0 0);animation:ulLlenar 1.9s cubic-bezier(.45,.05,.35,1) infinite;}
+@keyframes ulLlenar{0%{clip-path:inset(0 100% 0 0)}65%,85%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0);opacity:.0}}
+body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
+</style>
+
+<!-- Firebase (compat SDK) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<!-- PDF -->
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+<link rel="stylesheet" href="caja.css?v=202611181453">
+</head>
+<body>
+<div id="ummLoader" aria-hidden="true"><div class="ul-logo"><img class="ul-base" src="images/logo.png" alt=""><img class="ul-fill" src="images/logo.png" alt=""></div></div>
+
+<!-- ============ LOGIN ============ -->
+<div id="loginScreen" class="col-hidden">
+  <div class="login-card">
+    <img src="images/logo.png" alt="Ummana" class="login-logo">
+    <div class="sub">Ingresá con tu usuario para continuar</div>
+    <div class="login-error col-hidden" id="loginError"></div>
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="loginEmail" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>Contraseña</label>
+      <input type="password" id="loginPassword" autocomplete="current-password">
+    </div>
+    <button class="btn btn-primary" id="btnLogin">Ingresar</button>
+  </div>
+</div>
+
+<!-- ============ MODAL: STOCK INICIAL SUEROS (1/10/2026) ============ -->
+<div class="overlay" id="overlaySIni">
+  <div class="modal wide">
+    <button class="close-x" id="closeSIni">✕</button>
+    <h2>Stock inicial al 1/10/2026</h2>
+    <div class="modal-sub" id="siniEstado"></div>
+    <div class="modal-sub">Es el conteo real de ese día. Reemplaza todo lo anterior: las aplicaciones desde el 1/10 usan primero estas unidades y después las compras, en orden de fecha.</div>
+    <input type="text" id="siniBuscar" placeholder="Buscar insumo…" autocomplete="off" style="margin-bottom:10px;">
+    <div class="sini-head"><span>Insumo</span><span>Cantidad</span><span>Valor unit.</span></div>
+    <div class="sini-lista" id="siniLista"></div>
+    <div class="modal-actions">
+      <button class="btn" id="siniCancelar">Cancelar</button>
+      <button class="btn btn-primary" id="siniGuardar">Guardar stock inicial</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: NUEVA CLASE DE PRUEBA ============ -->
+<div class="overlay" id="overlayCpNueva">
+  <div class="modal">
+    <button class="close-x" id="cpnCerrar">✕</button>
+    <h2>Nueva clase de prueba</h2>
+    <div class="cpn-grid">
+      <label>Fecha de clase de prueba<input type="date" id="cpnFecha"></label>
+      <label>Clase<select id="cpnClase"></select></label>
+      <label>Hora<select id="cpnHora"></select></label>
+      <label>Alumno/a<input type="text" id="cpnAlumno" placeholder="Apellido, nombre" autocomplete="off"></label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="cpnCancelar">Cancelar</button>
+      <button class="btn btn-primary" id="cpnGuardar">Cargar clase de prueba</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: VER NOTA COMPLETA ============ -->
+<div class="overlay" id="overlayVerMas">
+  <div class="modal">
+    <button class="close-x" id="vmCerrar">✕</button>
+    <h2 id="vmTitulo">Nota</h2>
+    <div id="vmTexto"></div>
+    <div class="modal-actions"><button class="btn btn-primary" id="vmOk">Cerrar</button></div>
+  </div>
+</div>
+
+<!-- ============ MODAL: NUEVA DERIVACIÓN ============ -->
+<div class="overlay" id="overlayDvNueva">
+  <div class="modal">
+    <button class="close-x" id="dvnCerrar">✕</button>
+    <h2>Nueva derivación</h2>
+    <div class="cpn-grid">
+      <label>Fecha<input type="date" id="dvnFecha"></label>
+      <label>Paciente<div class="ac-wrap"><input type="text" id="dvnPaciente" placeholder="Apellido, nombre" autocomplete="off" data-ac-libre></div></label>
+      <label>Motivo<textarea id="dvnMotivo" rows="2" maxlength="100" placeholder="Hasta 100 caracteres"></textarea></label>
+      <label>Prof. deriva<div class="ac-wrap"><input type="text" id="dvnProfDeriva" placeholder="Escribí el profesional…" autocomplete="off"></div></label>
+      <label>Deriva a<div class="ac-wrap"><input type="text" id="dvnDerivaA" placeholder="Escribí el profesional…" autocomplete="off"></div></label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="dvnCancelar">Cancelar</button>
+      <button class="btn btn-primary" id="dvnGuardar">Cargar derivación</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlaySuFijo">
+  <div class="modal" style="max-width:380px;">
+    <button class="close-x" id="sufCerrar">✕</button>
+    <h2>Valor fijo administrativo</h2>
+    <div class="modal-sub">Se suma al Valor PX de suplementación. El cambio vale desde hoy en adelante; lo que ya está cargado no se modifica.</div>
+    <div class="cpn-grid">
+      <label>Valor fijo ($)<input type="text" id="sufValor" inputmode="numeric" autocomplete="off"></label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="sufCancelar">Cancelar</button>
+      <button class="btn btn-primary" id="sufGuardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: MOVIMIENTOS DE UN INSUMO ============ -->
+<div class="overlay" id="overlayKardex">
+  <div class="modal wide" style="max-width:760px;">
+    <button class="close-x" id="closeKardex">✕</button>
+    <h2 id="kardexTitulo"></h2>
+    <div class="modal-sub">Movimientos desde el 1/10/2026: stock inicial + compras − aplicaciones ± ajustes.</div>
+    <div class="aviso-kardex col-hidden" id="kardexAviso">Hay ajustes hechos con el lápiz (editar insumo) después de cargar el stock inicial: esos sí se cuentan.</div>
+    <div class="inf-wrap" style="max-height:56vh;overflow:auto;"><table class="inf-tabla">
+      <colgroup><col style="width:92px"><col style="width:150px"><col><col style="width:70px"><col style="width:70px"><col style="width:70px"></colgroup>
+      <thead><tr><th>Fecha</th><th class="left">Movimiento</th><th class="left">Detalle</th><th>Entra</th><th>Sale</th><th>Saldo</th></tr></thead>
+      <tbody id="kardexBody"></tbody>
+      <tfoot id="kardexFoot"></tfoot>
+    </table></div>
+    <div class="modal-actions"><button class="btn" id="kardexCerrar">Cerrar</button></div>
+  </div>
+</div>
+
+<!-- ============ MODAL: INGRESO / RETIRO DE STOCK (CREMAS / COLÁGENOS / GELES) ============ -->
+<div class="overlay" id="overlayVcDetalles">
+  <div class="modal wide">
+    <button class="close-x" id="closeVcDet">✕</button>
+    <h2>Modificar detalles</h2>
+    <div class="modal-sub">Las opciones del desplegable "Detalle" de Victoria contabilidad. Cambiar o borrar una opción no modifica los movimientos ya cargados.</div>
+    <div class="vcd-grid">
+      <div><div class="vcd-tit ing">Ingresos</div><div id="vcdIngreso" class="vcd-lista"></div><button type="button" class="btn s-add-item" data-vcd-add="ingreso">+ Agregar</button></div>
+      <div><div class="vcd-tit egr">Egresos</div><div id="vcdEgreso" class="vcd-lista"></div><button type="button" class="btn s-add-item" data-vcd-add="egreso">+ Agregar</button></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="vcdCancelar">Cancelar</button>
+      <button class="btn btn-primary" id="vcdGuardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayConta">
+  <div class="modal">
+    <button class="close-x" id="closeConta">✕</button>
+    <h2 id="vcTitulo">Nuevo movimiento</h2>
+    <div class="modal-sub">Victoria contabilidad — no modifica nada de la caja ni de las otras secciones.</div>
+    <div class="row2">
+      <div class="field"><label>Fecha</label><input type="date" id="vcFecha"></div>
+      <div class="field"><label>Tipo</label>
+        <div class="tipo-toggle" id="vcTipo"><button type="button" data-tipo="ingreso" class="active">Ingreso</button><button type="button" data-tipo="egreso">Egreso</button></div>
+      </div>
+    </div>
+    <div class="field"><label>Detalle</label><select id="vcDetalle"></select></div>
+    <div class="field"><label>Otro detalle <span class="opt">(opcional, se ve en cursiva al lado)</span></label><input type="text" id="vcExtra" data-no-mayus placeholder="Ej: semana del 19 al 23/10"></div>
+    <div class="row2">
+      <div class="field"><label>Moneda</label>
+        <div class="currency-toggle" id="vcMoneda"><button type="button" data-cur="$" class="active">$</button><button type="button" data-cur="USD">USD</button></div>
+      </div>
+      <div class="field"><label>Total</label><input type="text" id="vcValor" inputmode="numeric" placeholder="0"></div>
+    </div>
+    <div class="field"><label>Medio de pago</label>
+      <div id="vcMedio"><button type="button" data-medio="efectivo">Efectivo</button><button type="button" data-medio="transferencia">Transferencia</button><button type="button" data-medio="debe" title="No pagó todavía">Debe</button></div>
+    </div>
+    <div class="modal-actions between">
+      <button class="btn btn-eliminar col-hidden" id="vcEliminar">Eliminar</button>
+      <div style="display:flex;gap:8px;margin-left:auto;">
+        <button class="btn" id="vcCancelar">Cancelar</button>
+        <button class="btn btn-primary" id="vcGuardar">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayCAjuste">
+  <div class="modal">
+    <button class="close-x" id="closeCAjuste">✕</button>
+    <h2>Ingreso / retiro de stock</h2>
+    <div class="modal-sub">Lo que trae o se lleva el proveedor. Suma o resta del stock y aparece en la planilla.</div>
+    <div class="row2">
+      <div class="field"><label>Fecha</label><input type="date" id="caFecha"></div>
+      <div class="field"><label>Tipo</label>
+        <div class="tipo-toggle" id="caTipo"><button type="button" data-tipo="ingreso" class="active">Ingreso</button><button type="button" data-tipo="retiro">Retiro</button></div>
+      </div>
+    </div>
+    <div class="field"><label>Producto</label><select id="caProducto"></select></div>
+    <div class="row2">
+      <div class="field"><label>Cantidad</label><input type="text" id="caCant" inputmode="numeric"></div>
+      <div class="field"><label>Detalle <span class="opt">(opcional)</span></label><input type="text" id="caDetalle" placeholder="Ej: RETIRÓ FLAVIA"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="caCancelar">Cancelar</button>
+      <button class="btn btn-primary" id="caGuardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: LÍNEA DE PAGO (CREMAS / COLÁGENOS / GELES) ============ -->
+<div class="overlay" id="overlayCLinea">
+  <div class="modal">
+    <button class="close-x" id="closeCLinea">✕</button>
+    <h2 id="clTitulo">Nueva línea de pago</h2>
+    <div class="modal-sub" id="clResumen"></div>
+    <div class="field" style="max-width:220px;"><label>Fecha de pago</label><input type="date" id="clFecha"></div>
+    <div class="modal-actions">
+      <button class="btn" id="clCancelar">Cancelar</button>
+      <button class="btn btn-primary" id="clGuardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ VISTA PREVIA PDF ============ -->
+<div class="overlay" id="overlayPDF">
+  <div class="modal pdf-modal">
+    <button class="close-x" id="closePDF">✕</button>
+    <div class="pdf-barra">
+      <h2>Vista previa</h2>
+      <span class="p-spacer"></span>
+      <button class="btn" id="pdfCerrar">Cerrar</button>
+      <button class="btn btn-primary" id="pdfDescargar"><i data-ico="descargar"></i> Descargar PDF</button>
+    </div>
+    <div class="pdf-fondo"><div class="pdf-escala" id="pdfEscala"><div class="pdf-hoja" id="pdfHoja"></div></div></div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<!-- ============ PORTAL: usuarios que no trabajan en la caja ============ -->
+<div id="portal" class="col-hidden">
+  <div class="topbar">
+    <div><img src="images/logo.png" alt="Ummana" class="topbar-logo"></div>
+    <div class="actions">
+      <span class="p-user" id="pUser"></span>
+      <a class="btn btn-inicio" href="../">INICIO</a>
+      <button class="btn" id="pLogout">Salir</button>
+    </div>
+  </div>
+
+  <div class="p-home" id="pHome">
+    <div class="p-home-card">
+      <h1 class="p-hola" id="pHola">Hola</h1>
+      <div class="p-sub">¿A dónde querés entrar?</div>
+      <div class="p-botones">
+        <a class="p-boton" href="https://ummanos.com.ar" target="_blank" rel="noopener">
+          <span class="ic"><i data-ico="glosario"></i></span><span>Glosario<small>Planillas e información para profesionales</small></span>
+        </a>
+        <button class="p-boton col-hidden" id="pIrSueros">
+          <span class="ic"><i data-ico="suero"></i></span><span>Sueroterapia<small>Cargar y consultar aplicaciones</small></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pExtra" class="col-hidden"></div>
+
+  <div id="pSueros" class="col-hidden">
+    <div class="p-bar">
+      <button class="btn" id="pVolver">← Inicio</button>
+      <h2 id="pTitulo">Aplicaciones del día</h2>
+      <input type="date" id="pDesde" title="Desde">
+      <span class="p-a">a</span>
+      <input type="date" id="pHasta" title="Hasta">
+      <button class="btn" id="pBtnPacientes">Pacientes</button>
+      <button class="btn col-hidden" id="pBtnStock">Stock</button>
+      <button class="btn col-hidden" id="pBtnInformes">Informes</button>
+      <span class="p-spacer"></span>
+      <button class="btn p-btn-nuevo" id="pBtnNuevo">+ Nuevo suero</button>
+    </div>
+    <div class="sheet-wrap">
+      <table class="tabla-mov" style="min-width:720px;">
+        <colgroup><col style="width:34px"><col style="width:40px"><col style="width:82px"><col style="width:64px"><col style="width:26%"><col><col style="width:24%"></colgroup>
+        <thead>
+          <tr>
+            <th class="editcol"></th>
+            <th title="Cantidad de aplicaciones en la vista"><div class="th-search">#</div></th>
+            <th><div class="th-search">Fecha</div></th>
+            <th><div class="th-search">N°</div></th>
+            <th><div class="th-search th-search-left">Paciente</div></th>
+            <th><div class="th-search">Insumos</div></th>
+            <th><div class="th-search">Notas</div></th>
+          </tr>
+        </thead>
+        <tbody id="pLista"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: NUEVO SUERO (portal) ============ -->
+<div class="overlay" id="overlayAplic">
+  <div class="modal">
+    <button class="close-x" id="closeAplic">✕</button>
+    <h2 id="aplicTitulo">Nuevo suero</h2>
+    <div class="modal-sub">Registrá la aplicación y los insumos que usaste.</div>
+    <div class="field"><label>Fecha</label><input type="date" id="aFecha"></div>
+    <div class="field">
+      <label>Paciente</label>
+      <div class="ac-wrap"><input type="text" id="aPaciente" placeholder="APELLIDO, NOMBRE" autocomplete="off"></div>
+      <div class="an-wrap col-hidden" id="aNotasWrap">
+        <button type="button" class="an-chip" id="aVerNotas">ver notas</button>
+        <div class="an-pop col-hidden" id="aNotasPop">
+          <div class="an-head"><span>Notas del paciente</span><button type="button" id="aNotasCerrar" title="Cerrar">✕</button></div>
+          <div id="aNotasLista"></div>
+        </div>
+      </div>
+    </div>
+    <div class="field">
+      <label>Insumos</label>
+      <div class="p-items-head"><span>Insumo</span><span>Cantidad</span><span></span></div>
+      <div id="aItems"></div>
+      <button type="button" class="btn s-add-item" id="aAddItem">+ Agregar insumo</button>
+    </div>
+    <div class="field"><label>Notas</label><textarea id="aNotas" rows="3" class="s-textarea"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-eliminar col-hidden" id="aEliminar" style="margin-right:auto;">Eliminar</button>
+      <button class="btn" id="aCancelar">Cancelar</button>
+      <button class="btn btn-primary" id="aGuardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: PACIENTES (portal) ============ -->
+<div class="overlay" id="overlayPPacientes">
+  <div class="modal hc-modal">
+    <button class="close-x" id="closePPac">✕</button>
+
+    <!-- Lista -->
+    <div id="pPacVistaLista">
+      <div class="hc-top"><h2>Pacientes</h2><button class="btn p-btn-nuevo col-hidden" id="pBtnNuevoPac">+ Nuevo paciente</button></div>
+      <div class="modal-sub">Buscá un paciente para ver su ficha y su historial.</div>
+      <div class="hc-busca">
+        <input type="text" id="pBuscarPac" placeholder="Buscar paciente…" autocomplete="off">
+      </div>
+      <div class="subcard col-hidden" id="pNuevoPacCard">
+        <h3>Nuevo paciente</h3>
+        <div class="np-grid">
+          <div class="field"><label>Apellido</label><div class="ac-wrap"><input type="text" id="pNpApellido" autocomplete="off" data-ac-libre data-ac-sin-enter placeholder="Escribí el apellido…"></div></div>
+          <div class="field"><label>Nombre</label><input type="text" id="pNpNombre" autocomplete="off"></div>
+          <div class="field"><label>Fecha de nacimiento</label><input type="date" id="pNpFnac"></div>
+        </div>
+        <div class="np-ayuda">Si aparece en la lista mientras escribís el apellido, ya existe: elegilo para abrir su ficha.</div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button class="btn" id="pNpCancelar">Cancelar</button>
+          <button class="btn btn-primary" id="pNpGuardar">Crear paciente</button>
+        </div>
+      </div>
+      <div id="pPacLista" class="hc-lista"></div>
+    </div>
+
+    <!-- Ficha -->
+    <div id="pPacVistaFicha" class="col-hidden">
+      <button class="btn hc-volver" id="pPacVolver">← Pacientes</button>
+      <div class="hc-ficha">
+        <div class="hc-banda">RESUMEN DE HISTORIA CLÍNICA + ORDEN DE SUEROTERAPIA<small>(completa profesional derivante)</small></div>
+        <div class="hc-cuerpo">
+          <div class="hc-fila4">
+            <div class="hc-campo hc-ancho2"><label>Paciente</label><div class="hc-valor" id="hcPaciente"></div></div>
+            <div class="hc-campo"><label>Fecha de nacimiento</label><input type="date" id="hcFnac"></div>
+            <div class="hc-campo hc-chico"><label>Edad</label><div class="hc-valor" id="hcEdad">—</div></div>
+            <div class="hc-campo"><label>Inicio historia clínica</label><input type="date" id="hcInicio"></div>
+          </div>
+          <div class="hc-fila2">
+            <div class="hc-campo"><label>Antecedentes personales relevantes</label><textarea rows="2" data-hc="antPersonales"></textarea></div>
+            <div class="hc-campo"><label>Antecedentes familiares (si aportan)</label><textarea rows="2" data-hc="antFamiliares"></textarea></div>
+            <div class="hc-campo"><label>Medicaciones actuales</label><textarea rows="2" data-hc="medicaciones"></textarea></div>
+            <div class="hc-campo"><label>Suplementos actuales</label><textarea rows="2" data-hc="suplementos"></textarea></div>
+            <div class="hc-campo"><label>Motivo de derivación / objetivo terapéutico</label><textarea rows="2" data-hc="motivo"></textarea></div>
+            <div class="hc-campo"><label>Plan propuesto por derivante <span class="opt">(opcional)</span></label><textarea rows="2" data-hc="plan"></textarea></div>
+            <div class="hc-campo"><label>Profesional derivante</label><select data-hc="derivante" id="hcDerivante"></select></div>
+            <div class="hc-campo"><label>Plan <i class="hc-plan-nota">(BASE: 10 GR VIT C / GLUTATION HASTA 3)</i></label>
+              <div class="hc-plan">
+                <select data-hc="planTipo">
+                  <option value="">—</option>
+                  <option>BASE</option>
+                  <option>BASE + HEEL (HASTA 3)</option>
+                  <option>BASE + HEEL (HASTA 7)</option>
+                  <option>BASE + OLIGOELEMENTOS</option>
+                  <option>BASE + COMP. B</option>
+                  <option>BASE + OLIGO. + COMP. B</option>
+                  <option>QUELACION DEP. CÁLCICOS</option>
+                  <option>QUELACIÓN MET. PESADOS</option>
+                  <option>QUELACIÓN SOP. ANTIINF.</option>
+                </select>
+                <label class="hc-ses">Ses. recom.
+                  <select data-hc="sesiones"><option value="">—</option></select>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="hc-acciones">
+            <button class="btn" id="hcBtnNota">+ Nota</button>
+            <button class="btn btn-pdf" id="hcPDF" title="Vista previa de la ficha en PDF"><i data-ico="pdf"></i> FICHA PDF</button>
+            <span class="hc-estado" id="hcEstado"></span>
+            <button class="btn btn-primary" id="hcGuardar">Guardar ficha</button>
+          </div>
+          <div class="hc-nota-form col-hidden" id="hcNotaForm">
+            <div class="hc-nota-top">
+              <label>Fecha</label><input type="date" id="hcNotaFecha">
+            </div>
+            <textarea rows="3" id="hcNotaTexto" placeholder="Escribí la nota…"></textarea>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
+              <button class="btn" id="hcNotaCancelar">Cancelar</button>
+              <button class="btn btn-primary" id="hcNotaGuardar">Guardar nota</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="hc-hist-titulo">Historial</div>
+      <div id="hcHistorial"></div>
+    </div>
+  </div>
+</div>
+
+<div id="app" class="col-hidden">
+
+<div class="topbar">
+  <div>
+    <img src="images/logo.png" alt="Ummana" class="topbar-logo">
+  </div>
+  <div class="topbar-centro">
+    <div class="bienvenida" id="bienvenida"></div>
+    <div class="caja-status col-hidden" id="cajaStatus">
+      <div class="dot"></div>
+      <span></span>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn col-hidden" id="btnCierre">Cerrar caja</button>
+    <button class="btn col-hidden" id="btnVistaPrevia">Vista previa</button>
+    <div class="al-wrap" id="alWrap">
+      <button type="button" class="al-bell" id="alBell" title="Alertas" aria-label="Alertas" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span class="badge-count col-hidden" id="alN" title="Alertas vencidas">0</span>
+      </button>
+      <div class="al-panel" id="alPanel" role="dialog" aria-label="Alertas">
+        <div class="al-hd"><b id="alTit">Alertas</b><div class="al-btns" id="alBtns"></div></div>
+        <div class="al-filtros col-hidden" id="alFiltros"></div>
+        <div class="al-frm col-hidden" id="alFrm">
+          <div><label>Paciente <span class="opt">(opcional)</span></label><div class="ac-wrap"><input type="text" id="alPac" placeholder="Escribí el nombre…" autocomplete="off" data-ac-libre></div></div>
+          <div><label>Nota</label><textarea id="alNota" rows="2" maxlength="80" placeholder="Hasta 80 caracteres (dos renglones)"></textarea><div class="al-cnt" id="alCnt">0 / 80</div></div>
+          <div class="al-fila"><div><label>Responsable</label><select id="alResp"></select></div><div><label>Vencimiento</label><input type="date" id="alVence"></div></div>
+          <div class="al-fila al-acc"><button type="button" class="al-del col-hidden" id="alEliminar">Eliminar</button><button type="button" class="al-cn" id="alCancelar">Cancelar</button><button type="button" class="al-gd" id="alGuardar">Guardar</button></div>
+        </div>
+        <div class="al-ls" id="alLista"></div>
+      </div>
+    </div>
+    <div class="menu-wrap" id="menuWrap">
+      <button class="btn" id="btnMenu" aria-haspopup="true" aria-expanded="false" aria-controls="menuDropdown">
+        <span class="menu-icon" aria-hidden="true"><i></i><i></i><i></i></span> Menú
+        <span class="menu-dot col-hidden" id="menuDot"></span>
+      </button>
+      <div class="menu-dropdown" id="menuDropdown" role="menu">
+        <div class="menu-head">
+          <span>Menú</span>
+          <button class="menu-close" id="menuClose" title="Cerrar" aria-label="Cerrar menú">✕</button>
+        </div>
+        <div class="menu-links" id="sidebarLinks">
+          <a class="btn menu-inicio" href="../"><span class="side-icon"><i data-ico="inicio"></i></span> INICIO</a>
+          <button class="btn col-hidden" id="btnVistaMovimientos"><span class="side-icon"><i data-ico="lista"></i></span> Movimientos</button>
+          <button class="btn col-hidden" id="btnCajas"><span class="side-icon"><i data-ico="cajas"></i></span> Cajas</button>
+          <button class="btn" id="btnPacientes"><span class="side-icon"><i data-ico="pacientes"></i></span> Pacientes</button>
+          <button class="btn col-hidden" id="btnProfesionalesPanel"><span class="side-icon"><i data-ico="profesionales"></i></span> Profesionales/Áreas</button>
+          <button class="btn col-hidden" id="btnConceptosPanel"><span class="side-icon"><i data-ico="conceptos"></i></span> Conceptos</button>
+          <button class="btn col-hidden" id="btnDescuentosPanel"><span class="side-icon"><i data-ico="porcentaje"></i></span> Descuentos</button>
+          <button class="btn col-hidden" id="btnProveedoresPanel"><span class="side-icon"><i data-ico="proveedores"></i></span> Proveedores</button>
+          <button class="btn btn-deudores" id="btnDeudores"><span class="side-icon"><i data-ico="deudores"></i></span> Deudores <span class="badge-count col-hidden" id="deudoresCount">0</span></button>
+          <button class="btn col-hidden" id="btnSueros"><span class="side-icon"><i data-ico="suero"></i></span> Sueros</button>
+          <button class="btn col-hidden" id="btnCremas"><span class="side-icon"><i data-ico="cremas"></i></span> Cremas/Col./Geles</button>
+          <button class="btn col-hidden" id="btnConta"><span class="side-icon"><i data-ico="conta"></i></span> Victoria contabilidad</button>
+          <button class="btn col-hidden" id="btnInformes"><span class="side-icon"><i data-ico="informes"></i></span> Informes</button>
+          <button class="btn col-hidden" id="btnReporteDiario"><span class="side-icon"><i data-ico="recibo"></i></span> Reporte diario</button>
+          <button class="btn" id="btnPagoProfesional"><span class="side-icon"><i data-ico="calc"></i></span> Calcular pago profesional</button>
+          <button class="btn col-hidden" id="btnImportar"><span class="side-icon"><i data-ico="subir"></i></span> Importar catálogo</button>
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="btnNuevo">+ Nuevo movimiento</button>
+    <a class="btn btn-inicio" href="../">INICIO</a>
+    <button class="btn" id="btnLogout">Salir</button>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="main-area">
+   <div class="vista" id="vistaMovimientos">
+    <div class="fede-nav col-hidden"></div>
+    <div class="hint" id="cajaHint"></div>
+    <div class="preview-banner col-hidden" id="previewBanner"><i data-ico="ojo"></i> Vista previa: solo lectura</div>
+    <div class="mov-bar" id="movBar">
+      <div class="mes-selector">
+        <button id="mesPrev" title="Mes anterior">◀</button>
+        <span id="mesLabel"></span>
+        <button id="mesNext" title="Mes siguiente">▶</button>
+        <em id="mesMigrado" class="mes-migrado col-hidden">Información migrada de planilla</em>
+      </div>
+      <div class="s-tabs col-hidden" id="movSubTabs" role="tablist" aria-label="Movimientos">
+        <button class="s-tab active" data-msub="diarios" role="tab"><span class="t-largo">Movimientos diarios</span><span class="t-corto">Diarios</span></button>
+        <button class="s-tab s-tab-badge" data-msub="prueba"><span class="t-largo">Clases de prueba</span><span class="t-corto">Prueba</span> <span class="badge-count col-hidden" id="mSubPruebaN" title="Contactos vencidos">0</span></button>
+        <button class="s-tab s-tab-badge col-hidden" data-msub="deriv" title="Oculto por ahora (no se usa)"><span class="t-largo">Derivaciones</span><span class="t-corto">Deriv.</span> <span class="badge-count col-hidden" id="mSubDerivN" title="Contactos vencidos">0</span></button>
+        <button class="s-tab" data-msub="cajas" id="mSubCajas">Cajas</button>
+        <button class="s-tab" data-msub="pacientes"><span class="t-largo">Pacientes/alumnos</span><span class="t-corto">Pacientes</span></button>
+        <button class="s-tab" data-msub="presupuesto"><span class="t-largo">Presupuestos</span><span class="t-corto">Presup.</span></button>
+        <button class="s-tab" data-msub="supl"><span class="t-largo">Suplementación</span><span class="t-corto">Suplem.</span></button>
+        <button class="s-tab col-hidden" data-msub="pago" id="mSubPago"><span class="t-largo">Calcular pago prof.</span><span class="t-corto">Pago prof.</span></button>
+        <button class="s-tab" data-msub="reporte"><span class="t-largo">Reporte diario</span><span class="t-corto">Reporte</span></button>
+        <button class="s-tab col-hidden" data-msub="grande" id="mSubGrande">Caja grande</button>
+        <button class="s-tab col-hidden" data-msub="backup" id="mSubBackup">Back up</button>
+        <button class="s-tab s-tab-badge" data-msub="deudores">Deudores <span class="badge-count col-hidden" id="mSubDeudoresN">0</span></button>
+      </div>
+      <div class="su-der"><button type="button" class="btn col-hidden" id="suBtnFijo">Valor fijo</button></div>
+    </div>
+    <!-- fila de secciones (se ubica arriba de la vista que se esté mirando) -->
+    <div class="s-tabs col-hidden" id="fedeTabs" role="tablist" aria-label="Secciones">
+      <button class="s-tab active" data-ir="movimientos" role="tab">Movimientos</button>
+      <button class="s-tab" data-ir="sueros" role="tab">Sueros</button>
+      <button class="s-tab" data-ir="cremas" role="tab"><span class="t-largo">Cremas/Col./Geles</span><span class="t-corto">Cremas</span></button>
+      <button class="s-tab" data-ir="informes" role="tab">Informes</button>
+      <button class="s-tab" data-ir="conta" role="tab"><span class="t-largo">Victoria contabilidad</span><span class="t-corto">Victoria</span></button>
+      <button class="s-tab" data-ir="trat" role="tab">Tratamientos</button>
+    </div>
+
+    <div class="panel-container" id="panelContainer">
+      <div id="panelContent">
+        <div class="sheet-wrap">
+        <table class="tabla-mov">
+          <colgroup>
+            <col style="width:34px">
+            <col style="width:78px">
+            <col style="width:17%">
+            <col style="width:13%">
+            <col style="width:21%">
+            <col style="width:17%">
+            <col style="width:104px">
+            <col style="width:168px">
+            <col style="width:96px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="editcol"></th>
+              <th><input type="text" class="th-search" id="filtroFecha" placeholder="Fecha" autocomplete="off"></th>
+              <th><input type="text" class="th-search th-search-left" id="filtroPaciente" placeholder="Paciente/Alumno" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="filtroProfesional" placeholder="Profesional" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="filtroConcepto" placeholder="Concepto" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="filtroNotas" placeholder="Notas/Detalle" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="filtroTotal" placeholder="Total" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="filtroMedio" placeholder="Medio de pago" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="filtroCobro" placeholder="Cobró" autocomplete="off"></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+          <tfoot id="tfootCaja" class="fila-totales"></tfoot>
+        </table>
+        </div>
+        <!-- Celular: los movimientos como tarjetas (la tabla se oculta) -->
+        <div class="mc-wrap" id="movCel">
+          <input type="text" class="mc-bus" id="mcBuscar" placeholder="Buscar paciente, concepto, profesional…" autocomplete="off" data-no-mayus>
+          <div class="mc-chips" id="mcChips"><button type="button" class="on" data-f="">Todos</button><button type="button" data-f="ing">Ingresos</button><button type="button" data-f="egr">Egresos</button><button type="button" data-f="deu">Con deuda</button></div>
+          <div id="mcLista"></div>
+          <div class="mc-tot" id="mcTot"></div>
+        </div>
+      </div>
+
+      <div class="panel-gate" id="panelGate">
+        <div class="gate-card">
+          <h2 id="gateTit">Apertura de caja</h2>
+          <p id="gateTxt">Abrí la caja con el monto inicial en efectivo para empezar a cargar movimientos.</p>
+          <div class="gate-actions">
+            <button class="btn btn-primary" id="btnAbrirDesdeGate">Abrir caja</button>
+            <button class="btn" id="btnVistaPreviaGate">Vista previa</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button class="fab-nuevo" id="fabNuevo" title="Nuevo movimiento" aria-label="Nuevo"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></button>
+    <!-- ============ CLASES DE PRUEBA (subsección de Movimientos) ============ -->
+    <div class="cp-panel col-hidden" id="cpPanel">
+      <div class="cp-arriba">
+        <div class="cp-card">
+          <div class="cp-tit cp-tit-fila"><span id="cpTitResumen">Resumen</span>
+            <button type="button" class="cp-toggle" id="cpToggle" title="Minimizar" aria-label="Minimizar resumen"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 9.5 8 5l4.5 4.5M3.5 13 8 8.5l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <div class="cp-scroll cp-plegable"><table class="cp-res" id="cpResumen"></table></div>
+        </div>
+        <div class="cp-card cp-packs">
+          <div class="cp-tit">Packs vendidos</div>
+          <div id="cpPacks" class="cp-plegable"></div>
+        </div>
+      </div>
+      <div class="sheet-wrap cp-hoja">
+        <table class="cp-tabla">
+          <colgroup><col style="width:78px"><col style="width:114px"><col style="width:66px"><col style="width:150px"><col style="width:44px"><col style="width:44px"><col style="width:54px"><col style="width:92px"><col style="width:78px"><col style="width:54px"><col style="width:478px"><col style="width:30px"></colgroup>
+          <thead><tr><th><input type="text" class="th-search pl-busca" placeholder="Fecha" autocomplete="off" aria-label="Buscar Fecha"></th><th><input type="text" class="th-search pl-busca" placeholder="Clase" autocomplete="off" aria-label="Buscar Clase"></th><th><input type="text" class="th-search pl-busca" placeholder="Hora" autocomplete="off" aria-label="Buscar Hora"></th><th><input type="text" class="th-search pl-busca" placeholder="Alumno/a" autocomplete="off" aria-label="Buscar Alumno/a"></th><th><input type="text" class="th-search pl-busca" placeholder="Vino" autocomplete="off" aria-label="Buscar Vino"></th><th><textarea class="th-search pl-busca" rows="2" placeholder="Msj&#10;prof" aria-label="Buscar Msj prof"></textarea></th><th><textarea class="th-search pl-busca" rows="2" placeholder="Compró&#10;pack" aria-label="Buscar Compró pack"></textarea></th><th><textarea class="th-search pl-busca" rows="2" placeholder="Pack&#10;vendido" aria-label="Buscar Pack vendido"></textarea></th><th><textarea class="th-search pl-busca" rows="2" placeholder="Próx.&#10;contacto" aria-label="Buscar Próx. contacto"></textarea></th><th><input type="text" class="th-search pl-busca" placeholder="Estado" autocomplete="off" aria-label="Buscar Estado"></th><th><input type="text" class="th-search pl-busca" placeholder="Notas" autocomplete="off" aria-label="Buscar Notas"></th><th></th></tr></thead>
+          <tbody id="cpBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <!-- ============ CAJA GRANDE (subsección de Movimientos, Fede y Pedro) ============ -->
+    <div class="cp-panel col-hidden" id="cgPanel">
+      <div class="cg-saldos" id="cgSaldos"></div>
+      <div id="cgHoja" class="cg-hoja"></div>
+    </div>
+    <!-- ============ DERIVACIONES (subsección de Movimientos) ============ -->
+    <div class="cp-panel col-hidden" id="dvPanel">
+      <div class="sheet-wrap cp-hoja">
+        <table class="cp-tabla dv-tabla">
+          <colgroup><col style="width:52px"><col style="width:170px"><col style="width:300px"><col style="width:130px"><col style="width:130px"><col style="width:52px"><col style="width:42px"><col style="width:52px"><col style="width:52px"><col style="width:58px"><col style="width:332px"><col style="width:30px"></colgroup>
+          <thead><tr><th><input type="text" class="th-search pl-busca" placeholder="Fecha" autocomplete="off" aria-label="Buscar Fecha"></th><th><input type="text" class="th-search pl-busca" placeholder="Paciente" autocomplete="off" aria-label="Buscar Paciente"></th><th><input type="text" class="th-search pl-busca" placeholder="Motivo" autocomplete="off" aria-label="Buscar Motivo"></th><th><textarea class="th-search pl-busca" rows="2" placeholder="Prof.&#10;deriva" aria-label="Buscar Prof. deriva"></textarea></th><th><input type="text" class="th-search pl-busca" placeholder="Deriva a" autocomplete="off" aria-label="Buscar Deriva a"></th><th><textarea class="th-search pl-busca" rows="2" placeholder="Próx.&#10;cont." aria-label="Buscar Próx. cont."></textarea></th><th><input type="text" class="th-search pl-busca" placeholder="Env." autocomplete="off" aria-label="Buscar Env."></th><th><input type="text" class="th-search pl-busca" placeholder="Agend." autocomplete="off" aria-label="Buscar Agend."></th><th><textarea class="th-search pl-busca" rows="2" placeholder="Fecha&#10;agend." aria-label="Buscar Fecha agend."></textarea></th><th><input type="text" class="th-search pl-busca" placeholder="Estado" autocomplete="off" aria-label="Buscar Estado"></th><th><input type="text" class="th-search pl-busca" placeholder="Notas" autocomplete="off" aria-label="Buscar Notas"></th><th></th></tr></thead>
+          <tbody id="dvBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <!-- ============ SUPLEMENTACIÓN (subsección de Movimientos) ============ -->
+    <div class="cp-panel col-hidden" id="suPanel">
+      <div class="sheet-wrap cp-hoja">
+        <table class="cp-tabla su-tabla" id="suTabla"><colgroup id="suCols"></colgroup><thead id="suHead"></thead><tbody id="suBody"></tbody></table>
+      </div>
+    </div>
+   </div><!-- /#vistaMovimientos -->
+
+   <!-- ============ VISTA: SUEROS (solo Fede) ============ -->
+   <div class="vista col-hidden" id="vistaSueros">
+    <div class="fede-nav col-hidden"></div>
+    <div class="sueros-bar">
+      <div class="mes-selector">
+        <button id="sMesPrev" title="Mes anterior">◀</button>
+        <span id="sMesLabel"></span>
+        <button id="sMesNext" title="Mes siguiente">▶</button>
+      </div>
+      <div class="s-tabs" role="tablist" aria-label="Sueros">
+        <button class="s-tab active" data-tab="movs" role="tab"><span class="t-largo">Movimientos sueros</span><span class="t-corto">Movimientos</span></button>
+        <button class="s-tab col-hidden" id="sBtnPacientes" title="Fichas de los pacientes"><span class="t-largo">Pacientes sueros</span><span class="t-corto">Pacientes</span></button>
+        <button class="s-tab" data-tab="stock" role="tab">Stock</button>
+        <button class="s-tab" data-tab="resumen" role="tab">Informes</button>
+        <button class="s-tab s-tab-nuevo" id="sBtnNuevo"><span class="t-largo">+ Nuevo mov.</span><span class="t-corto">+ Nuevo</span></button>
+      </div>
+      <div style="justify-self:end;display:flex;gap:8px;">
+        <button class="btn s-cfg-btn venc-alerta col-hidden" id="sBtnVenc"></button>
+        <button class="btn s-cfg-btn s-solo-limitado" id="sBtnVolverPortal">← Aplicaciones</button>
+        <button class="btn s-cfg-btn" id="sBtnCfg" title="Sabrina, descuento y % de Gabriela"><i data-ico="ajustes"></i> Valores fijos</button>
+        <button class="btn s-cfg-btn" id="sBtnExcep" title="Pacientes sin pago a Sabrina y/o Gabriela"><i data-ico="bandera"></i> Excepciones</button>
+      </div>
+    </div>
+
+    <div class="s-panel" id="sPanelMovs">
+      <div class="sheet-wrap">
+        <table class="tabla-mov tabla-sueros">
+          <colgroup>
+            <col style="width:34px">
+            <col style="width:78px">
+            <col style="width:22%">
+            <col>
+            <col style="width:64px">
+            <col style="width:104px">
+            <col style="width:104px">
+            <col style="width:104px">
+            <col style="width:104px">
+            <col style="width:104px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="editcol"></th>
+              <th><input type="text" class="th-search" id="sfFecha" placeholder="Fecha" autocomplete="off"></th>
+              <th><input type="text" class="th-search th-search-left" id="sfTercero" placeholder="Paciente/Proveedor" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="sfDetalle" placeholder="Insumos" autocomplete="off"></th>
+              <th><div class="th-search">M/T</div></th>
+              <th><input type="text" class="th-search" id="sfTotal" placeholder="Total" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="sfInsumos" placeholder="Insumos" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="sfSabrina" placeholder="Sabrina" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="sfGabriela" placeholder="Gabriela" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="sfUmmana" placeholder="Ummana" autocomplete="off"></th>
+            </tr>
+          </thead>
+          <tbody id="sTbody"></tbody>
+          <tfoot id="sTfoot" class="fila-totales"></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <div class="s-panel col-hidden" id="sPanelStock">
+      <div class="s-caption s-caption-row">
+        <span id="sStockCaption"></span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="sStockProv" class="s-stock-prov" title="Ver el stock de un proveedor"></select>
+          <button type="button" class="btn s-cfg-btn s-solo-admin" id="sBtnStockIni" title="Conteo real al 1/10/2026"><i data-ico="paquete"></i> Stock inicial 1/10</button>
+          <button type="button" class="btn s-cfg-btn" id="sBtnCalcCompra"><i data-ico="calc"></i> Calcular compra</button>
+          <button type="button" class="btn s-cfg-btn" id="sBtnOrdenar">↕ Ordenar</button>
+        </div>
+      </div>
+      <div class="s-caption s-calc-info col-hidden" id="sCalcInfo"></div>
+      <div class="sheet-wrap">
+        <table class="tabla-stock">
+          <colgroup id="sStockCols"></colgroup>
+          <thead>
+            <tr>
+              <th><input type="text" class="th-search th-search-left" id="sfInsumoStock" placeholder="Insumo" autocomplete="off" style="padding-left:14px;"></th>
+              <th><div class="th-search">Valor unitario</div></th>
+              <th><div class="th-search">Total</div></th>
+              <th><div class="th-search">Stock</div></th>
+              <th><div class="th-search" title="Si el stock llega a este número o menos, la fila se marca en rojo">Mín. crítico</div></th>
+              <th id="sThCont" class="col-hidden"><div class="th-search" title="Conteo manual: tiene que coincidir con el Stock">Cont</div></th>
+              <th id="sThFaltan" class="col-hidden"><div class="th-search">Comprar</div></th>
+              <th class="editcol"></th>
+            </tr>
+          </thead>
+          <tbody id="sStockBody"></tbody>
+          <tfoot id="sStockFoot"></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <div class="s-panel col-hidden" id="sPanelResumen">
+      <div class="s-resumen">
+        <div class="inf-bar">
+          <select id="infTipo">
+            <option value="mensual">Resumen mensual</option>
+            <option value="paciente">Informe por paciente</option>
+            <option value="producto">Informe por producto</option>
+            <option value="proveedor">Informe por proveedor</option>
+            <option value="recupero">Recuperación de compras</option>
+          </select>
+          <div class="ac-wrap inf-sel col-hidden" id="infSelWrap"><input type="text" id="infSel" autocomplete="off"></div>
+          <button type="button" class="btn s-cfg-btn col-hidden" id="infVolver">← Volver</button>
+          <div class="s-res-rango">
+            <label>Desde <input type="date" id="sResDesde"></label>
+            <label>Hasta <input type="date" id="sResHasta"></label>
+            <button type="button" class="btn s-cfg-btn" id="sResMes">Mes completo</button>
+            <button type="button" class="btn s-cfg-btn" id="sResTodo" title="Desde el primer movimiento hasta hoy">Todo</button>
+            <button type="button" class="btn s-cfg-btn btn-pdf" id="infPDF" title="Vista previa en PDF"><i data-ico="pdf"></i> PDF</button>
+          </div>
+        </div>
+        <div id="sResumen"></div>
+      </div>
+    </div>
+   </div><!-- /#vistaSueros -->
+
+   <!-- ============ VISTA: CREMAS / COLÁGENOS (solo Fede) ============ -->
+   <div class="vista col-hidden" id="vistaCremas">
+    <div class="fede-nav col-hidden"></div>
+    <div class="sueros-bar">
+      <div class="mes-selector" style="visibility:hidden;">
+        <button id="cMesPrev" title="Mes anterior">◀</button>
+        <span id="cMesLabel"></span>
+        <button id="cMesNext" title="Mes siguiente">▶</button>
+      </div>
+      <div class="s-tabs" role="tablist" aria-label="Cremas y colágenos">
+        <button class="s-tab c-tab active" data-ctab="stock" role="tab">Stock</button>
+        <button class="s-tab c-tab" data-ctab="crema" role="tab">Cremas</button>
+        <button class="s-tab c-tab" data-ctab="colageno" role="tab">Colágenos</button>
+        <button class="s-tab c-tab" data-ctab="gel" role="tab">Geles</button>
+      </div>
+      <div style="justify-self:end;display:flex;gap:8px;">
+        <button class="btn s-cfg-btn col-hidden" id="cBtnPagados" title="Mostrar u ocultar lo que ya está pagado"></button>
+        <button class="btn s-cfg-btn" id="cBtnAjuste" title="Stock que trae o se lleva el proveedor">⇅ Ingreso/retiro</button>
+        <button class="btn s-cfg-btn col-hidden" id="cBtnLinea" title="Cierra las ventas pendientes con una fecha de pago">＋ Línea de pago</button>
+        <button class="btn s-cfg-btn" id="cBtnStockIni" title="Cargar el conteo inicial de cada producto"><i data-ico="paquete"></i> Stock inicial</button>
+      </div>
+    </div>
+
+    <div class="s-panel" id="cPanelMovs">
+      <div class="sheet-wrap">
+        <table class="tabla-mov tabla-cremas">
+          <colgroup id="cCols"></colgroup>
+          <thead>
+            <tr>
+              <th><input type="text" class="th-search" id="cfFecha" placeholder="Fecha" autocomplete="off"></th>
+              <th><input type="text" class="th-search th-search-left" id="cfPaciente" placeholder="Paciente" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="cfConcepto" placeholder="Concepto" autocomplete="off"></th>
+              <th><div class="th-search">Cant.</div></th>
+              <th><div class="th-search">Stock</div></th>
+              <th class="c-solo-usd"><div class="th-search">Valor USD</div></th>
+              <th><div class="th-search">Pago px</div></th>
+              <th><input type="text" class="th-search" id="cfIndica" placeholder="Indica" autocomplete="off"></th>
+              <th><div class="th-search" id="cThCosto">Costo</div></th>
+              <th class="c-solo-usd"><div class="th-search">Cot.</div></th>
+              <th class="c-solo-usd"><div class="th-search">A pagar</div></th>
+              <th><div class="th-search">Pag.</div></th>
+              <th><div class="th-search">50% prof</div></th>
+              <th><div class="th-search">Ummana</div></th>
+            </tr>
+          </thead>
+          <tbody id="cTbody"></tbody>
+          <tfoot id="cTfoot"></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <div class="s-panel col-hidden" id="cPanelStock">
+      <div class="s-caption">Cremas: venta y costo en dólares. Colágenos y geles: costo en pesos.</div>
+      <div class="sheet-wrap" style="flex:0 1 auto;width:calc(100% - 56px);max-width:900px;margin:6px auto 20px;">
+        <table class="tabla-stock">
+          <colgroup><col><col style="width:120px"><col style="width:120px"><col style="width:120px"><col style="width:80px"><col style="width:44px"></colgroup>
+          <thead>
+            <tr>
+              <th><input type="text" class="th-search th-search-left" id="cfStock" placeholder="Producto" autocomplete="off" style="padding-left:14px;"></th>
+              <th><input type="text" class="th-search" id="cfsArea" placeholder="Área" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="cfsVenta" placeholder="Venta USD" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="cfsCosto" placeholder="Costo" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="cfsStock" placeholder="Stock" autocomplete="off"></th>
+              <th class="editcol"></th>
+            </tr>
+          </thead>
+          <tbody id="cStockBody"></tbody>
+          <tfoot id="cStockFoot"></tfoot>
+        </table>
+      </div>
+    </div>
+   </div><!-- /#vistaCremas -->
+
+   <!-- ============ VICTORIA CONTABILIDAD (solo Fede; aparte de todo lo demás) ============ -->
+   <div class="vista col-hidden" id="vistaConta">
+    <div class="fede-nav col-hidden"></div>
+    <div class="sueros-bar">
+      <div class="mes-selector">
+        <button id="vcMesPrev" title="Mes anterior">◀</button>
+        <span id="vcMesLabel"></span>
+        <button id="vcMesNext" title="Mes siguiente">▶</button>
+      </div>
+      <div></div>
+      <div style="justify-self:end;display:flex;gap:8px;">
+        <button class="btn btn-primary s-cfg-btn" id="vcBtnNuevo">+ Nuevo movimiento</button>
+        <button class="btn s-cfg-btn" id="vcBtnDetalles"><i data-ico="lapiz"></i> Modificar detalles</button>
+        <button class="btn s-cfg-btn" id="vcBtnPDF"><i data-ico="pdf"></i> Exportar balance contable</button>
+      </div>
+    </div>
+    <div class="s-panel">
+      <div class="sheet-wrap">
+        <table class="tabla-vc">
+          <colgroup><col style="width:34px"><col style="width:66px"><col><col style="width:120px"><col style="width:120px"></colgroup>
+          <thead>
+            <tr>
+              <th class="editcol"></th>
+              <th><div class="th-search">Fecha</div></th>
+              <th><div class="th-search th-search-left">Detalle</div></th>
+              <th><div class="th-search" style="text-align:right;padding-right:16px;">Ingresos</div></th>
+              <th><div class="th-search" style="text-align:right;padding-right:16px;">Egresos</div></th>
+            </tr>
+          </thead>
+          <tbody id="vcTbody"></tbody>
+          <tfoot id="vcTfoot"></tfoot>
+        </table>
+      </div>
+      <div class="sheet-wrap vc-deud col-hidden" id="vcDeudWrap">
+        <table class="tabla-vc">
+          <colgroup><col style="width:34px"><col style="width:66px"><col><col style="width:140px"></colgroup>
+          <thead><tr><th class="editcol"></th><th colspan="3"><div class="th-search th-search-left">Deudores del mes y anteriores sin saldar</div></th></tr></thead>
+          <tbody id="vcDeudTbody"></tbody>
+        </table>
+      </div>
+      <div class="sheet-wrap vc-deud col-hidden" id="vcDeudVicWrap">
+        <table class="tabla-vc">
+          <colgroup><col style="width:34px"><col style="width:66px"><col><col style="width:140px"></colgroup>
+          <thead><tr><th class="editcol"></th><th colspan="3"><div class="th-search th-search-left">Deuda Victoria</div></th></tr></thead>
+          <tbody id="vcDeudVicTbody"></tbody>
+        </table>
+      </div>
+      <div class="vc-banc col-hidden" id="vcBancWrap"><span>Cobros bancarizados</span><b id="vcBancVal"></b></div>
+    </div>
+   </div><!-- /#vistaConta -->
+
+   <!-- ============ TRATAMIENTOS DEL DÍA (prueba, solo Fede) ============ -->
+   <div class="vista col-hidden" id="vistaTrat">
+    <div class="fede-nav col-hidden"></div>
+    <div class="tr-wrap">
+      <h2 class="tr-tit">Tratamientos del día</h2>
+      <div class="tr-lab">Profesional</div>
+      <div class="ac-wrap"><input type="text" id="trProf" class="tr-inp" placeholder="Escribí para buscar…" autocomplete="off"></div>
+      <div class="tr-lab">Paciente</div>
+      <div class="ac-wrap"><input type="text" id="trPac" class="tr-inp" placeholder="Escribí para buscar…" autocomplete="off" data-ac-libre></div>
+      <div class="tr-lab">Tratamientos</div>
+      <input type="text" id="trBuscar" class="tr-inp tr-bus" placeholder="Buscar tratamiento…" autocomplete="off" data-no-mayus>
+      <div id="trLista"></div>
+      <div id="trRealizadosBox" class="col-hidden">
+        <div class="tr-lab" id="trRealizadosLab">Realizados hoy</div>
+        <div class="tr-card" id="trRealizados"></div>
+      </div>
+      <div class="tr-lab">Descuento</div>
+      <select id="trDesc" class="tr-inp"></select>
+      <div class="tr-card tr-tot" id="trTot"></div>
+      <button class="tr-enviar" id="trEnviar"><svg viewBox="0 0 24 24" width="18" height="18" fill="#fff"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.1 4.9 4.3.7.3 1.2.5 1.7.6.7.2 1.3.2 1.8.1.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4C2.7 15.6 2.2 13.8 2.2 12 2.2 6.6 6.6 2.2 12 2.2S21.8 6.6 21.8 12 17.4 21.8 12 21.8zm0-21.6C5.5.2.2 5.5.2 12c0 2.1.5 4.1 1.6 5.9L.2 23.8l6.1-1.6c1.7.9 3.7 1.4 5.7 1.4 6.5 0 11.8-5.3 11.8-11.8S18.5.2 12 .2z"/></svg> Enviar a recepción</button>
+    </div>
+   </div><!-- /#vistaTrat -->
+
+   <!-- ============ INFORMES (por ahora, solo los botones; se van a definir) ============ -->
+   <div class="vista col-hidden" id="vistaInformes">
+    <div class="fede-nav col-hidden"></div>
+    <div class="sueros-bar">
+      <div></div>
+      <div class="s-tabs" role="tablist" aria-label="Informes">
+        <button class="s-tab active" data-inf="asistencias">Bienestar - Asistencias</button>
+        <button class="s-tab" data-inf="packs">Bienestar - Packs</button>
+        <button class="s-tab" data-inf="sueroterapia">Sueroterapia</button>
+        <button class="s-tab" data-inf="aumentos">Aumentos</button>
+        <button class="s-tab col-hidden" data-inf="ventas" id="infTabVentas">Ventas</button>
+        <button class="s-tab s-tab-inactivo" title="Próximamente">Informe mensual</button>
+      </div>
+      <div></div>
+    </div>
+    <div class="asis-panel" id="asisPanel">
+      <div class="asis-card">
+        <div class="asis-head">
+          <div><div class="asis-tit" id="asisTit">Asistencias por mes</div><div class="asis-sub" id="asisSub"></div></div>
+          <div class="asis-per"><span class="seg-modo col-hidden" id="asisModo"><button type="button" data-modo="p" class="on" id="asisModoP">Pacientes</button><button type="button" data-modo="r" id="asisModoR">Renta</button></span><span class="asis-salto"></span><span>Desde</span><select id="asisDesde"></select><span>hasta</span><select id="asisHasta"></select></div>
+        </div>
+        <div id="asisBarras" class="asis-barras"><div class="inf-proximamente">Cargando…</div></div>
+        <div class="asis-filtros col-hidden" id="asisFiltros"></div>
+      </div>
+      <div class="asis-grid" id="asisEstilos"></div>
+      <div class="asis-nota col-hidden" id="asisNota"></div>
+    </div>
+    <div class="asis-panel col-hidden" id="aumPanel">
+      <div class="asis-card">
+        <div class="asis-head">
+          <div class="asis-tit">Valor hora secretaría</div>
+          <div class="asis-per"><span>Desde</span><select id="aumDesde"></select><span>hasta</span><select id="aumHasta"></select></div>
+        </div>
+        <div id="aumGraf" class="asis-barras"><div class="inf-proximamente">Cargando…</div></div>
+        <div class="aum-ley"><span><i class="pag"></i>Valor hora pagado</span><span><i class="ipc"></i>Valor según IPC</span></div>
+      </div>
+      <div class="asis-nota col-hidden" id="aumNota"></div>
+    </div>
+    <div class="asis-panel col-hidden" id="venPanel">
+      <div class="ven-top">
+        <div class="asis-tit">Ventas y descuentos</div>
+        <div class="asis-per"><span>Mes</span><select id="venMes"></select><span>comparado con los</span><select id="venComp"><option value="3" selected>3 meses anteriores</option><option value="6">6 meses anteriores</option><option value="1">mes anterior</option></select></div>
+      </div>
+      <div class="ven-kpis" id="venKpis"></div>
+      <div class="asis-card ven-card"><div class="asis-tit">Ventas por profesional / área</div><div id="venProf"></div></div>
+      <div class="ven-2col">
+        <div class="asis-card ven-card"><div class="asis-tit">Tratamientos más vendidos</div><div id="venTrat"></div></div>
+        <div class="asis-card ven-card"><div class="asis-tit">Descuentos por motivo</div><div id="venDesc"></div></div>
+      </div>
+      <div class="asis-nota">Ventas = ingresos de la caja diaria (sin caja grande, sin saldos de deuda ni cambios de caja). Montos en pesos; si hubo ventas en dólares se muestran aparte. Los descuentos se registran desde el 11/11/2026: el monto descontado sale de comparar el valor de lista del concepto con lo cobrado.</div>
+    </div>
+   </div><!-- /#vistaInformes -->
+  </div>
+</div>
+
+
+<!-- ============ MODAL: APERTURA DE CAJA ============ -->
+<div class="overlay" id="overlayApertura">
+  <div class="modal">
+    <button class="close-x" id="closeApertura">✕</button>
+    <h2>Apertura de caja</h2>
+    <div class="modal-sub" id="aperturaSugeridaTxt"></div>
+    <div class="field">
+      <label>Fecha de esta caja</label>
+      <input type="date" id="inpFechaApertura">
+    </div>
+    <div class="field">
+      <label>Monto inicial en efectivo ($)</label>
+      <input type="text" id="inpAperturaMonto" inputmode="numeric" placeholder="0">
+    </div>
+    <div class="field">
+      <label>Monto inicial en dólares (USD) <span class="opt" id="aperturaUsdSug"></span></label>
+      <input type="text" id="inpAperturaUsd" inputmode="numeric" placeholder="0">
+    </div>
+    <div class="warn-banner col-hidden" id="aperturaWarning"></div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelApertura">Cancelar</button>
+      <button class="btn btn-primary" id="confirmarApertura">Abrir caja</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: CIERRE DE CAJA ============ -->
+<div class="overlay" id="overlayCierre">
+  <div class="modal">
+    <button class="close-x" id="closeCierre">✕</button>
+    <h2>Cierre de caja</h2>
+    <div class="modal-sub" id="cierreEsperadoTxt"></div>
+    <div class="field">
+      <label>Fecha de esta caja</label>
+      <input type="date" id="inpFechaCierre">
+    </div>
+    <div class="field">
+      <label>Monto real contado en caja ($)</label>
+      <input type="text" id="inpCierreMonto" inputmode="numeric" placeholder="0">
+    </div>
+    <div class="field">
+      <label>Dólares contados en caja (USD) <span class="opt" id="cierreUsdEsp"></span></label>
+      <input type="text" id="inpCierreUsd" inputmode="numeric" placeholder="0">
+    </div>
+    <div class="warn-banner col-hidden" id="cierreWarning"></div>
+    <div class="field col-hidden" id="cierreExplicWrap">
+      <label>Explicación de la diferencia <span class="opt">(obligatoria)</span></label>
+      <textarea id="cierreExplic" rows="2" maxlength="500" placeholder="Ej: faltó registrar un egreso de $5.000 de librería" style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:#fff;font:inherit;font-size:13px;resize:vertical;"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelCierre">Cancelar</button>
+      <button class="btn btn-primary" id="confirmarCierre">Cerrar caja</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: NUEVO / EDITAR MOVIMIENTO ============ -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <button class="close-x" id="closeModal">✕</button>
+    <h2>Nuevo movimiento</h2>
+    <div class="modal-sub">Completá los datos del movimiento.</div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Fecha</label>
+        <input type="date" id="inpFechaMovimiento">
+      </div>
+      <div class="field tipo-caja">
+        <div><label>Tipo</label>
+        <div class="tipo-toggle chico" id="movTipo">
+          <button type="button" data-tipo="ingreso" class="active">ING</button>
+          <button type="button" data-tipo="egreso">EGR</button>
+        </div></div>
+        <div id="movCajaWrap" class="col-hidden"><label>&nbsp;</label>
+        <div class="cartel-grande">CAJA GRANDE</div></div>
+      </div>
+    </div>
+
+    <div class="field" id="campoPacienteIngreso">
+      <label>Paciente / Alumno</label>
+      <div class="combo">
+        <div class="ac-wrap">
+          <input type="text" id="selPaciente" placeholder="Escribí para buscar…" autocomplete="off">
+        </div>
+        <button class="addbtn" id="btnAddPaciente" title="Agregar nuevo paciente">+</button>
+      </div>
+    </div>
+
+    <div class="field col-hidden" id="campoPacienteEgreso">
+      <label>Destinatario / Proveedor <span class="opt">(a quién se le paga)</span></label>
+      <div class="combo">
+        <div class="ac-wrap">
+          <input type="text" id="inpDestinatario" placeholder="Escribí para buscar…" autocomplete="off">
+        </div>
+        <button class="addbtn" id="btnAddProveedor" title="Agregar nuevo destinatario/proveedor">+</button>
+      </div>
+    </div>
+
+    <div class="subcard col-hidden" id="cardNuevoProveedor">
+      <h3>Nuevo destinatario / proveedor</h3>
+      <div class="field"><label>Nombre *</label><input type="text" id="npProveedorNombre" placeholder="Ej: Librería, Agua Ivess…"></div>
+      <div class="modal-actions">
+        <button class="btn" id="cancelProveedor">Cancelar</button>
+        <button class="btn btn-primary" id="guardarProveedor">Guardar</button>
+      </div>
+    </div>
+
+    <div class="field col-hidden" id="deudasPacienteBox">
+      <label>Esta persona tiene deuda pendiente</label>
+      <div id="deudasPacienteLista"></div>
+    </div>
+
+    <div class="subcard col-hidden" id="cardNuevoPaciente">
+      <h3>Nuevo paciente / alumno</h3>
+      <div class="row2">
+        <div class="field"><label>Apellido *</label><input type="text" id="npApellido"></div>
+        <div class="field"><label>Nombre *</label><input type="text" id="npNombre"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Teléfono <span class="opt">(opcional)</span></label><input type="tel" id="npTelefono"></div>
+        <div class="field"><label>Email <span class="opt">(opcional)</span></label><input type="email" id="npEmail"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Fecha de nacimiento <span class="opt">(opcional)</span></label><input type="date" id="npFnac"></div>
+        <div class="field"><label>DNI <span class="opt">(opcional)</span></label><input type="text" id="npDni"></div>
+      </div>
+      <div class="field">
+        <label>Medio de llegada <span class="opt">(opcional)</span></label>
+        <select id="npMedio">
+          <option value="">Seleccionar…</option>
+          <option value="GOOGLE">Google</option><option value="PACIENTE ANTERIOR">Paciente anterior</option>
+          <option value="INSTAGRAM">Instagram</option><option value="REFERIDO">Referido</option>
+        </select>
+        <div class="pf-ref col-hidden" id="npRefWrap"><label>Referido por</label><input type="text" id="npReferido" placeholder="¿Quién lo refirió?"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="cancelPaciente">Cancelar</button>
+        <button class="btn btn-primary" id="guardarPaciente">Guardar paciente</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Profesional / Área</label>
+      <div class="ac-wrap">
+        <input type="text" id="selProfesional" placeholder="Escribí para buscar…" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="concepto-row">
+        <div class="concepto-col">
+          <label>Concepto</label>
+          <div class="ac-wrap">
+            <input type="text" id="selConcepto" placeholder="Elegí primero un profesional/área…" autocomplete="off" disabled>
+          </div>
+        </div>
+        <div class="indica-col col-hidden" id="indicaWrap">
+          <label>Indicó</label>
+          <select id="selIndica"></select>
+        </div>
+        <div class="jornada-col col-hidden" id="jornadaWrap">
+          <label>Jornada</label>
+          <div class="jornada-caja"><button type="button" class="sw-jornada" id="btnJornada" aria-pressed="false" title="Activalo si es de jornada: no entra en el pago del día del profesional (se liquida a fin de mes)"><i></i></button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Notas / Detalle <span class="opt">(opcional)</span></label>
+      <input type="text" id="inpNotas" placeholder="Ej: descuento aplicado, resta pendiente, etc.">
+    </div>
+
+    <div class="row2">
+      <div class="field" style="flex:0 0 auto;">
+        <label>Moneda</label>
+        <div class="currency-toggle">
+          <button type="button" class="active" data-cur="$">$</button>
+          <button type="button" data-cur="USD">USD</button>
+        </div>
+      </div>
+      <div class="field" id="movDescWrap">
+        <label>Descuento</label>
+        <select id="selDescMov"></select>
+      </div>
+      <div class="field">
+        <label>Total</label>
+        <input type="text" id="inpValor" inputmode="numeric" placeholder="0">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Pagos <span class="opt">(si no llega al total, la diferencia queda como deuda)</span></label>
+      <div id="pagosLista"></div>
+      <div class="pagos-resto" id="pagosResto"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px;">
+        <button type="button" class="btn" id="btnAgregarPago">+ Agregar pago</button>
+        <span class="mov-cargado col-hidden" id="movCargadoPor"></span>
+      </div>
+    </div>
+
+    <div class="modal-actions between" id="modalAcciones">
+      <button class="btn btn-eliminar col-hidden" id="btnEliminar">Eliminar registro</button>
+      <div style="display:flex;gap:8px;margin-left:auto;">
+        <button class="btn" id="cancelMov">Cancelar</button>
+        <button class="btn btn-primary" id="guardarMov">Guardar movimiento</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CONTENEDOR OCULTO PARA EXPORTAR EL REPORTE COMO IMAGEN ============ -->
+<div id="reporteVisualHidden" style="position:fixed;left:-99999px;top:0;width:1400px;background:#f8f3e8;padding:28px;font-family:'Montserrat',sans-serif;">
+  <div style="margin-bottom:18px;">
+    <div style="font-size:20px;font-weight:700;color:#24262b;">Reporte del día <span id="rvFecha"></span> <span id="rvExportado" style="font-size:12px;font-weight:500;font-style:italic;color:#9c9179;"></span></div>
+    <div style="font-size:12px;color:#9c9179;margin-top:2px;">CAJA UMMANA</div>
+  </div>
+  <div class="sheet-wrap" style="margin:0;">
+    <table style="width:100%;">
+      <thead>
+        <tr>
+          <th>Fecha</th><th class="left">Paciente/Alumno</th><th>Profesional</th>
+          <th>Concepto</th><th>Notas/Detalle</th><th>Total</th><th>Medio de pago</th><th>Cobró</th>
+        </tr>
+      </thead>
+      <tbody id="rvTbody"></tbody>
+    </table>
+  </div>
+
+  <div style="display:flex;gap:24px;margin-top:24px;align-items:flex-start;">
+    <div style="flex:1;">
+      <div class="rv-section-title">Caja del día</div>
+      <div id="rvCaja"></div>
+
+      <div class="rv-section-title" style="margin-top:20px;">Detalle pagos profesionales del día</div>
+      <div id="rvPagosProf"></div>
+    </div>
+    <div style="flex:1;">
+      <div class="rv-section-title">Ingresos vs Egresos del día</div>
+      <div class="sheet-wrap" style="margin:0;" id="rvIngresosEgresos"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CONTENEDOR OCULTO PARA "CALCULAR PAGO PROFESIONAL" COMO IMAGEN ============ -->
+<div id="pagoVisualHidden" style="position:fixed;left:-99999px;top:0;width:1400px;background:#f8f3e8;padding:28px;font-family:'Montserrat',sans-serif;">
+  <div style="margin-bottom:18px;">
+    <div style="font-size:20px;font-weight:700;color:#24262b;">Pago a profesional: <span id="pvProfesional"></span></div>
+    <div style="font-size:12px;color:#9c9179;margin-top:2px;">CAJA UMMANA — <span id="pvFecha"></span></div>
+  </div>
+  <div class="sheet-wrap" style="margin:0;">
+    <table style="width:100%;">
+      <thead>
+        <tr>
+          <th>Fecha</th><th class="left">Paciente/Alumno</th><th>Profesional</th>
+          <th>Concepto</th><th>Notas/Detalle</th><th>Total</th><th>Medio de pago</th><th>Cobró</th>
+        </tr>
+      </thead>
+      <tbody id="pvTbody"></tbody>
+    </table>
+  </div>
+
+  <div style="margin-top:24px;">
+    <div class="rv-section-title">Resumen</div>
+    <div id="pvResumen"></div>
+  </div>
+</div>
+
+<!-- ============ MODAL: FECHA DEL REPORTE DIARIO ============ -->
+<div class="overlay" id="overlayReporteFecha">
+  <div class="modal">
+    <button class="close-x" id="closeReporteFecha">✕</button>
+    <h2>Reporte diario</h2>
+    <div class="modal-sub">Elegí de qué fecha querés exportar los movimientos.</div>
+    <div class="field">
+      <label>Fecha</label>
+      <input type="date" id="inpFechaReporte">
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelReporteFecha">Cancelar</button>
+      <button class="btn btn-primary" id="generarReporteFecha">Ver vista previa</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: VISTA PREVIA ============ -->
+<div class="overlay" id="overlayPreviewPDF">
+  <div class="modal" style="max-width:1100px;">
+    <button class="close-x" id="closePreviewPDF">✕</button>
+    <h2>Vista previa</h2>
+    <div style="max-height:72vh;overflow:auto;border:1px solid var(--border);border-radius:8px;margin-top:8px;background:#f8f3e8;">
+      <iframe id="iframePreviewPDF" style="width:100%;height:72vh;border:none;display:none;"></iframe>
+      <img id="imgPreviewPNG" style="width:100%;display:none;">
+    </div>
+    <div class="modal-actions">
+      <span class="wa-nota col-hidden" id="waNota"></span>
+      <button class="btn" id="cancelPreviewPDF">Cerrar</button>
+      <button class="btn btn-wa col-hidden" id="whatsappPreview">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91A9.84 9.84 0 0 0 12.04 2Zm0 18.15h-.01a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.22 8.22 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 2.2 0 4.27.86 5.83 2.42a8.18 8.18 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.24 8.23Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.16.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.5.11-.11.25-.29.37-.43.13-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.28Z"/></svg>
+        Enviar por WhatsApp
+      </button>
+      <button class="btn btn-primary" id="descargarPreviewPDF">Descargar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: NUEVO MOVIMIENTO DE SUEROS ============ -->
+<div class="overlay" id="overlaySuero">
+  <div class="modal wide">
+    <button class="close-x" id="closeSuero">✕</button>
+    <h2 id="sueroTitulo">Nuevo movimiento de sueros</h2>
+    <div class="modal-sub">Aplicaciones a pacientes (ingreso) o compras de insumos (egreso).</div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Fecha</label>
+        <input type="date" id="sFecha">
+      </div>
+      <div class="field">
+        <label>Tipo</label>
+        <div class="tipo-toggle" id="sTipo">
+          <button type="button" data-tipo="ingreso" class="active">Ingreso</button>
+          <button type="button" data-tipo="egreso">Egreso</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label id="sTerceroLabel">Paciente</label>
+      <div class="ac-wrap">
+        <input type="text" id="sTercero" placeholder="Escribí para buscar…" autocomplete="off">
+      </div>
+    </div>
+
+    <div id="sBloqueIngreso">
+      <div class="field">
+        <label>Total <span class="opt">(vacío = falta el pago · 0 = no pagó)</span></label>
+        <input type="text" id="sTotalIngreso" inputmode="numeric" placeholder="$0">
+      </div>
+      <div class="field">
+        <label>Insumos utilizados</label>
+        <div class="s-items-head"><span>Insumo</span><span>Cant.</span><span>Valor unit.</span><span style="text-align:right;">Total</span><span></span></div>
+        <div id="sItemsIng"></div>
+        <button type="button" class="btn s-add-item" id="sAddItemIng">+ Agregar insumo</button>
+      </div>
+      <div class="field">
+        <label>Notas</label>
+        <textarea id="sNotas" rows="2" class="s-textarea"></textarea>
+      </div>
+      <div class="s-reparto">
+        <div class="s-rep-row"><span>Total insumos</span><strong id="sInsumosTotal">$0</strong></div>
+        <div class="s-rep-row"><span>Sabrina</span><input type="text" id="sSabrina" inputmode="numeric"></div>
+        <div class="s-rep-row">
+          <span>Gabriela <em id="sGabrielaModo">automático</em>
+            <button type="button" class="s-auto-btn col-hidden" id="sGabrielaAuto" title="Volver al cálculo automático">↺ automático</button></span>
+          <input type="text" id="sGabriela" inputmode="numeric">
+        </div>
+        <div class="s-rep-row s-rep-total"><span>Ummana</span><strong id="sUmmana">$0</strong></div>
+      </div>
+    </div>
+
+    <div id="sBloqueEgreso" class="col-hidden">
+      <div class="field">
+        <label>Detalle</label>
+        <input type="text" id="sDetalleEgreso" placeholder="Ej: Compra de insumos, reposición mensual…" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Insumos comprados</label>
+        <div class="s-items-head compra"><span>Detalle</span><span>Cant.</span><span title="Unidades que te dieron sin cargo">S/cargo</span><span>Vence <span class="opt">(opc.)</span></span><span>Valor unit.</span><span style="text-align:right;">Total</span><span></span></div>
+        <div id="sItems"></div>
+        <button type="button" class="btn s-add-item" id="sAddItem">+ Agregar insumo</button>
+      </div>
+      <div class="s-desc-row">
+        <label>Descuento</label>
+        <input type="text" id="sDescValor" inputmode="decimal" placeholder="0">
+        <select id="sDescTipo"><option value="%">%</option><option value="$">$</option></select>
+        <span class="s-desc-ayuda">El descuento baja lo que pagaste, no el valor de cada ampolla.</span>
+      </div>
+      <div class="s-total-egreso s-subtot col-hidden" id="sSubtotRow"><span>Subtotal</span><b id="sSubtotEgreso">$0</b></div>
+      <div class="s-total-egreso s-subtot col-hidden" id="sDescRow"><span>Descuento</span><b id="sDescMonto">$0</b></div>
+      <div class="s-total-egreso"><span>Total pagado</span><strong id="sTotalEgreso">$0</strong></div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-eliminar col-hidden" id="sEliminar" style="margin-right:auto;">Eliminar</button>
+      <button class="btn" id="sCancelar">Cancelar</button>
+      <button class="btn btn-primary" id="sGuardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: VALORES FIJOS DE SUEROS ============ -->
+<div class="overlay" id="overlaySueroCfg">
+  <div class="modal" style="max-width:420px;">
+    <button class="close-x" id="closeSueroCfg">✕</button>
+    <h2>Valores fijos</h2>
+    <div class="modal-sub">Se usan al cargar nuevas aplicaciones. Las ya cargadas no cambian.</div>
+    <div class="field"><label>Pago Sabrina</label><input type="text" id="cfgSabrina" inputmode="numeric"></div>
+    <div class="row2">
+      <div class="field"><label>Descuento fijo Gabriela</label><input type="text" id="cfgFijoGabriela" inputmode="numeric"></div>
+      <div class="field"><label>% Gabriela</label><input type="text" id="cfgPctGabriela" inputmode="decimal"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelSueroCfg">Cancelar</button>
+      <button class="btn btn-primary" id="guardarSueroCfg">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: EDITAR INSUMO (STOCK DE SUEROS) ============ -->
+<div class="overlay" id="overlayInsumo">
+  <div class="modal" style="max-width:440px;">
+    <button class="close-x" id="closeInsumo">✕</button>
+    <h2>Editar insumo</h2>
+    <div class="modal-sub" id="eiSub">Los cambios de valor y stock quedan registrados como un ajuste con fecha de hoy.</div>
+    <div class="field"><label>Insumo</label><input type="text" id="eiNombre"></div>
+    <div class="row2">
+      <div class="field"><label>Valor unitario</label><input type="text" id="eiValor" inputmode="numeric"></div>
+      <div class="field"><label>Stock actual</label><input type="text" id="eiStock" inputmode="numeric"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelInsumo">Cancelar</button>
+      <button class="btn btn-primary" id="guardarInsumo">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: EXCEPCIONES (SUEROS) ============ -->
+<div class="overlay" id="overlayExcep">
+  <div class="modal wide">
+    <button class="close-x" id="closeExcep">✕</button>
+    <h2>Excepciones</h2>
+    <div class="modal-sub">Pacientes a los que no se les suma Sabrina y/o Gabriela. Se aplica solo al cargar sus aplicaciones.</div>
+    <div class="ex-add">
+      <div class="ac-wrap" style="flex:1;min-width:200px;"><input type="text" id="exPaciente" placeholder="Paciente…" autocomplete="off"></div>
+      <label class="ex-chk"><input type="checkbox" id="exSab" checked> Sabrina $0</label>
+      <label class="ex-chk"><input type="checkbox" id="exGab" checked> Gabriela $0</label>
+      <button class="btn btn-primary" id="exAgregar">Agregar</button>
+    </div>
+    <div id="exLista"></div>
+    <div class="modal-actions">
+      <button class="btn" id="cerrarExcep">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: STOCK INICIAL (CREMAS / COLÁGENOS) ============ -->
+<div class="overlay" id="overlayCStockIni">
+  <div class="modal wide">
+    <button class="close-x" id="closeCStockIni">✕</button>
+    <h2>Stock inicial</h2>
+    <div class="modal-sub">Cantidad de cada producto al día elegido. Desde esa fecha, cada venta en los movimientos diarios descuenta 1.</div>
+    <div class="field" style="max-width:220px;"><label>Fecha del conteo</label><input type="date" id="csiFecha"></div>
+    <input type="text" id="csiBuscar" placeholder="Buscar producto…" autocomplete="off" style="margin-bottom:10px;">
+    <div class="csi-lista" id="csiLista"></div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelCStockIni">Cancelar</button>
+      <button class="btn btn-primary" id="guardarCStockIni">Guardar stock inicial</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: DEUDORES ============ -->
+<div class="overlay" id="overlayDeudores">
+  <div class="modal wide">
+    <button class="close-x" id="closeDeudores">✕</button>
+    <h2>Deudores</h2>
+    <div class="modal-sub">Movimientos con saldo pendiente ("Debe"). Para saldar una deuda, cargá un nuevo movimiento de esa persona y marcá la deuda que se está saldando.</div>
+    <div class="deu-bar">
+      <div class="ac-wrap"><input type="text" id="deuBuscar" placeholder="Buscar deudor…" autocomplete="off" data-ac-libre></div>
+      <button type="button" class="btn" id="deuLimpiar" title="Limpiar">✕</button>
+      <button type="button" class="btn btn-primary" id="deuExportar"><i data-ico="descargar"></i> Exportar PDF</button>
+    </div>
+    <div class="deudores-summary" id="deudoresResumen"></div>
+    <div id="deudoresLista"></div>
+    <div class="modal-actions">
+      <button class="btn" id="cerrarDeudores">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: BACK UP DEL MES (Fede y Pedro) ============ -->
+<div class="overlay" id="overlayBackup">
+  <div class="modal">
+    <button class="close-x" id="closeBackup">✕</button>
+    <h2>Back up del mes</h2>
+    <div class="modal-sub">Descargá todos los movimientos diarios del mes elegido.</div>
+    <div class="field"><label>Mes</label><input type="month" id="bkMes"></div>
+    <div class="hint" id="bkInfo" style="padding:4px 0 0"></div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelBackup">Cerrar</button>
+      <button class="btn" id="bkPdf"><i data-ico="descargar"></i> PDF</button>
+      <button class="btn btn-primary" id="bkExcel"><i data-ico="descargar"></i> Excel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: PRESUPUESTO ============ -->
+<div class="overlay" id="overlayPresupuesto">
+  <div class="modal wide">
+    <button class="close-x" id="closePresupuesto">✕</button>
+    <h2>Nuevo presupuesto</h2>
+    <div class="modal-sub">Completá los datos y descargá el PDF para enviarle al paciente.</div>
+    <div class="row">
+      <div class="field"><label>Fecha</label><input type="date" id="prFecha"></div>
+      <div class="field"><label>Moneda</label>
+        <div class="tipo-toggle" id="prMoneda"><button type="button" data-mon="$" class="active">$</button><button type="button" data-mon="USD">USD</button></div></div>
+    </div>
+    <div class="field"><label>Paciente</label><div class="ac-wrap"><input type="text" id="prPac" placeholder="Escribí para buscar…" autocomplete="off" data-ac-libre></div></div>
+    <div class="field"><label>Dr. Dra. / Área</label><div class="ac-wrap"><input type="text" id="prProf" placeholder="Escribí para buscar…" autocomplete="off"></div></div>
+    <div class="field"><label>Tratamientos</label>
+      <div class="pr-cab"><span>Detalle</span><span>Cant.</span><span>Valor</span><span></span></div>
+      <div id="prItems"></div>
+      <button type="button" class="btn" id="prAgregar" style="margin-top:4px">+ Agregar tratamiento</button>
+    </div>
+    <div class="field"><label>Descuento <span class="opt">(uno solo, no son acumulativos)</span></label>
+      <select id="prDesc">
+        <option value="">Sin descuento</option>
+        <option value="10|Efectivo 10%">Efectivo 10%</option>
+        <option value="20|Protocolo + de 1 sesión 20%">Protocolo + de 1 sesión 20%</option>
+        <option value="20|Jornada de tratamientos 20%">Jornada de tratamientos 20%</option>
+        <option value="40|Ummanos 40%">Ummanos 40%</option>
+        <option value="40|Familia 40%">Familia 40%</option>
+      </select></div>
+    <div class="field"><label>Notas <span class="opt">(opcional, aparece arriba de Observaciones)</span></label><textarea id="prNotas" rows="2" maxlength="400"></textarea></div>
+    <div class="pr-totmodo">Total
+      <div class="tipo-toggle" id="prTotModo"><button type="button" data-tm="1" class="active">Sumar total</button><button type="button" data-tm="0">Sin total (son opciones)</button></div></div>
+    <div class="pr-tot" id="prTot"></div>
+    <div class="pr-total-edit" id="prTotalWrap"><label for="prTotalInp">Total</label><input type="text" id="prTotalInp" inputmode="numeric" placeholder="0" title="Sugerido según los tratamientos y el descuento. Podés escribir otro total."></div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelPresupuesto">Cancelar</button>
+      <button class="btn btn-primary" id="descargarPresupuesto"><i data-ico="descargar"></i> Descargar PDF</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: EXPORTAR ESTADO DE CUENTA (deudores) ============ -->
+<div class="overlay" id="overlayEstadoCuenta">
+  <div class="modal wide">
+    <button class="close-x" id="closeEstadoCuenta">✕</button>
+    <h2>Exportar cuenta corriente</h2>
+    <div class="modal-sub">Revisá y corregí el concepto si hace falta. Los cambios son solo para este PDF: no modifican la caja.</div>
+    <div class="ec-pac">Paciente: <b id="ecPac"></b></div>
+    <table class="ec-tabla"><thead><tr><th style="width:110px">Fecha</th><th class="left" style="text-align:left">Concepto <span class="ec-ed">✎ editable</span></th><th style="width:120px">Importe</th></tr></thead><tbody id="ecBody"></tbody></table>
+    <div class="ec-tot" id="ecTot"></div>
+    <div class="field" style="margin-top:8px"><label>Notas <span class="opt">(opcional)</span></label><textarea id="ecNotas" rows="2" maxlength="400"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelEstadoCuenta">Cancelar</button>
+      <button class="btn btn-primary" id="descargarEstadoCuenta"><i data-ico="descargar"></i> Descargar PDF</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: CALCULAR PAGO A PROFESIONAL ============ -->
+<div class="overlay" id="overlayPago">
+  <div class="modal wide">
+    <button class="close-x" id="closePago">✕</button>
+    <h2>Calcular pago a profesional</h2>
+    <div class="modal-sub">Elegí la fecha y el profesional para calcular lo que se le paga.</div>
+    <div class="row2">
+      <div class="field">
+        <label>Fecha</label>
+        <input type="date" id="inpFechaPago">
+      </div>
+      <div class="field">
+        <label>Profesional</label>
+        <div class="ac-wrap">
+          <input type="text" id="selProfesionalPago" placeholder="Escribí para buscar…" autocomplete="off">
+        </div>
+      </div>
+    </div>
+    <div id="pagoPreview"></div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelPago">Cerrar</button>
+      <button class="btn btn-primary" id="btnExportarPago" disabled>Ver vista previa</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: CAJAS (admin) ============ -->
+<div class="overlay" id="overlayCajas">
+  <div class="modal wide">
+    <button class="close-x" id="closeCajas">✕</button>
+    <h2>Cajas</h2>
+    <div class="modal-sub">Aperturas y cierres registrados, por recepcionista.</div>
+    <div class="mes-selector" id="mesSelectorCajas" style="margin:0 0 16px;">
+      <button id="mesCajasPrev" title="Mes anterior">◀</button>
+      <span id="mesCajasLabel"></span>
+      <button id="mesCajasNext" title="Mes siguiente">▶</button>
+    </div>
+    <div id="cajasLista"></div>
+    <div class="modal-actions">
+      <button class="btn" id="cerrarCajas">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: DESCUENTOS (admin) ============ -->
+<div class="overlay" id="overlayDescuentos">
+  <div class="modal">
+    <button class="close-x" id="closeDescuentos">✕</button>
+    <h2>Descuentos</h2>
+    <div class="modal-sub">Son los que aparecen en ventas, presupuestos y Tratamientos del día. El total con descuento se redondea para arriba de 5.000 en 5.000.</div>
+    <div class="ds-cab"><span>Nombre</span><span>%</span><span></span></div>
+    <div id="dsLista"></div>
+    <button type="button" class="btn" id="dsAgregar" style="margin-top:4px">+ Agregar descuento</button>
+    <div class="modal-actions">
+      <button class="btn" id="cancelDescuentos">Cancelar</button>
+      <button class="btn btn-primary" id="guardarDescuentos">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: NOTA DE CAJA (admin) ============ -->
+<div class="overlay" id="overlayNotaCaja">
+  <div class="modal">
+    <button class="close-x" id="closeNotaCaja">✕</button>
+    <h2>Nota de la caja</h2>
+    <div class="modal-sub" id="ncSub"></div>
+    <div class="field"><label>Nota <span class="opt">(solo la ven los administradores)</span></label><textarea id="ncTexto" rows="4" maxlength="1000" style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:#fff;font:inherit;font-size:13px;resize:vertical;"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelNotaCaja">Cancelar</button>
+      <button class="btn btn-primary" id="guardarNotaCaja">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: EDITAR CAJA (admin) ============ -->
+<div class="overlay" id="overlayEditarCaja">
+  <div class="modal">
+    <button class="close-x" id="closeEditarCaja">✕</button>
+    <h2>Editar caja</h2>
+    <div class="modal-sub">La misma persona que abre es la que cierra.</div>
+    <div class="field">
+      <label>Nombre</label>
+      <input type="text" id="ecNombre" data-no-mayus placeholder="Nombre de la recepcionista">
+    </div>
+    <div class="field">
+      <label>Fecha</label>
+      <input type="date" id="ecFecha">
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Monto de apertura ($)</label>
+        <input type="text" id="ecApertura" inputmode="numeric" oninput="formatearMiles(this)">
+      </div>
+      <div class="field">
+        <label>Monto de cierre ($) <span class="opt">(vacío si sigue abierta)</span></label>
+        <input type="text" id="ecCierre" inputmode="numeric" oninput="formatearMiles(this)">
+      </div>
+    </div>
+    <div class="modal-actions between">
+      <button class="btn btn-eliminar" id="eliminarEditarCaja">Eliminar registro</button>
+      <div style="display:flex;gap:8px;margin-left:auto;">
+        <button class="btn" id="cancelEditarCaja">Cancelar</button>
+        <button class="btn btn-primary" id="guardarEditarCaja">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: PACIENTES (buscar y editar) ============ -->
+<div class="overlay" id="overlayPacientes">
+  <div class="modal pf-modal">
+    <button class="close-x" id="closePacientes">✕</button>
+    <!-- Lista -->
+    <div id="pacVistaLista">
+      <h2>Pacientes</h2>
+      <div class="modal-sub">Orden alfabético — escribí para filtrar por apellido o nombre. Tocá un paciente para ver su ficha.</div>
+      <div class="lista-toolbar">
+        <input type="text" id="buscarPacienteInput" placeholder="Buscar por apellido o nombre…" autocomplete="off">
+        <button class="addbtn" id="btnNuevoPaciente" title="Agregar paciente">+</button>
+      </div>
+      <div class="pf-lista" id="pacientesScroll"></div>
+      <div class="modal-actions"><button class="btn" id="cerrarPacientes">Cerrar</button></div>
+    </div>
+    <!-- Ficha -->
+    <div id="pacVistaFicha" class="col-hidden">
+      <button class="btn hc-volver" id="pfVolver">← Pacientes</button>
+      <button class="btn hc-volver col-hidden" id="pfVolverFicha">← Ficha</button>
+      <div class="pf-cabeza">
+        <div class="pf-nombre" id="pfNombre"></div>
+        <button type="button" class="pf-editar-nombre" id="pfEditarNombre" title="Corregir apellido o nombre"><i data-ico="lapiz"></i></button>
+      </div>
+      <div class="pf-nombre-campos col-hidden" id="pfNombreCampos">
+        <div class="field"><label>Apellido</label><input type="text" id="pfApellido"></div>
+        <div class="field"><label>Nombre</label><input type="text" id="pfNombreIn"></div>
+      </div>
+      <div class="pf-hist col-hidden" id="pfHist">
+        <div class="pf-areas-tit">Historial</div>
+        <div class="pf-hist-chips" id="pfHistChips"></div>
+        <div class="pf-hist-res" id="pfHistRes"></div>
+        <div id="pfHistLista"></div>
+      </div>
+      <div class="pf-hist col-hidden" id="pfPresVista">
+        <div class="pf-areas-tit">Presupuestos enviados</div>
+        <div id="pfPresLista" class="pf-pres"></div>
+      </div>
+      <div class="pf-cuerpo">
+        <div class="pf-datos">
+          <div class="field"><label>Teléfono</label><input type="tel" id="pfTelefono"></div>
+          <div class="field"><label>Email</label><input type="email" id="pfEmail" data-no-mayus></div>
+          <div class="field"><label>Fecha de nacimiento <span class="opt" id="pfEdad"></span></label><input type="date" id="pfFnac"></div>
+          <div class="field"><label>DNI</label><input type="text" id="pfDni" inputmode="numeric"></div>
+          <div class="field"><label>Medio de llegada</label><select id="pfMedio"></select>
+            <div class="pf-ref col-hidden" id="pfRefWrap"><label>Referido por</label><input type="text" id="pfReferido" placeholder="¿Quién lo refirió?"></div>
+          </div>
+        </div>
+        <div>
+          <div class="pf-areas">
+            <div class="pf-areas-tit">Áreas de Ummana</div>
+            <div id="pfAreas"></div>
+          </div>
+          <button type="button" class="btn pf-btn-hist" id="pfBtnHist"><i data-ico="recibo"></i> Historial</button>
+          <label class="pf-google col-hidden" id="pfGoogleWrap"><input type="checkbox" id="pfGoogle"> Avisado Google</label>
+          <button type="button" class="btn pf-btn-hist col-hidden" id="pfPres"><i data-ico="pdf"></i> Presupuestos enviados</button>
+        </div>
+      </div>
+      <div class="pf-unif col-hidden" id="pfUnifBox">
+        <div class="pf-areas-tit">Unificar duplicado en este paciente</div>
+        <div class="pf-unif-fila"><div class="ac-wrap"><input type="text" id="pfUnifDup" placeholder="Paciente duplicado (se oculta)…" autocomplete="off"></div>
+          <button type="button" class="btn btn-primary" id="pfUnifOk">Unificar</button></div>
+        <div class="pf-unif-ayuda">Los movimientos, sueros, clases de prueba, derivaciones y alertas del duplicado pasan a este paciente. El duplicado no se borra: queda oculto.</div>
+      </div>
+      <div class="modal-actions between" id="pfAcciones">
+        <div style="display:flex;gap:8px;"><button class="btn btn-eliminar" id="pfEliminar">Eliminar paciente</button><button class="btn col-hidden" id="pfUnificar" title="Juntar un paciente duplicado en este">Unificar duplicado</button></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" id="pfCerrar">Cerrar</button>
+          <button class="btn btn-primary" id="pfGuardar">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: PROFESIONALES / ÁREA (buscar y editar) ============ -->
+<div class="overlay" id="overlayProfesionalesPanel">
+  <div class="modal" style="max-width:900px;">
+    <button class="close-x" id="closeProfesionalesPanel">✕</button>
+    <h2>Profesionales / Área</h2>
+    <div class="modal-sub">Orden alfabético — nombres de profesionales/área. El tipo ingreso/egreso ahora se define por concepto, en el panel de Conceptos.</div>
+    <div class="lista-toolbar">
+      <input type="text" id="buscarProfesionalInput" placeholder="Buscar profesional/área…" autocomplete="off">
+      <button class="addbtn" id="btnNuevoProfesional" title="Agregar profesional/área">+</button>
+    </div>
+    <div class="lista-rows" id="profesionalesScroll"></div>
+    <div class="modal-sub" id="importarProfesionalesInfo" style="margin:10px 0 0;"></div>
+    <div class="modal-actions">
+      <button class="btn" id="btnExportarProfesionales">Exportar Excel</button>
+      <label class="btn" style="cursor:pointer;margin:0;">
+        Importar Excel
+        <input type="file" id="inpImportarProfesionales" accept=".xlsx,.xls" style="display:none;">
+      </label>
+      <button class="btn" id="cerrarProfesionalesPanel" style="margin-left:auto;">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: CONCEPTOS (buscar y editar) ============ -->
+<div class="overlay" id="overlayConceptos">
+  <div class="modal" style="max-width:1000px;">
+    <button class="close-x" id="closeConceptos">✕</button>
+    <h2>Conceptos</h2>
+    <div class="modal-sub">Escribí para buscar por área o concepto. Definí acá si cada uno es ingreso o egreso — todo lo que no toques queda como Ingreso.</div>
+    <div class="lista-toolbar">
+      <input type="text" id="buscarConceptoInput" placeholder="Buscar…" autocomplete="off">
+      <button class="addbtn" id="btnNuevoConcepto" title="Agregar concepto">+</button>
+    </div>
+    <div class="lista-rows" id="conceptosScroll"></div>
+    <div class="modal-sub" id="importarConceptosInfo" style="margin:10px 0 0;"></div>
+    <div class="modal-actions">
+      <button class="btn" id="btnExportarConceptos">Exportar Excel</button>
+      <label class="btn" style="cursor:pointer;margin:0;">
+        Importar Excel
+        <input type="file" id="inpImportarConceptos" accept=".xlsx,.xls" style="display:none;">
+      </label>
+      <button class="btn" id="cerrarConceptos" style="margin-left:auto;">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: PROVEEDORES / DESTINATARIOS (buscar y editar) ============ -->
+<div class="overlay" id="overlayProveedores">
+  <div class="modal" style="max-width:700px;">
+    <button class="close-x" id="closeProveedores">✕</button>
+    <h2>Proveedores / Destinatarios</h2>
+    <div class="modal-sub">Orden alfabético — a quién se le pagan los gastos (librería, alquiler, sueldos, etc).</div>
+    <div class="lista-toolbar">
+      <input type="text" id="buscarProveedorInput" placeholder="Buscar…" autocomplete="off">
+      <button class="addbtn" id="btnNuevoProveedor" title="Agregar proveedor/destinatario">+</button>
+    </div>
+    <div class="lista-rows" id="proveedoresScroll"></div>
+    <div class="modal-sub" id="importarProveedoresInfo" style="margin:10px 0 0;"></div>
+    <div class="modal-actions">
+      <button class="btn" id="btnExportarProveedores">Exportar Excel</button>
+      <label class="btn" style="cursor:pointer;margin:0;">
+        Importar Excel
+        <input type="file" id="inpImportarProveedores" accept=".xlsx,.xls" style="display:none;">
+      </label>
+      <button class="btn" id="cerrarProveedores" style="margin-left:auto;">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: IMPORTAR CATÁLOGO (admin) ============ -->
+<div class="overlay" id="overlayImportar">
+  <div class="modal wide">
+    <button class="close-x" id="closeImportar">✕</button>
+    <h2>Importar catálogo</h2>
+    <div class="modal-sub">Subí un CSV para cada base. Esto agrega registros nuevos — no borra ni reemplaza los que ya existen.</div>
+
+    <div class="subcard">
+      <h3>Pacientes / alumnos</h3>
+      <p style="font-size:11px;color:var(--muted);margin:0 0 10px;">
+        Columnas: <code>Apellido, Nombre, Telefono, Email, FechaNacimiento, DNI, MedioLlegada</code><br>
+        (Apellido y Nombre son obligatorios; Telefono es opcional)
+      </p>
+      <input type="file" accept=".csv" id="impPacientesFile">
+      <div class="modal-sub" id="impPacientesInfo" style="margin:10px 0 0;"></div>
+      <div class="modal-actions">
+        <button class="btn btn-eliminar" id="btnVaciarPacientes">Vaciar base de pacientes</button>
+        <button class="btn" id="btnCorregirFechas">Corregir fechas guardadas como número</button>
+        <button class="btn btn-primary" id="impPacientesBtn" disabled>Importar pacientes</button>
+      </div>
+    </div>
+
+    <div class="subcard">
+      <h3>Profesionales / Conceptos</h3>
+      <p style="font-size:11px;color:var(--muted);margin:0 0 10px;">
+        Columnas: <code>Profesional, Concepto, Codigo</code><br>
+        (una fila por cada tratamiento o pack; para gastos, usá "GASTOS" como Profesional)
+      </p>
+      <input type="file" accept=".csv" id="impConceptosFile">
+      <div class="modal-sub" id="impConceptosInfo" style="margin:10px 0 0;"></div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="impConceptosBtn" disabled>Importar catálogo</button>
+      </div>
+    </div>
+
+    <div class="subcard">
+      <h3>Mantenimiento</h3>
+      <p style="font-size:11px;color:var(--muted);margin:0 0 10px;">
+        Convierte los movimientos viejos (de antes del sistema de pagos múltiples) al formato nuevo, para que sigan apareciendo bien en Deudores y en los reportes.
+      </p>
+      <div class="modal-sub" id="migrarPagosInfo" style="margin:0 0 10px;"></div>
+      <button class="btn" id="btnMigrarPagos">Migrar movimientos al nuevo formato de pagos</button>
+    </div>
+
+    <div class="subcard">
+      <h3>Pasar todo a mayúsculas y sin tildes</h3>
+      <p style="font-size:11px;color:var(--muted);margin:0 0 10px;">
+        Convierte a mayúsculas y quita las tildes de las vocales (la Ñ se mantiene) en los datos ya cargados: movimientos (paciente, profesional, concepto, código y notas), pacientes, profesionales/áreas, conceptos y proveedores. No toca emails, teléfonos, montos, fechas ni usuarios. Se hace una sola vez.
+      </p>
+      <div class="modal-sub" id="mayusInfo" style="margin:0 0 10px;"></div>
+      <button class="btn" id="btnMigrarMayus">Pasar datos existentes a mayúsculas y sin tildes</button>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn" id="cerrarImportar">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: INFORMES (admin) ============ -->
+<div class="overlay" id="overlayInformes">
+  <div class="modal wide">
+    <button class="close-x" id="closeInformes">✕</button>
+    <h2>Informes</h2>
+    <div class="modal-sub">Elegí el rango de fechas y, si querés, un profesional/área puntual.</div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Fecha desde</label>
+        <input type="date" id="informeFechaDesde">
+      </div>
+      <div class="field">
+        <label>Fecha hasta</label>
+        <input type="date" id="informeFechaHasta">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Profesional / Área <span class="opt">(opcional)</span></label>
+      <div class="ac-wrap">
+        <input type="text" id="informeProfesional" placeholder="Todos" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="modal-actions" style="border-top:none;padding-top:0;">
+      <button class="btn btn-pdf" id="btnPDFInforme" title="Vista previa en PDF"><i data-ico="pdf"></i> PDF</button>
+      <button class="btn btn-primary" id="btnGenerarInforme">Generar</button>
+    </div>
+
+    <div class="kpi-row" id="kpiRow"></div>
+    <div class="modal-actions">
+      <button class="btn" id="cerrarInformes">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /#app -->
+
+<script src="js/base.js?v=202611181453"></script>
+<script src="js/caja.js?v=202611181453"></script>
+<script src="js/sueros.js?v=202611181453"></script>
+<script src="js/cremas.js?v=202611181453"></script>
+<script src="js/paneles.js?v=202611181453"></script>
+<script src="js/extras.js?v=202611181453"></script>
+</body>
+</html>
