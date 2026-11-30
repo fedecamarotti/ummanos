@@ -24,7 +24,7 @@ const LQ_PERSONAS = [
   {n:'BELEN PARKS',        area:'UROLOGIA',                      grupo:'consultorio', adelantado:false, bu:['alq'], bp:['otroP']},
   {n:'VIRNA CALABRO',      area:'NUTRICION',                     grupo:'consultorio', adelantado:false, bu:['alq','otroU'], bp:['jornada','otroP']},
   {n:'MARIELA HERRERO',    area:'PSICOLOGIA / MEDITACION',       grupo:'consultorio', adelantado:false, bu:LQ_BU_PROF, bp:['clases','grupo','taller','otroP']},
-  {n:'PEDRO BARBIERI',     area:'YOGA / ADMINISTRACION',         grupo:'profesor', bu:LQ_BU_PROF, bp:LQ_BP_PROF, tallerPct:40},
+  {n:'PEDRO BARBIERI',     area:'YOGA / ADMINISTRACION',         grupo:'profesor', bu:LQ_BU_PROF, bp:['sueldoAdm','clases','taller','otroP'], tallerPct:40},
   {n:'ALMA VACAREZZA',     area:'PUNTILLISMO',                   grupo:'profesor', bu:['otroU'], bp:LQ_BP_PROF},
   {n:'ANA CRUPI',          area:'YOGA',                          grupo:'profesor', bu:LQ_BU_PROF, bp:LQ_BP_PROF},
   {n:'EUGENIA FERRETI',    area:'YOGA',                          grupo:'profesor', bu:LQ_BU_PROF, bp:LQ_BP_PROF, tallerPct:40},
@@ -36,16 +36,17 @@ const LQ_PERSONAS = [
   {n:'TIARA MEDINA',       area:'SECRETARIA',                    grupo:'personal', bu:['otroU'], bp:['horas','bonus','supPx','otroP']},
   {n:'ORIANA MEDINA',      area:'SECRETARIA',                    grupo:'personal', bu:['otroU'], bp:['horas','bonus','supPx','otroP']},
   {n:'AGUSTINA GALARZA',   area:'MANTENIMIENTO',                 grupo:'personal', bu:['otroU'], bp:['horas','otroP']},
+  {n:'FEDERICO CAMAROTTI', area:'ADMINISTRACION',                grupo:'personal', bu:['otroU'], bp:['sueldo','otroP']},
 ];
 // Texto de cada botón
 const LQ_BOTONES = {
   alq:'Alquiler consultorio', extra:'Hora extra', insumos:'Insumos sueroterapia', harmony:'Liquidación Harmony 26%', honorarios:'Honorarios Fede',
   gelesCosto:'Venta geles costo', gelesPct:'Venta geles % Gaby', otroU:'Otro',
   jornada:'% Jornada tratamientos', supl:'% Suplementación', orientacion:'Pacientes orientación', asist:'% Asist. jornada tratamientos',
-  clases:'Clases', grupo:'Grupo estudio', taller:'Talleres', horas:'Horas', bonus:'Bonus clases', supPx:'Px suplementación', otroP:'Otro',
+  sueldo:'Sueldo', sueldoAdm:'Sueldo administración', clases:'Clases', grupo:'Grupo estudio', taller:'Talleres', horas:'Horas', bonus:'Bonus clases', supPx:'Px suplementación', otroP:'Otro',
 };
 const LQ_BU_TODOS = ['alq','extra','insumos','harmony','honorarios','gelesCosto','gelesPct','otroU'];
-const LQ_BP_TODOS = ['clases','taller','grupo','jornada','asist','supl','orientacion','horas','bonus','supPx','otroP'];
+const LQ_BP_TODOS = ['sueldo','sueldoAdm','clases','taller','grupo','jornada','asist','supl','orientacion','horas','bonus','supPx','otroP'];
 const LQ_GRUPOS = [['consultorio','Consultorios'], ['profesor','Profesores y talleres'], ['personal','Personal']];
 // Valor hora de consultorio: turnos cortos / jornadas de 8 h o más / Consultorio 03 (psicología)
 const LQ_VH = {corto:30250, largo:27500, c03:16500};
@@ -146,12 +147,12 @@ function lqRenderResumen(){
   let cobrar = 0, pagar = 0;
   delMes.forEach(l=>{ const t = lqTotales(l); if(t.saldo >= 0) cobrar += t.saldo; else pagar += -t.saldo; });
   const s = lqSerieSueldos(), a = lqSerieAlq();
-  const sk = s.find(x=> x.k===k), ak = a.find(x=> x.k===k);
+  const sk = s.find(x=> x.k===k), ak = a.find(x=> x.k===lqMesAlq(k));
   const hechas = delMes.length, total = LQ_PERSONAS.length;
   document.getElementById('lqKpis').innerHTML = [
     ['Liquidaciones', `${hechas} <small>de ${total}</small>`, hechas >= total ? 'ok' : ''],
     ['Sueldos y clases', sk ? lq$(sk.per + sk.prof) : '—', ''],
-    ['Alquileres', ak ? lq$(ak.v) : '—', ''],
+    [`Alquileres <small>(se cobran en ${MESES[+lqMesAlq(k).split('-')[1]-1].toLowerCase()})</small>`, ak ? lq$(ak.v) : '—', ''],
     ['A cobrar a profesionales', lq$(cobrar), 'cob'],
     ['A pagar a profesionales', lq$(pagar), 'pag'],
   ].map(([t,v,c])=> `<div class="lq-kpi ${c}"><div class="t">${t}</div><div class="v">${v}</div></div>`).join('');
@@ -186,29 +187,31 @@ document.getElementById('lqLista').addEventListener('click', e=>{
 document.getElementById('lqNueva').onclick = ()=> lqAbrir(lqNueva('', lqKey(lqMes)));
 
 /* ---------- Gráficos ---------- */
+// Sueldos y clases: por mes de la liquidación (= período trabajado). Personal: todo lo del personal + los sueldos fijos
+// (ej. sueldo administración de Pedro); Profesores: el resto de lo que se les paga (clases, talleres, jornadas…)
 function lqSerieSueldos(){
   const ks = new Set(Object.keys(LQ_HIST_SUELDOS));
   lqTodas.forEach(l=> { if(!LQ_HIST_SUELDOS[l.mes]) ks.add(l.mes); });
   return [...ks].sort().map(k=>{
     if(LQ_HIST_SUELDOS[k]) return {k, per: LQ_HIST_SUELDOS[k][0], prof: LQ_HIST_SUELDOS[k][1]};
-    let per = 0, prof = 0;   // desde las liquidaciones guardadas: todo lo que se le paga al profesional (sin descuentos)
-    lqTodas.filter(l=> l.mes===k).forEach(l=>{ const p = lqPersona(l.persona); const v = (l.prof||[]).reduce((s,it)=> s + lqItemImporte(l, it), 0); if(p && p.grupo==='personal') per += v; else prof += v; });
+    let per = 0, prof = 0;
+    lqTodas.filter(l=> l.mes===k).forEach(l=>{ const p = lqPersona(l.persona), personal = p && p.grupo==='personal';
+      (l.prof||[]).forEach(it=>{ const v = lqItemImporte(l, it); if(personal || it.cat==='sueldo') per += v; else prof += v; }); });
     return {k, per, prof};
   });
 }
-// La planilla de alquileres está por mes de RECIBO (fila NOVIEMBRE = liquidación de octubre):
-// se corre un mes para mostrar todo por mes de liquidación, igual que sueldos y clases
+// Alquileres: por mes de RECIBO, como la planilla (la liquidación de octubre se cobra en noviembre;
+// ej. Virna paga en diciembre las horas de noviembre → va en diciembre)
+const lqMesAlq = mesLiq=> lqSumMes(mesLiq, 1);
 function lqSerieAlq(){
-  const m = {};
-  Object.entries(LQ_HIST_ALQ).forEach(([k,v])=> m[lqSumMes(k,-1)] = v);
-  const hist = new Set(Object.keys(m));
-  lqTodas.forEach(l=>{ if(hist.has(l.mes)) return;
-    m[l.mes] = (m[l.mes]||0) + (l.ummana||[]).filter(it=> it.cat==='alq').reduce((s,it)=> s + lqItemImporte(l, it), 0); });
+  const m = {...LQ_HIST_ALQ};
+  lqTodas.forEach(l=>{ const k = lqMesAlq(l.mes); if(LQ_HIST_ALQ[k]) return;
+    m[k] = (m[k]||0) + (l.ummana||[]).filter(it=> it.cat==='alq').reduce((s,it)=> s + lqItemImporte(l, it), 0); });
   return Object.keys(m).sort().map(k=> ({k, v: m[k]}));
 }
 function lqGraficos(sel){
   const chico = window.innerWidth < 700;
-  const barras = (serie, capas, nombres, colores, el, tot)=>{
+  const barras = (serie, capas, nombres, colores, el, tot, selK = sel)=>{
     const W = chico ? 560 : 640, H = chico ? 300 : 250, L = chico ? 64 : 58, R = 8, T = 14, B = 26, z = chico ? 1.35 : 1;
     const max = Math.max(1, ...serie.map(tot)) * 1.08;
     const paso = [500000, 1000000, 2000000, 5000000].find(p=> max / p <= 6) || 5000000;
@@ -217,7 +220,7 @@ function lqGraficos(sel){
     for(let t = 0; t <= max; t += paso) g += `<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="#efe7d3"/><text x="${L-6}" y="${y(t)+3}" text-anchor="end" fill="#9c9179" font-size="${9*z}">${t ? '$' + (t/1e6).toLocaleString('es-AR') + 'M' : '$0'}</text>`;
     serie.forEach((d,j)=>{
       const x = L + j*bw + bw*0.18, w = bw*0.64; let acc = 0;
-      const on = d.k===sel, total = tot(d);
+      const on = d.k===selK, total = tot(d);
       capas.forEach((c,ci)=>{ const v = d[c]||0; if(!v) return;
         const tip = `<b>${lqMesLargo(d.k)}</b>${capas.length > 1 ? `<span><i style="background:${colores[ci]}"></i>${nombres[ci]}: <b>${lq$(v)}</b></span><span class="tot">Total: ${lq$(total)}</span>` : `<span>${nombres[ci]}: <b>${lq$(v)}</b></span>`}`;
         g += `<rect class="lq-bar" x="${x}" y="${y(acc+v)}" width="${w}" height="${y(acc)-y(acc+v)}" fill="${colores[ci]}" opacity="${on ? 1 : .55}" data-tip="${escHtml(tip)}"/>`; acc += v; });
@@ -228,7 +231,7 @@ function lqGraficos(sel){
     box.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${g}</svg><div class="lq-tip"></div>`;
   };
   barras(lqSerieSueldos().slice(-12), ['per','prof'], ['Personal','Profesores'], ['#c0705a','#d9b77c'], 'lqGrafSueldos', d=> d.per + d.prof);
-  barras(lqSerieAlq().slice(-12), ['v'], ['Alquileres'], ['#8f9e7a'], 'lqGrafAlq', d=> d.v);
+  barras(lqSerieAlq().slice(-12), ['v'], ['Alquileres'], ['#8f9e7a'], 'lqGrafAlq', d=> d.v, lqMesAlq(sel));
 }
 // Cartelito al pasar el mouse (o tocar) cada bloque de las barras
 ['lqGrafSueldos','lqGrafAlq'].forEach(id=>{
@@ -509,6 +512,8 @@ function lqAgregar(tipo){
   if(tipo==='gelesPct') l.ummana.push({c:'VENTA GELES % GABY', imp:''});
   if(tipo==='supl')   l.prof.push({c:'% SUPLEMENTACION', imp:''});
   if(tipo==='bonus')  l.prof.push({c:'BONUS CLASES', imp:0});
+  if(tipo==='sueldo') l.prof.push({c:'SUELDO', imp:'', fijo:true, cat:'sueldo'});
+  if(tipo==='sueldoAdm') l.prof.push({c:'SUELDO ADMINISTRACION', imp:'', fijo:true, cat:'sueldo'});
   if(tipo==='supPx')  l.prof.push({c:'PX SUPLEMENTACION', veces:'', val:15000});
   if(tipo==='orientacion') l.prof.push({c:'PACIENTES ORIENTACION', veces:'', val:25000});
   if(tipo==='otroU')   l.ummana.push({c:'', imp:''});

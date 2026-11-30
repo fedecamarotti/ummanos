@@ -1903,3 +1903,4 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 .lq-lista-card{margin-bottom:28px;}
 .lq-pie{margin-bottom:12px;}
 .lq-tabla th, .lq-at th{position:static !important;}
+.lq-kpi .t small{font-weight:500;text-transform:none;letter-spacing:0;}
