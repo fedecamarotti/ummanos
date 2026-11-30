@@ -159,7 +159,7 @@ function lqRenderResumen(){
   document.getElementById('lqKpis').innerHTML = [
     ['Liquidaciones', `${hechas} <small>de ${total}</small>`, hechas >= total ? 'ok' : ''],
     ['Sueldos y clases', sk ? lq$(sk.per + sk.prof) : '—', ''],
-    [`Alquileres <small>(se cobran en ${MESES[+lqMesAlq(k).split('-')[1]-1].toLowerCase()})</small>`, ak ? lq$(ak.v) : '—', ''],
+    ['Alquileres', ak ? lq$(ak.v) : '—', ''],
     ['A cobrar a profesionales', lq$(cobrar), 'cob'],
     ['A pagar a profesionales', lq$(pagar), 'pag'],
   ].map(([t,v,c])=> `<div class="lq-kpi ${c}"><div class="t">${t}</div><div class="v">${v}</div></div>`).join('');
@@ -207,13 +207,15 @@ function lqSerieSueldos(){
     return {k, per, prof};
   });
 }
-// Alquileres: por mes de RECIBO, como la planilla (la liquidación de octubre se cobra en noviembre;
-// ej. Virna paga en diciembre las horas de noviembre → va en diciembre)
-const lqMesAlq = mesLiq=> lqSumMes(mesLiq, 1);
+// Alquileres: por mes de liquidación (la de octubre, que se hace los primeros días de noviembre, va en octubre).
+// La planilla vieja estaba por mes de recibo (fila NOVIEMBRE = liquidación de octubre): se corre un mes.
+const lqMesAlq = mesLiq=> mesLiq;
 function lqSerieAlq(){
-  const m = {...LQ_HIST_ALQ};
-  lqTodas.forEach(l=>{ const k = lqMesAlq(l.mes); if(LQ_HIST_ALQ[k]) return;
-    m[k] = (m[k]||0) + (l.ummana||[]).filter(it=> it.cat==='alq').reduce((s,it)=> s + lqItemImporte(l, it), 0); });
+  const m = {};
+  Object.entries(LQ_HIST_ALQ).forEach(([k,v])=> m[lqSumMes(k,-1)] = v);
+  const hist = new Set(Object.keys(m));
+  lqTodas.forEach(l=>{ if(hist.has(l.mes)) return;
+    m[l.mes] = (m[l.mes]||0) + (l.ummana||[]).filter(it=> it.cat==='alq').reduce((s,it)=> s + lqItemImporte(l, it), 0); });
   return Object.keys(m).sort().map(k=> ({k, v: m[k]}));
 }
 function lqGraficos(sel){
