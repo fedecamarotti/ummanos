@@ -1902,3 +1902,4 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 .lq-tip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:0;}
 .lq-lista-card{margin-bottom:28px;}
 .lq-pie{margin-bottom:12px;}
+.lq-tabla th, .lq-at th{position:static !important;}
