@@ -301,7 +301,20 @@ document.getElementById('btnCierre').onclick = ()=>{
 const overlayApertura = document.getElementById('overlayApertura');
 const inpAperturaMonto = document.getElementById('inpAperturaMonto');
 
-function abrirModalApertura(){
+// Trae el último cierre directo del servidor (no depende de lo que la pantalla tenía cargado)
+async function refrescarUltimoCierre(){
+  try{
+    const ult = await db.collection('cajaSesiones').orderBy('cerradaEn','desc').limit(1).get({source:'server'});
+    const d = ult.empty ? null : ult.docs[0].data();
+    if(d && d.cerradaEn){ ultimoCierre = d.montoContado ?? null; ultimoCierreUsd = d.montoContadoUsd ?? null; }
+  }catch(e){ console.warn('No se pudo leer el último cierre', e); }
+}
+async function abrirModalApertura(){
+  const btns = [document.getElementById('btnAbrirDesdeGate'), document.getElementById('btnCierre')];
+  btns.forEach(b=> b && (b.disabled = true));
+  await refrescarUltimoCierre();
+  btns.forEach(b=> b && (b.disabled = false));
+  if(cajaActual) return;   // mientras tanto alguien abrió la caja
   const sugerido = ultimoCierre !== null ? ultimoCierre : 0;
   inpAperturaMonto.value = sugerido.toLocaleString('es-AR');
   document.getElementById('inpFechaApertura').value = hoyISO();
