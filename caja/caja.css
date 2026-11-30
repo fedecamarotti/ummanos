@@ -1786,7 +1786,8 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 .pd-nota-card textarea{width:100%;box-sizing:border-box;margin:10px 0 2px;font:inherit;font-size:12px;padding:8px 9px;border:1px solid var(--border);border-radius:8px;resize:vertical;}
 
 /* ============ LIQUIDACIONES (solo Fede) ============ */
-.lq-wrap{margin:12px 28px 90px;}
+.lq-wrap{margin:0;padding:12px 28px 0;flex:1;min-height:0;overflow-y:auto;}
+#app .vista > .lq-wrap.col-hidden{display:none;}
 .lq-top{display:flex;justify-content:center;margin-bottom:12px;}
 .lq-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:12px;}
 .lq-kpi{background:#fffcf5;border:1px solid var(--border);border-radius:12px;padding:10px 14px;}
@@ -1882,7 +1883,7 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 .lq-lista{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;}
 .lq-btn-del{color:#b0603f;}
 @media (max-width:900px){
-  .lq-wrap{margin:10px 10px 90px;}
+  .lq-wrap{padding:10px 10px 40px;overflow:visible;}
   .lq-kpis{grid-template-columns:repeat(2,1fr);} .lq-kpi:first-child{grid-column:1 / -1;}
   .lq-graficos{grid-template-columns:1fr;}
   .lq-datos{grid-template-columns:1fr 1fr;}
@@ -1899,3 +1900,5 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 .lq-tip span{color:var(--muted);} .lq-tip span b{color:var(--text);}
 .lq-tip span.tot{border-top:1px solid #efe7d3;padding-top:3px;margin-top:2px;}
 .lq-tip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:0;}
+.lq-lista-card{margin-bottom:28px;}
+.lq-pie{margin-bottom:12px;}
