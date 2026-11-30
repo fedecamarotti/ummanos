@@ -22,7 +22,7 @@ const LQ_PERSONAS = [
   {n:'FLORENCIA TORRES',   area:'COSMETOLOGIA',                  grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:['asist','otroP']},
   {n:'EUGENIA BARBIERI',   area:'PSICOLOGIA / ALFARERIA',        grupo:'consultorio', adelantado:true, bu:LQ_BU_PROF, bp:LQ_BP_PROF},
   {n:'BELEN PARKS',        area:'UROLOGIA',                      grupo:'consultorio', adelantado:false, bu:['alq'], bp:['otroP']},
-  {n:'VIRNA CALABRO',      area:'NUTRICION',                     grupo:'consultorio', adelantado:false, bu:['alq','otroU'], bp:['jornada','otroP']},
+  {n:'VIRNA CALABRO',      area:'NUTRICION',                     grupo:'consultorio', adelantado:false, bu:['alq','pctPx','otroU'], bp:['jornada','otroP']},
   {n:'MARIELA HERRERO',    area:'PSICOLOGIA / MEDITACION',       grupo:'consultorio', adelantado:false, bu:LQ_BU_PROF, bp:['clases','grupo','taller','otroP']},
   {n:'PEDRO BARBIERI',     area:'YOGA / ADMINISTRACION',         grupo:'profesor', bu:LQ_BU_PROF, bp:['sueldoAdm','clases','taller','otroP'], tallerPct:40},
   {n:'ALMA VACAREZZA',     area:'PUNTILLISMO',                   grupo:'profesor', bu:['otroU'], bp:LQ_BP_PROF},
@@ -41,11 +41,11 @@ const LQ_PERSONAS = [
 // Texto de cada botón
 const LQ_BOTONES = {
   alq:'Alquiler consultorio', extra:'Hora extra', insumos:'Insumos sueroterapia', harmony:'Liquidación Harmony 26%', honorarios:'Honorarios Fede',
-  gelesCosto:'Venta geles costo', gelesPct:'Venta geles % Gaby', otroU:'Otro',
+  gelesCosto:'Venta geles costo', gelesPct:'Venta geles % Gaby', pctPx:'% Ummana pacientes', otroU:'Otro',
   jornada:'% Jornada tratamientos', supl:'% Suplementación', orientacion:'Pacientes orientación', asist:'% Asist. jornada tratamientos',
   sueldo:'Sueldo', sueldoAdm:'Sueldo administración', clases:'Clases', grupo:'Grupo estudio', taller:'Talleres', horas:'Horas', bonus:'Bonus clases', supPx:'Px suplementación', otroP:'Otro',
 };
-const LQ_BU_TODOS = ['alq','extra','insumos','harmony','honorarios','gelesCosto','gelesPct','otroU'];
+const LQ_BU_TODOS = ['alq','extra','insumos','harmony','honorarios','gelesCosto','gelesPct','pctPx','otroU'];
 const LQ_BP_TODOS = ['sueldo','sueldoAdm','clases','taller','grupo','jornada','asist','supl','orientacion','horas','bonus','supPx','otroP'];
 const LQ_GRUPOS = [['consultorio','Consultorios'], ['profesor','Profesores y talleres'], ['personal','Personal']];
 // Valor hora de consultorio: turnos cortos / jornadas de 8 h o más / Consultorio 03 (psicología)
@@ -92,6 +92,7 @@ function lqAnexoTotales(a){
   if(a.tipo==='clases'){ const tot = a.filas.reduce((s,f)=> s + (Number(f.valor)||0), 0); return {base: tot, prof: Math.round(tot * (Number(a.pct)||0) / 100)}; }
   if(a.tipo==='taller'){ const tot = a.filas.reduce((s,f)=> s + (Number(f.pago)||0), 0); return {base: tot, prof: Math.round(tot * (Number(a.pct)||0) / 100)}; }
   if(a.tipo==='jornada'){ let umm = 0, prof = 0; a.filas.forEach(f=>{ const r = lqJornadaFila(f, a.pct); umm += r.umm; prof += r.prof; }); return {base: umm + prof, umm, prof}; }
+  if(a.tipo==='pacientes'){ const tot = a.filas.reduce((s,f)=> s + (Number(f.pago)||0), 0); return {base: tot, prof: Math.round(tot * (Number(a.pct)||0) / 100)}; }
   if(a.tipo==='asist'){ const tot = a.filas.reduce((s,f)=> s + (f.paciente || f.tto ? (Number(f.fijo!=null && f.fijo!=='' ? f.fijo : a.fijo)||0) : 0), 0); return {base: tot, prof: tot, n: a.filas.filter(f=> f.paciente || f.tto).length}; }
   if(a.tipo==='horas'){ let h = 0, tot = 0; a.filas.forEach(f=>{ const r = lqHorasFila(f, a); h += r.horas; tot += r.total; }); return {horas: h, prof: tot, base: tot}; }
   return {base:0, prof:0};
@@ -340,6 +341,17 @@ function lqAnexoHTML(a, ai){
       </tbody></table></div><button type="button" class="lq-addb" data-ax-fila>+ Paciente</button>
       <div class="lq-atot"><span>Total ${a.pct}% Ummana <b>${lq$(tot.umm)}</b></span>${pctIn('Ummana')}<span>Pago profesional <b>${lq$(tot.prof)}</b></span></div>`;
   }
+  if(a.tipo==='pacientes'){
+    cuerpo = `<div class="lq-tw"><table class="lq-at"><thead><tr><th>Paciente</th><th style="width:90px">Día</th><th style="width:130px">Pago px</th><th style="width:110px">${a.pct}% Ummana</th><th style="width:30px"></th></tr></thead><tbody>
+      ${a.filas.map((f,fi)=> `<tr>
+        <td><input type="text" data-fi="${fi}" data-k="paciente" value="${escHtml(f.paciente||'')}" placeholder="APELLIDO, NOMBRE"></td>
+        <td><input type="text" class="c" data-fi="${fi}" data-k="dia" value="${escHtml(f.dia||'')}" placeholder="DD/MM"></td>
+        <td class="c"><input type="text" inputmode="numeric" data-fi="${fi}" data-k="pago" value="${f.pago ? Number(f.pago).toLocaleString('es-AR') : ''}"></td>
+        <td class="n">${lq$(Math.round((Number(f.pago)||0) * a.pct / 100))}</td>
+        <td><button type="button" class="lq-x" data-fi-quitar="${fi}">✕</button></td></tr>`).join('')}
+      </tbody></table></div><button type="button" class="lq-addb" data-ax-fila>+ Paciente</button>
+      <div class="lq-atot"><span>Total pagos <b>${lq$(tot.base)}</b></span>${pctIn('Ummana')}<span>Pago a Ummana <b>${lq$(tot.prof)}</b></span></div>`;
+  }
   if(a.tipo==='asist'){
     cuerpo = `<div class="lq-tw"><table class="lq-at"><thead><tr><th style="width:80px">Fecha</th><th>Paciente</th><th>Tratamiento</th><th style="width:120px">Fijo asist.</th><th style="width:30px"></th></tr></thead><tbody>
       ${a.filas.map((f,fi)=> `<tr>
@@ -529,6 +541,7 @@ function lqAgregar(tipo){
   if(tipo==='taller')  return nuevoAnexo({tipo:'taller', titulo:'DETALLE TALLER', pct:(lqPersona(l.persona)||{}).tallerPct || 60, filas:[{}]}, 'TALLER · VER ANEXO');
   if(tipo==='grupo')   return nuevoAnexo({tipo:'taller', titulo:'DETALLE GRUPO DE ESTUDIO', pct:60, filas:[{}]}, 'GRUPO DE ESTUDIO · VER ANEXO');
   if(tipo==='jornada') return nuevoAnexo({tipo:'jornada', titulo:'DETALLE JORNADA DE TRATAMIENTOS', pct:30, filas:[{asist:35000}]}, '% JORNADA DE TRATAMIENTOS (70%) · VER ANEXO');
+  if(tipo==='pctPx'){ l.anexos.push({tipo:'pacientes', titulo:'DETALLE PACIENTES', pct:40, filas:[{}]}); l.ummana.push({c:'UMMANA PACIENTES · VER ANEXO', anexo: l.anexos.length-1, cat:'otro'}); lqRenderEditor(); return; }
   if(tipo==='asist')   return nuevoAnexo({tipo:'asist', titulo:'DETALLE ASISTENCIA JORNADA DE TRATAMIENTOS', fijo:35000, filas:[{}]}, 'ASISTENCIA JORNADA DE TRATAMIENTOS · VER ANEXO');
   if(tipo==='horas'){ const p = lqPersona(l.persona); const mant = p && /MANTEN/.test(p.area);
     return nuevoAnexo({tipo:'horas', titulo:'DETALLE HORAS ' + (p ? p.area : 'TRABAJADAS'), valor: mant ? 7370 : 8800, viatico: mant ? 1300 : 0, filas:[{}]}, `HORAS ${p ? p.area : ''} · VER ANEXO`.replace('  ',' ')); }
@@ -667,8 +680,8 @@ async function pdfLiquidacion(liq){
     y = etiqueta(titulo, y);
     const imps = items.map(it=> lqItemImporte(liq, it));
     const conCant = items.some(it=> lqCantTxt(it) || Number(it.val) > 0);
-    if(!items.length) y = tabla(y, ['Concepto','Importe'], [['SIN CONCEPTOS', lq$(0)]], {1:{halign:'right', cellWidth:82}});
-    else if(conCant) y = tabla(y, ['Concepto','Cant.','Valor','Importe'], items.map((it,i)=> [it.c, lqCantTxt(it), Number(it.val) > 0 ? lq$(it.val) : '', lq$(imps[i])]), {0:{cellWidth:'auto'}, 1:{halign:'center', cellWidth:78}, 2:{halign:'right', cellWidth:70}, 3:{halign:'right', cellWidth:82}});
+    if(!items.length) return 0;   // bloque vacío: no se muestra
+    if(conCant) y = tabla(y, ['Concepto','Cant.','Valor','Importe'], items.map((it,i)=> [it.c, lqCantTxt(it), Number(it.val) > 0 ? lq$(it.val) : '', lq$(imps[i])]), {0:{cellWidth:'auto'}, 1:{halign:'center', cellWidth:78}, 2:{halign:'right', cellWidth:70}, 3:{halign:'right', cellWidth:82}});
     else y = tabla(y, ['Concepto','Importe'], items.map((it,i)=> [it.c, lq$(imps[i])]), {0:{cellWidth:'auto'}, 1:{halign:'right', cellWidth:82}});
     y += 16;
     const tot = imps.reduce((a,b)=> a+b, 0);
@@ -680,7 +693,7 @@ async function pdfLiquidacion(liq){
     if(it.anexo==null || !liq.anexos[it.anexo]) return it;
     const a = liq.anexos[it.anexo], t = lqAnexoTotales(a);
     let c = it.c;
-    if(a.tipo==='clases' || a.tipo==='taller') c = c.replace(/ · VER ANEXO$/,'') + ` · ${a.pct}% DE ${lq$(t.base)} · VER ANEXO`;
+    if(a.tipo==='clases' || a.tipo==='taller' || a.tipo==='pacientes') c = c.replace(/ · VER ANEXO$/,'') + ` · ${a.pct}% DE ${lq$(t.base)} · VER ANEXO`;
     if(a.tipo==='horas') return {...it, c: c, horas: String(t.horas).replace('.',','), val: 0};
     return {...it, c};
   });
@@ -721,6 +734,13 @@ async function pdfLiquidacion(liq){
         fs = 7.3; marcar = c=>{ if(c.column.index===8) c.cell.styles.fontStyle = 'bold'; };
         totales = [[`Total ${a.pct}% Ummana`, lq$(t.umm)], [`Total ${100-a.pct}% profesional`, lq$(t.prof), true]];
       }
+      if(a.tipo==='pacientes'){
+        head = ['Paciente','Día','Pago px',`${a.pct}% Ummana`];
+        body = a.filas.filter(f=> f.paciente || f.pago).map(f=> [f.paciente||'', f.dia||'', lq$(f.pago||0), lq$(Math.round((Number(f.pago)||0) * a.pct / 100))]);
+        cs = {0:{cellWidth:'auto'}, 1:{halign:'center', cellWidth:60}, 2:{halign:'right', cellWidth:90}, 3:{halign:'right', cellWidth:90}};
+        marcar = c=>{ if(c.column.index===3) c.cell.styles.fontStyle = 'bold'; };
+        totales = [['Total pagos', lq$(t.base)], [`${a.pct}% Ummana`, lq$(t.prof), true]];
+      }
       if(a.tipo==='asist'){
         head = ['Fecha','Paciente','Tratamiento','Fijo asist.'];
         body = a.filas.filter(f=> f.paciente || f.tto).map(f=> [f.fecha||'', f.paciente||'', f.tto||'', lq$(f.fijo!=null && f.fijo!=='' ? f.fijo : a.fijo)]);
@@ -728,9 +748,9 @@ async function pdfLiquidacion(liq){
         totales = [['Pacientes', String(t.n)], ['Total asistencia', lq$(t.prof), true]];
       }
       if(a.tipo==='horas'){
-        const vi = Number(a.viatico)||0;
-        head = vi ? ['Día','Ingreso','Egreso','Horas','Valor hora','Viático','Total'] : ['Día','Ingreso','Egreso','Horas','Valor hora','Total'];
-        body = a.filas.map(f=>{ const r = lqHorasFila(f, a); const fila = [f.dia||'', f.ingreso||'', f.egreso||'', String(r.horas).replace('.',','), lq$(a.valor)]; if(vi) fila.push(lq$(vi)); fila.push(lq$(r.total)); return fila; });
+        const vi = Number(a.viatico)||0, conHora = a.filas.some(f=> f.ingreso || f.egreso);
+        head = ['Día', ...(conHora ? ['Ingreso','Egreso'] : []), 'Horas', 'Valor hora', ...(vi ? ['Viático'] : []), 'Total'];
+        body = a.filas.map(f=>{ const r = lqHorasFila(f, a); return [f.dia||'', ...(conHora ? [f.ingreso||'', f.egreso||''] : []), String(r.horas).replace('.',','), lq$(a.valor), ...(vi ? [lq$(vi)] : []), lq$(r.total)]; });
         cs = {}; head.forEach((_,j)=> cs[j] = {halign: j ? 'center' : 'left'}); cs[head.length-1] = {halign:'right'};
         totales = [['Total horas', String(t.horas).replace('.',',') + ' h'], ['Total', lq$(t.prof), true]];
       }
