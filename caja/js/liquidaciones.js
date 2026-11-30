@@ -61,7 +61,7 @@ const LQ_HIST_SUELDOS = {
   '2026-07':[7040400, 2538525], '2026-08':[6925001, 3194725], '2026-09':[7923150, 3762725],
   '2026-10':[6763750, 3381300],
 };
-// Alquiler de consultorios (horas + extras, sin descuentos ni agregados): total de la planilla, por mes de recibo
+// Alquiler de consultorios (horas + extras, sin descuentos ni agregados): total de la planilla, por mes de liquidación (recibo)
 const LQ_HIST_ALQ = {
   '2026-01':3391570, '2026-02':3336092, '2026-03':6058000, '2026-04':6343000, '2026-05':6185000, '2026-06':7272000,
   '2026-07':7346500, '2026-08':7146750, '2026-09':8795250, '2026-10':8909000, '2026-11':8700750,
@@ -70,7 +70,9 @@ const LQ_HIST_ALQ = {
 /* ---------- Estado ---------- */
 let lqTodas = [];          // todas las liquidaciones guardadas
 let lqUnsub = null;
-let lqMes = (()=>{ const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); return {year:d.getFullYear(), month:d.getMonth()+1}; })();   // por defecto, el mes que terminó
+// Mes de liquidación = mes en que se hace (recibo). Ej.: la de noviembre se hace los primeros días de noviembre
+// con los sueldos/clases de octubre y los alquileres de noviembre (adelantado) u octubre (vencido).
+let lqMes = (()=>{ const d = new Date(); return {year:d.getFullYear(), month:d.getMonth()+1}; })();
 let lqEd = null;           // liquidación abierta en el editor
 let lqEdOriginal = '';     // para avisar si hay cambios sin guardar
 
@@ -86,6 +88,8 @@ const lqNum = s=>{ if(typeof s==='number') return s; const t = String(s||'').rep
   return Number(t.replace(/[.,]/g,''))||0; };
 const lqDocId = (mes, n)=> `${mes}_${n.replace(/[^A-Z0-9Ñ]+/g,'-')}`;
 const lqPersona = n=> LQ_PERSONAS.find(p=> p.n===n) || null;
+// Período: el alquiler adelantado es del mismo mes de la liquidación; sueldos, clases y alquiler vencido, del mes anterior
+const lqPeriodo = (p, mes)=> p && p.adelantado ? mes : lqSumMes(mes, -1);
 
 /* ---------- Cálculos ---------- */
 function lqAnexoTotales(a){
@@ -148,17 +152,17 @@ function lqRenderResumen(){
   let cobrar = 0, pagar = 0;
   delMes.forEach(l=>{ const t = lqTotales(l); if(t.saldo >= 0) cobrar += t.saldo; else pagar += -t.saldo; });
   const s = lqSerieSueldos(), a = lqSerieAlq();
-  const sk = s.find(x=> x.k===k), ak = a.find(x=> x.k===lqMesAlq(k));
+  const sk = s.find(x=> x.k===lqMesSueldo(k)), ak = a.find(x=> x.k===lqMesAlq(k));
   const hechas = delMes.length, total = LQ_PERSONAS.length;
   // Recordatorio: los primeros días del mes se hacen las liquidaciones del mes que terminó
-  const hoy = new Date(), mesAnt = lqSumMes(hoyISO().slice(0,7), -1);
+  const hoy = new Date(), mesAnt = hoyISO().slice(0,7);
   const pend = LQ_PERSONAS.filter(p=> !lqTodas.some(l=> l.mes===mesAnt && l.persona===p.n)).length;
-  document.getElementById('lqAviso').innerHTML = hoy.getDate() <= 10 && pend ? `<b>Primeros días de ${MESES[hoy.getMonth()].toLowerCase()}:</b> toca hacer las liquidaciones de ${MESES[+mesAnt.split('-')[1]-1].toLowerCase()} · faltan ${pend} de ${LQ_PERSONAS.length}${k!==mesAnt ? ` <button type="button" class="btn" id="lqIrMes">Ir a ${MESES[+mesAnt.split('-')[1]-1].toLowerCase()}</button>` : ''}` : '';
+  document.getElementById('lqAviso').innerHTML = hoy.getDate() <= 10 && pend ? `<b>Primeros días de ${MESES[hoy.getMonth()].toLowerCase()}:</b> toca hacer las liquidaciones de ${MESES[+mesAnt.split('-')[1]-1].toLowerCase()} (sueldos y clases de ${MESES[+lqSumMes(mesAnt,-1).split('-')[1]-1].toLowerCase()}) · faltan ${pend} de ${LQ_PERSONAS.length}${k!==mesAnt ? ` <button type="button" class="btn" id="lqIrMes">Ir a ${MESES[+mesAnt.split('-')[1]-1].toLowerCase()}</button>` : ''}` : '';
   document.getElementById('lqAviso').classList.toggle('col-hidden', !(hoy.getDate() <= 10 && pend));
   const ir = document.getElementById('lqIrMes'); if(ir) ir.onclick = ()=>{ const [y,m] = mesAnt.split('-').map(Number); lqMes = {year:y, month:m}; lqRenderResumen(); };
   document.getElementById('lqKpis').innerHTML = [
     ['Liquidaciones', `${hechas} <small>de ${total}</small>`, hechas >= total ? 'ok' : ''],
-    ['Sueldos y clases', sk ? lq$(sk.per + sk.prof) : '—', ''],
+    [`Sueldos y clases <small>(${MESES[+lqMesSueldo(k).split('-')[1]-1].toLowerCase()})</small>`, sk ? lq$(sk.per + sk.prof) : '—', ''],
     ['Alquileres', ak ? lq$(ak.v) : '—', ''],
     ['A cobrar a profesionales', lq$(cobrar), 'cob'],
     ['A pagar a profesionales', lq$(pagar), 'pag'],
@@ -194,27 +198,25 @@ document.getElementById('lqLista').addEventListener('click', e=>{
 document.getElementById('lqNueva').onclick = ()=> lqAbrir(lqNueva('', lqKey(lqMes)));
 
 /* ---------- Gráficos ---------- */
-// Sueldos y clases: por mes de la liquidación (= período trabajado). Personal: todo lo del personal + los sueldos fijos
-// (ej. sueldo administración de Pedro); Profesores: el resto de lo que se les paga (clases, talleres, jornadas…)
+// Sueldos y clases: por período trabajado (= mes anterior a la liquidación), como la planilla de sueldos.
+// Personal: todo lo del personal + los sueldos fijos (ej. sueldo administración de Pedro); Profesores: el resto (clases, talleres, jornadas…)
+const lqMesSueldo = mesLiq=> lqSumMes(mesLiq, -1);
 function lqSerieSueldos(){
   const ks = new Set(Object.keys(LQ_HIST_SUELDOS));
-  lqTodas.forEach(l=> { if(!LQ_HIST_SUELDOS[l.mes]) ks.add(l.mes); });
+  lqTodas.forEach(l=> { const k = lqMesSueldo(l.mes); if(!LQ_HIST_SUELDOS[k]) ks.add(k); });
   return [...ks].sort().map(k=>{
     if(LQ_HIST_SUELDOS[k]) return {k, per: LQ_HIST_SUELDOS[k][0], prof: LQ_HIST_SUELDOS[k][1]};
     let per = 0, prof = 0;
-    lqTodas.filter(l=> l.mes===k).forEach(l=>{ const p = lqPersona(l.persona), personal = p && p.grupo==='personal';
+    lqTodas.filter(l=> lqMesSueldo(l.mes)===k).forEach(l=>{ const p = lqPersona(l.persona), personal = p && p.grupo==='personal';
       (l.prof||[]).forEach(it=>{ const v = lqItemImporte(l, it); if(personal || it.cat==='sueldo') per += v; else prof += v; }); });
     return {k, per, prof};
   });
 }
-// Alquileres: por mes de liquidación (la de octubre, que se hace los primeros días de noviembre, va en octubre).
-// La planilla vieja estaba por mes de recibo (fila NOVIEMBRE = liquidación de octubre): se corre un mes.
+// Alquileres: por mes de liquidación (= mes de recibo), como la planilla de alquileres
 const lqMesAlq = mesLiq=> mesLiq;
 function lqSerieAlq(){
-  const m = {};
-  Object.entries(LQ_HIST_ALQ).forEach(([k,v])=> m[lqSumMes(k,-1)] = v);
-  const hist = new Set(Object.keys(m));
-  lqTodas.forEach(l=>{ if(hist.has(l.mes)) return;
+  const m = {...LQ_HIST_ALQ};
+  lqTodas.forEach(l=>{ if(LQ_HIST_ALQ[l.mes]) return;
     m[l.mes] = (m[l.mes]||0) + (l.ummana||[]).filter(it=> it.cat==='alq').reduce((s,it)=> s + lqItemImporte(l, it), 0); });
   return Object.keys(m).sort().map(k=> ({k, v: m[k]}));
 }
@@ -239,7 +241,7 @@ function lqGraficos(sel){
     const box = document.getElementById(el);
     box.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${g}</svg><div class="lq-tip"></div>`;
   };
-  barras(lqSerieSueldos().slice(-12), ['per','prof'], ['Personal','Profesores'], ['#c0705a','#d9b77c'], 'lqGrafSueldos', d=> d.per + d.prof);
+  barras(lqSerieSueldos().slice(-12), ['per','prof'], ['Personal','Profesores'], ['#c0705a','#d9b77c'], 'lqGrafSueldos', d=> d.per + d.prof, lqMesSueldo(sel));
   barras(lqSerieAlq().slice(-12), ['v'], ['Alquileres'], ['#8f9e7a'], 'lqGrafAlq', d=> d.v, lqMesAlq(sel));
 }
 // Cartelito al pasar el mouse (o tocar) cada bloque de las barras
@@ -264,7 +266,7 @@ function lqGraficos(sel){
 /* ---------- Nueva liquidación ---------- */
 function lqNueva(nombre, mes){
   const p = lqPersona(nombre);
-  const liq = {persona: nombre, area: p ? p.area : '', mes, periodo: p && p.adelantado ? lqSumMes(mes, 1) : mes, ummana: [], prof: [], anexos: [], obs: []};
+  const liq = {persona: nombre, area: p ? p.area : '', mes, periodo: lqPeriodo(p, mes), ummana: [], prof: [], anexos: [], obs: []};
   // Copia la estructura del mes anterior (alquileres, sueldo fijo, etc.) para cargar más rápido
   const ant = nombre && lqTodas.filter(l=> l.persona===nombre && l.mes < mes).sort((a,b)=> b.mes.localeCompare(a.mes))[0];
   if(ant){
@@ -474,10 +476,10 @@ lqEditorEl.addEventListener('change', e=>{
     const vacia = !lqEd.ummana.length && !lqEd.prof.length && !lqEd.anexos.length;
     if(lqTodas.some(x=> x.persona===nombre && x.mes===lqEd.mes && x.id!==lqEd.id)){ ummAviso(`${nombre} ya tiene liquidación de ${lqMesLargo(lqEd.mes).toLowerCase()}. Abrila desde la lista.`); el.value = lqEd.persona || ''; return; }
     if(vacia){ lqAbrir(lqNueva(nombre, lqEd.mes)); return; }
-    lqEd.persona = nombre; if(p){ lqEd.area = p.area; lqEd.periodo = p.adelantado ? lqSumMes(lqEd.mes, 1) : lqEd.mes; }
+    lqEd.persona = nombre; if(p){ lqEd.area = p.area; lqEd.periodo = lqPeriodo(p, lqEd.mes); }
     lqRenderEditor(); return;
   }
-  if(el.id==='lqMesSel'){ const p = lqPersona(lqEd.persona); lqEd.mes = el.value; lqEd.periodo = p && p.adelantado ? lqSumMes(el.value, 1) : el.value; lqRenderEditor(); return; }
+  if(el.id==='lqMesSel'){ const p = lqPersona(lqEd.persona); lqEd.mes = el.value; lqEd.periodo = lqPeriodo(p, el.value); lqRenderEditor(); return; }
   if(el.id==='lqPeriodo'){ lqEd.periodo = el.value; return; }
   if(el.id==='lqLista'){ lqEd.lista = el.checked; return; }
   if(el.classList.contains('lq-consul')){
