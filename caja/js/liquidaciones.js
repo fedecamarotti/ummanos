@@ -174,7 +174,7 @@ function lqRenderResumen(){
     if(!l) return `<tr class="lq-vacia" data-nueva="${escHtml(p.n)}"><td><b>${escHtml(p.n)}</b><small>${escHtml(p.area)}</small></td><td><span class="lq-chip">Sin cargar</span></td><td></td><td></td><td></td><td class="lq-acc"><button class="btn lq-btn-cargar" type="button">Cargar</button></td></tr>`;
     const t = lqTotales(l);
     return `<tr data-abrir="${escHtml(l.id)}"><td><b>${escHtml(p.n)}</b><small>${escHtml(l.area||p.area)}</small></td>
-      <td><span class="lq-chip ${l.lista ? 'ok' : 'bor'}">${l.lista ? 'Lista' : 'Borrador'}</span></td>
+      <td><button type="button" class="lq-chip lq-chip-btn ${l.lista ? 'ok' : 'bor'}" data-estado="${escHtml(l.id)}" title="Tocá para pasar a ${l.lista ? 'Borrador' : 'Lista'}">${l.lista ? 'Lista' : 'Borrador'}</button></td>
       <td class="n">${lq$(t.totU)}</td><td class="n">${lq$(t.totP)}</td>
       <td class="n lq-saldo ${t.saldo>=0 ? 'cob' : 'pag'}"><b>${lq$(Math.abs(t.saldo))}</b><small>${t.saldo>=0 ? 'abona a Ummana' : 'Ummana le abona'}</small></td>
       <td class="lq-acc"><button class="lq-ico" type="button" data-pdf="${escHtml(l.id)}" title="Ver PDF">PDF</button></td></tr>`;
@@ -189,6 +189,12 @@ function lqRenderResumen(){
     </table>`).join('');
 }
 document.getElementById('lqLista').addEventListener('click', e=>{
+  const est = e.target.closest('[data-estado]');
+  if(est){ e.stopPropagation(); const l = lqTodas.find(x=> x.id===est.dataset.estado); if(!l) return;
+    est.disabled = true;
+    db.collection('liquidaciones').doc(l.id).update({lista: !l.lista, actualizadoPor: currentUser.nombre, actualizadoEn: firebase.firestore.FieldValue.serverTimestamp()})
+      .catch(err=>{ est.disabled = false; ummAviso('No se pudo cambiar el estado: ' + err.message); });
+    return; }
   const pdf = e.target.closest('[data-pdf]');
   if(pdf){ e.stopPropagation(); const l = lqTodas.find(x=> x.id===pdf.dataset.pdf); if(l) lqVerPDF(l); return; }
   const tr = e.target.closest('tr[data-abrir], tr[data-nueva]'); if(!tr) return;
@@ -403,7 +409,7 @@ function lqRenderEditor(){
     <section class="lq-obs"><label>Observaciones <span class="opt">(van en el anexo, una por renglón)</span></label><textarea id="lqObs" rows="2">${escHtml((l.obs||[]).join('\n'))}</textarea></section>
     <div class="lq-pie">
       <div class="lq-pie-tot"><span>Pago a Ummana <b id="lqPU"></b></span><span>Pago a profesional <b id="lqPP"></b></span><span class="lq-res" id="lqRes"></span></div>
-      <div class="lq-pie-acc">${l.id ? '<button type="button" class="btn lq-btn-del" id="lqEliminar">Eliminar</button>' : ''}<label class="lq-lista"><input type="checkbox" id="lqLista" ${l.lista?'checked':''}> Lista</label><button type="button" class="btn" id="lqPDF">Vista previa PDF</button><button type="button" class="btn btn-primary" id="lqGuardar">Guardar</button></div>
+      <div class="lq-pie-acc"><label class="lq-lista"><input type="checkbox" id="lqLista" ${l.lista?'checked':''}> Lista</label><span class="lq-pie-btns">${l.id ? '<button type="button" class="btn lq-btn-del" id="lqEliminar">Eliminar</button>' : ''}<button type="button" class="btn" id="lqPDF">Vista previa PDF</button><button type="button" class="btn btn-primary" id="lqGuardar">Guardar</button></span></div>
     </div>
     <input type="file" id="lqArchivo" accept=".csv,.xlsx,.xls" class="col-hidden">
     <datalist id="lqDiasList">${LQ_DIAS.map(d=> `<option value="${d}">`).join('')}</datalist>`;
