@@ -149,6 +149,12 @@ function lqRenderResumen(){
   const s = lqSerieSueldos(), a = lqSerieAlq();
   const sk = s.find(x=> x.k===k), ak = a.find(x=> x.k===lqMesAlq(k));
   const hechas = delMes.length, total = LQ_PERSONAS.length;
+  // Recordatorio: los primeros días del mes se hacen las liquidaciones del mes que terminó
+  const hoy = new Date(), mesAnt = lqSumMes(hoyISO().slice(0,7), -1);
+  const pend = LQ_PERSONAS.filter(p=> !lqTodas.some(l=> l.mes===mesAnt && l.persona===p.n)).length;
+  document.getElementById('lqAviso').innerHTML = hoy.getDate() <= 10 && pend ? `<b>Primeros días de ${MESES[hoy.getMonth()].toLowerCase()}:</b> toca hacer las liquidaciones de ${MESES[+mesAnt.split('-')[1]-1].toLowerCase()} · faltan ${pend} de ${LQ_PERSONAS.length}${k!==mesAnt ? ` <button type="button" class="btn" id="lqIrMes">Ir a ${MESES[+mesAnt.split('-')[1]-1].toLowerCase()}</button>` : ''}` : '';
+  document.getElementById('lqAviso').classList.toggle('col-hidden', !(hoy.getDate() <= 10 && pend));
+  const ir = document.getElementById('lqIrMes'); if(ir) ir.onclick = ()=>{ const [y,m] = mesAnt.split('-').map(Number); lqMes = {year:y, month:m}; lqRenderResumen(); };
   document.getElementById('lqKpis').innerHTML = [
     ['Liquidaciones', `${hechas} <small>de ${total}</small>`, hechas >= total ? 'ok' : ''],
     ['Sueldos y clases', sk ? lq$(sk.per + sk.prof) : '—', ''],

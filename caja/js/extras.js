@@ -1527,6 +1527,12 @@ async function cargarAumentos(){
     try{ const d = await db.collection('adminCharts').doc('aumentos').get(); aumData = d.exists ? d.data() : null; }
     catch(e){ document.getElementById('aumGraf').innerHTML = `<div class="inf-proximamente">No se pudieron leer los aumentos: ${escHtml(e.message)}</div>`; return; }
     if(!aumData){ document.getElementById('aumGraf').innerHTML = '<div class="inf-proximamente">Todavía no hay datos de aumentos.</div>'; return; }
+    // IPC del INDEC: se completa solo con data/ipc.json (lo actualiza una tarea programada cada mes);
+    // lo que ya estaba cargado en el sistema tiene prioridad
+    try{ const r = await fetch('data/ipc.json?d=' + hoyISO(), {cache:'no-store'}); if(r.ok){ const j = await r.json(); aumData.ipc = {...(j.ipc||{}), ...(aumData.ipc||{})}; } }catch(_){}
+    // El valor hora sigue hasta el mes actual aunque no haya aumento (se repite el último), así la comparación con el IPC no se corta
+    { const ks = Object.keys(aumData.valores).sort(); let k = ks[ks.length-1], v = aumData.valores[k]; const act = hoyISO().slice(0,7);
+      while(k < act){ let [y,m] = k.split('-').map(Number); m++; if(m>12){ m=1; y++; } k = `${y}-${String(m).padStart(2,'0')}`; aumData.valores[k] = v; } }
     const meses = Object.keys(aumData.valores).sort();
     const lbl = ym => { const [y,m] = ym.split('-'); return `${MESES[+m-1]} ${y}`; };
     const opts = sel => meses.map(m=> `<option value="${m}" ${m===sel?'selected':''}>${lbl(m)}</option>`).join('');
