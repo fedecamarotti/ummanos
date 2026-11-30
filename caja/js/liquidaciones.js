@@ -60,7 +60,7 @@ const LQ_HIST_SUELDOS = {
   '2026-07':[7040400, 2538525], '2026-08':[6925001, 3194725], '2026-09':[7923150, 3762725],
   '2026-10':[6763750, 3381300],
 };
-// Alquiler de consultorios (horas + extras, sin descuentos ni agregados): total de la planilla, por mes del período
+// Alquiler de consultorios (horas + extras, sin descuentos ni agregados): total de la planilla, por mes de recibo
 const LQ_HIST_ALQ = {
   '2026-01':3391570, '2026-02':3336092, '2026-03':6058000, '2026-04':6343000, '2026-05':6185000, '2026-06':7272000,
   '2026-07':7346500, '2026-08':7146750, '2026-09':8795250, '2026-10':8909000, '2026-11':8700750,
@@ -196,10 +196,14 @@ function lqSerieSueldos(){
     return {k, per, prof};
   });
 }
+// La planilla de alquileres está por mes de RECIBO (fila NOVIEMBRE = liquidación de octubre):
+// se corre un mes para mostrar todo por mes de liquidación, igual que sueldos y clases
 function lqSerieAlq(){
-  const m = {...LQ_HIST_ALQ};
-  lqTodas.forEach(l=>{ const k = l.periodo || l.mes; if(LQ_HIST_ALQ[k]) return;
-    m[k] = (m[k]||0) + (l.ummana||[]).filter(it=> it.cat==='alq').reduce((s,it)=> s + lqItemImporte(l, it), 0); });
+  const m = {};
+  Object.entries(LQ_HIST_ALQ).forEach(([k,v])=> m[lqSumMes(k,-1)] = v);
+  const hist = new Set(Object.keys(m));
+  lqTodas.forEach(l=>{ if(hist.has(l.mes)) return;
+    m[l.mes] = (m[l.mes]||0) + (l.ummana||[]).filter(it=> it.cat==='alq').reduce((s,it)=> s + lqItemImporte(l, it), 0); });
   return Object.keys(m).sort().map(k=> ({k, v: m[k]}));
 }
 function lqGraficos(sel){
