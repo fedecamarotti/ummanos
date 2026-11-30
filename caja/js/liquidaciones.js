@@ -1,0 +1,708 @@
+/* =====================================================================
+   LIQUIDACIONES (solo Fede) — pedido 30/11/2026
+   - Gráficos: sueldos y clases por mes, alquiler de consultorios por mes
+     (hasta oct/nov 2026 salen de las planillas; después, de las liquidaciones guardadas)
+   - Lista del mes por grupo (consultorios, profesores, personal)
+   - Editor: PAGO A UMMANA / PAGO A PROFESIONAL + anexos (clases Momoyoga, jornadas, talleres, horas)
+   - PDF con el formato de presupuestos: hoja 1 liquidación, hoja 2 anexo
+   Colección Firestore: liquidaciones (doc id = AAAA-MM_NOMBRE)
+   ===================================================================== */
+
+/* ---------- Personas ---------- */
+// grupo: consultorio | profesor | personal · adelantado: paga el alquiler del mes siguiente
+// bu / bp: botones fijos de cada uno en PAGO A UMMANA / PAGO A PROFESIONAL (pedido de Fede 30/11/2026)
+const LQ_BU_CONS = ['alq','extra','otroU'], LQ_BP_MED = ['jornada','supl','otroP'], LQ_BU_PROF = ['alq','otroU'], LQ_BP_PROF = ['clases','taller','otroP'];
+const LQ_PERSONAS = [
+  {n:'VICTORIA BARBIERI',  area:'DERMATOLOGIA / MED. FUNCIONAL', grupo:'consultorio', adelantado:true, bu:['alq','extra','insumos','harmony','honorarios','otroU'], bp:LQ_BP_MED},
+  {n:'GABRIELA BASLINI',   area:'GINECOLOGIA / MED. FUNCIONAL',  grupo:'consultorio', adelantado:true, bu:['alq','extra','insumos','gelesCosto','gelesPct','otroU'], bp:LQ_BP_MED},
+  {n:'CECILIA RYNKIEWICZ', area:'MED. DEL DOLOR',                grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:LQ_BP_MED},
+  {n:'LUCIA CAMPOS',       area:'GASTROENTEROLOGIA',             grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:LQ_BP_MED},
+  {n:'LUCIANA REAL',       area:'MED. DEL SUEÑO',                grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:LQ_BP_MED},
+  {n:'CECILIA CASTRO',     area:'PSICOLOGIA',                    grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:['orientacion','otroP']},
+  {n:'FLORENCIA TORRES',   area:'COSMETOLOGIA',                  grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:['asist','otroP']},
+  {n:'EUGENIA BARBIERI',   area:'PSICOLOGIA / ALFARERIA',        grupo:'consultorio', adelantado:true, bu:LQ_BU_PROF, bp:LQ_BP_PROF},
+  {n:'BELEN PARKS',        area:'UROLOGIA',                      grupo:'consultorio', adelantado:false, bu:['alq'], bp:['otroP']},
+  {n:'VIRNA CALABRO',      area:'NUTRICION',                     grupo:'consultorio', adelantado:false, bu:['alq','otroU'], bp:['jornada','otroP']},
+  {n:'MARIELA HERRERO',    area:'PSICOLOGIA / MEDITACION',       grupo:'consultorio', adelantado:false, bu:LQ_BU_PROF, bp:['clases','grupo','taller','otroP']},
+  {n:'PEDRO BARBIERI',     area:'YOGA / ADMINISTRACION',         grupo:'profesor', bu:LQ_BU_PROF, bp:LQ_BP_PROF, tallerPct:40},
+  {n:'ALMA VACAREZZA',     area:'PUNTILLISMO',                   grupo:'profesor', bu:['otroU'], bp:LQ_BP_PROF},
+  {n:'ANA CRUPI',          area:'YOGA',                          grupo:'profesor', bu:LQ_BU_PROF, bp:LQ_BP_PROF},
+  {n:'EUGENIA FERRETI',    area:'YOGA',                          grupo:'profesor', bu:LQ_BU_PROF, bp:LQ_BP_PROF, tallerPct:40},
+  {n:'LAURA MARELLI',      area:'YOGA',                          grupo:'profesor', bu:LQ_BU_PROF, bp:LQ_BP_PROF},
+  {n:'MARIANA RAGGI',      area:'ENCUADERNACION',                grupo:'profesor', bu:LQ_BU_PROF, bp:LQ_BP_PROF},
+  {n:'MAXI LABOMBARDA',    area:'TAI CHI',                       grupo:'profesor', bu:LQ_BU_PROF, bp:LQ_BP_PROF},
+  {n:'PAULA ORIGONE',      area:'YOGA',                          grupo:'profesor', bu:LQ_BU_PROF, bp:LQ_BP_PROF},
+  {n:'STEPHANIE MEDINA',   area:'SECRETARIA',                    grupo:'personal', bu:['otroU'], bp:['horas','bonus','supPx','otroP']},
+  {n:'TIARA MEDINA',       area:'SECRETARIA',                    grupo:'personal', bu:['otroU'], bp:['horas','bonus','supPx','otroP']},
+  {n:'ORIANA MEDINA',      area:'SECRETARIA',                    grupo:'personal', bu:['otroU'], bp:['horas','bonus','supPx','otroP']},
+  {n:'AGUSTINA GALARZA',   area:'MANTENIMIENTO',                 grupo:'personal', bu:['otroU'], bp:['horas','otroP']},
+];
+// Texto de cada botón
+const LQ_BOTONES = {
+  alq:'Alquiler consultorio', extra:'Hora extra', insumos:'Insumos sueroterapia', harmony:'Liquidación Harmony 26%', honorarios:'Honorarios Fede',
+  gelesCosto:'Venta geles costo', gelesPct:'Venta geles % Gaby', otroU:'Otro',
+  jornada:'% Jornada tratamientos', supl:'% Suplementación', orientacion:'Pacientes orientación', asist:'% Asist. jornada tratamientos',
+  clases:'Clases', grupo:'Grupo estudio', taller:'Talleres', horas:'Horas', bonus:'Bonus clases', supPx:'Px suplementación', otroP:'Otro',
+};
+const LQ_BU_TODOS = ['alq','extra','insumos','harmony','honorarios','gelesCosto','gelesPct','otroU'];
+const LQ_BP_TODOS = ['clases','taller','grupo','jornada','asist','supl','orientacion','horas','bonus','supPx','otroP'];
+const LQ_GRUPOS = [['consultorio','Consultorios'], ['profesor','Profesores y talleres'], ['personal','Personal']];
+// Valor hora de consultorio: turnos cortos / jornadas de 8 h o más / Consultorio 03 (psicología)
+const LQ_VH = {corto:30250, largo:27500, c03:16500};
+const lqValorHora = (consul, horas)=> consul==='03' ? LQ_VH.c03 : (Number(horas) >= 8 ? LQ_VH.largo : LQ_VH.corto);
+const LQ_DIAS = ['LUNES','MARTES','MIERCOLES','JUEVES','VIERNES','SABADO'];
+
+/* ---------- Históricos de las planillas (enero a octubre/noviembre 2026) ---------- */
+// Sueldos y clases: [personal (sueldos), profesores (clases + jornadas + talleres)], sin descuentos
+const LQ_HIST_SUELDOS = {
+  '2026-01':[5560650, 603751],  '2026-02':[4919550, 827188],  '2026-03':[6522250, 2021000],
+  '2026-04':[6387250, 2897750], '2026-05':[6227100, 2446062], '2026-06':[7064650, 3228039],
+  '2026-07':[7040400, 2538525], '2026-08':[6925001, 3194725], '2026-09':[7923150, 3762725],
+  '2026-10':[6763750, 3381300],
+};
+// Alquiler de consultorios (horas + extras, sin descuentos ni agregados): total de la planilla, por mes del período
+const LQ_HIST_ALQ = {
+  '2026-01':3391570, '2026-02':3336092, '2026-03':6058000, '2026-04':6343000, '2026-05':6185000, '2026-06':7272000,
+  '2026-07':7346500, '2026-08':7146750, '2026-09':8795250, '2026-10':8909000, '2026-11':8700750,
+};
+
+/* ---------- Estado ---------- */
+let lqTodas = [];          // todas las liquidaciones guardadas
+let lqUnsub = null;
+let lqMes = (()=>{ const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); return {year:d.getFullYear(), month:d.getMonth()+1}; })();   // por defecto, el mes que terminó
+let lqEd = null;           // liquidación abierta en el editor
+let lqEdOriginal = '';     // para avisar si hay cambios sin guardar
+
+const lqKey = m=> `${m.year}-${String(m.month).padStart(2,'0')}`;
+const lqMesTxt = k=>{ const [y,m] = k.split('-'); return MESES[+m-1].toUpperCase(); };
+const lqMesLargo = k=>{ const [y,m] = k.split('-'); return `${MESES[+m-1]} ${y}`; };
+const lqSumMes = (k, n)=>{ let [y,m] = k.split('-').map(Number); m += n; while(m>12){ m-=12; y++; } while(m<1){ m+=12; y--; } return `${y}-${String(m).padStart(2,'0')}`; };
+const lq$ = v=> (v < 0 ? '-$' : '$') + Math.abs(Math.round(Number(v)||0)).toLocaleString('es-AR');
+const lqNum = s=>{ if(typeof s==='number') return s; const t = String(s||'').replace(/[^\d,.-]/g,''); if(!t) return 0;
+  // "15.500" / "15.500,50" (AR) o "15500.00" (export)
+  if(/,\d{1,2}$/.test(t)) return Number(t.replace(/\./g,'').replace(',','.'))||0;
+  if(/\.\d{1,2}$/.test(t) && !/\.\d{3}/.test(t)) return Number(t)||0;
+  return Number(t.replace(/[.,]/g,''))||0; };
+const lqDocId = (mes, n)=> `${mes}_${n.replace(/[^A-Z0-9Ñ]+/g,'-')}`;
+const lqPersona = n=> LQ_PERSONAS.find(p=> p.n===n) || null;
+
+/* ---------- Cálculos ---------- */
+function lqAnexoTotales(a){
+  if(a.tipo==='clases'){ const tot = a.filas.reduce((s,f)=> s + (Number(f.valor)||0), 0); return {base: tot, prof: Math.round(tot * (Number(a.pct)||0) / 100)}; }
+  if(a.tipo==='taller'){ const tot = a.filas.reduce((s,f)=> s + (Number(f.pago)||0), 0); return {base: tot, prof: Math.round(tot * (Number(a.pct)||0) / 100)}; }
+  if(a.tipo==='jornada'){ let umm = 0, prof = 0; a.filas.forEach(f=>{ const r = lqJornadaFila(f, a.pct); umm += r.umm; prof += r.prof; }); return {base: umm + prof, umm, prof}; }
+  if(a.tipo==='asist'){ const tot = a.filas.reduce((s,f)=> s + (f.paciente || f.tto ? (Number(f.fijo!=null && f.fijo!=='' ? f.fijo : a.fijo)||0) : 0), 0); return {base: tot, prof: tot, n: a.filas.filter(f=> f.paciente || f.tto).length}; }
+  if(a.tipo==='horas'){ let h = 0, tot = 0; a.filas.forEach(f=>{ const r = lqHorasFila(f, a); h += r.horas; tot += r.total; }); return {horas: h, prof: tot, base: tot}; }
+  return {base:0, prof:0};
+}
+function lqJornadaFila(f, pct){
+  const base = (Number(f.pagado)||0) - (Number(f.costo)||0) - (Number(f.extra)||0) - (Number(f.asist)||0);
+  const umm = f.familia ? 0 : Math.round(base * (Number(pct)||0) / 100);
+  return {base, umm, prof: base - umm};
+}
+function lqHorasFila(f, a){
+  const hh = s=>{ const t = String(s||'').trim().replace(',','.'); if(t.includes(':')){ const [h,m] = t.split(':'); return (+h||0) + (+m||0)/60; } return Number(t)||0; };
+  const horas = f.horas!=null && f.horas!=='' ? Number(String(f.horas).replace(',','.'))||0 : Math.max(0, hh(f.egreso) - hh(f.ingreso));
+  return {horas, total: Math.round(horas * (Number(a.valor)||0) + (Number(a.viatico)||0) * (horas > 0 ? 1 : 0))};
+}
+function lqItemImporte(liq, it){
+  if(it.anexo!=null && liq.anexos[it.anexo]){ return lqAnexoTotales(liq.anexos[it.anexo]).prof; }
+  if(Number(it.val) > 0) return Math.round((Number(it.veces)||1) * (Number(it.horas)||1) * Number(it.val));
+  return Number(it.imp)||0;
+}
+function lqTotales(liq){
+  const totU = (liq.ummana||[]).reduce((s,it)=> s + lqItemImporte(liq, it), 0);
+  const totP = (liq.prof||[]).reduce((s,it)=> s + lqItemImporte(liq, it), 0);
+  return {totU, totP, saldo: totU - totP};
+}
+const lqCantTxt = it=>{
+  const v = Number(it.veces)||0, h = Number(String(it.horas||'').replace(',','.'))||0, hs = String(h).replace('.',',');
+  if(v > 1 && h) return `${v} x ${hs} h`;
+  if(h) return `${hs} h`;
+  if(v > 1) return String(v);
+  return '';
+};
+
+/* ---------- Vista ---------- */
+function lqSuscribir(){
+  if(lqUnsub || !esFede()) return;
+  lqUnsub = db.collection('liquidaciones').onSnapshot(snap=>{
+    lqTodas = snap.docs.filter(d=> !d.id.startsWith('_')).map(d=> ({id:d.id, ...d.data()})).filter(l=> !l.eliminado);
+    if(vistaActual==='liq' && !lqEd) lqRenderResumen();
+  }, err=>{ document.getElementById('lqLista').innerHTML = `<div class="inf-proximamente">No se pudieron leer las liquidaciones: ${escHtml(err.message)}</div>`; });
+}
+function lqMostrar(){ lqSuscribir(); if(lqEd) lqRenderEditor(); else lqRenderResumen(); }
+
+document.getElementById('lqMesPrev').onclick = ()=>{ lqMes.month--; if(lqMes.month<1){ lqMes.month=12; lqMes.year--; } lqRenderResumen(); };
+document.getElementById('lqMesNext').onclick = ()=>{ lqMes.month++; if(lqMes.month>12){ lqMes.month=1; lqMes.year++; } lqRenderResumen(); };
+
+function lqRenderResumen(){
+  document.getElementById('lqResumen').classList.remove('col-hidden');
+  document.getElementById('lqEditor').classList.add('col-hidden');
+  const k = lqKey(lqMes);
+  document.getElementById('lqMesLabel').textContent = lqMesLargo(k);
+  const delMes = lqTodas.filter(l=> l.mes===k);
+  // tarjetas de resumen del mes
+  let cobrar = 0, pagar = 0;
+  delMes.forEach(l=>{ const t = lqTotales(l); if(t.saldo >= 0) cobrar += t.saldo; else pagar += -t.saldo; });
+  const s = lqSerieSueldos(), a = lqSerieAlq();
+  const sk = s.find(x=> x.k===k), ak = a.find(x=> x.k===k);
+  const hechas = delMes.length, total = LQ_PERSONAS.length;
+  document.getElementById('lqKpis').innerHTML = [
+    ['Liquidaciones', `${hechas} <small>de ${total}</small>`, hechas >= total ? 'ok' : ''],
+    ['Sueldos y clases', sk ? lq$(sk.per + sk.prof) : '—', ''],
+    ['Alquileres', ak ? lq$(ak.v) : '—', ''],
+    ['A cobrar a profesionales', lq$(cobrar), 'cob'],
+    ['A pagar a profesionales', lq$(pagar), 'pag'],
+  ].map(([t,v,c])=> `<div class="lq-kpi ${c}"><div class="t">${t}</div><div class="v">${v}</div></div>`).join('');
+  lqGraficos(k);
+  // lista por grupo
+  const filas = g=> LQ_PERSONAS.filter(p=> p.grupo===g).map(p=>{
+    const l = delMes.find(x=> x.persona===p.n);
+    if(!l) return `<tr class="lq-vacia" data-nueva="${escHtml(p.n)}"><td><b>${escHtml(p.n)}</b><small>${escHtml(p.area)}</small></td><td><span class="lq-chip">Sin cargar</span></td><td></td><td></td><td></td><td class="lq-acc"><button class="btn lq-btn-cargar" type="button">Cargar</button></td></tr>`;
+    const t = lqTotales(l);
+    return `<tr data-abrir="${escHtml(l.id)}"><td><b>${escHtml(p.n)}</b><small>${escHtml(l.area||p.area)}</small></td>
+      <td><span class="lq-chip ${l.lista ? 'ok' : 'bor'}">${l.lista ? 'Lista' : 'Borrador'}</span></td>
+      <td class="n">${lq$(t.totU)}</td><td class="n">${lq$(t.totP)}</td>
+      <td class="n lq-saldo ${t.saldo>=0 ? 'cob' : 'pag'}"><b>${lq$(Math.abs(t.saldo))}</b><small>${t.saldo>=0 ? 'abona a Ummana' : 'Ummana le abona'}</small></td>
+      <td class="lq-acc"><button class="lq-ico" type="button" data-pdf="${escHtml(l.id)}" title="Ver PDF">PDF</button></td></tr>`;
+  }).join('');
+  const extras = delMes.filter(l=> !lqPersona(l.persona));
+  document.getElementById('lqListaTit').textContent = `Liquidaciones de ${MESES[lqMes.month-1].toLowerCase()}`;
+  document.getElementById('lqLista').innerHTML = LQ_GRUPOS.map(([g, tit])=> `
+    <div class="lq-grupo">${tit}</div>
+    <table class="lq-tabla"><colgroup><col><col style="width:110px"><col style="width:140px"><col style="width:140px"><col style="width:170px"><col style="width:90px"></colgroup>
+      <thead><tr><th>Profesional</th><th>Estado</th><th>Pago a Ummana</th><th>Pago a profesional</th><th>Total</th><th></th></tr></thead>
+      <tbody>${filas(g)}${g==='personal' ? extras.map(l=>{ const t = lqTotales(l); return `<tr data-abrir="${escHtml(l.id)}"><td><b>${escHtml(l.persona)}</b><small>${escHtml(l.area||'')}</small></td><td><span class="lq-chip bor">Borrador</span></td><td class="n">${lq$(t.totU)}</td><td class="n">${lq$(t.totP)}</td><td class="n lq-saldo ${t.saldo>=0?'cob':'pag'}"><b>${lq$(Math.abs(t.saldo))}</b></td><td></td></tr>`; }).join('') : ''}</tbody>
+    </table>`).join('');
+}
+document.getElementById('lqLista').addEventListener('click', e=>{
+  const pdf = e.target.closest('[data-pdf]');
+  if(pdf){ e.stopPropagation(); const l = lqTodas.find(x=> x.id===pdf.dataset.pdf); if(l) lqVerPDF(l); return; }
+  const tr = e.target.closest('tr[data-abrir], tr[data-nueva]'); if(!tr) return;
+  if(tr.dataset.abrir){ const l = lqTodas.find(x=> x.id===tr.dataset.abrir); if(l) lqAbrir(JSON.parse(JSON.stringify(l))); }
+  else lqAbrir(lqNueva(tr.dataset.nueva, lqKey(lqMes)));
+});
+document.getElementById('lqNueva').onclick = ()=> lqAbrir(lqNueva('', lqKey(lqMes)));
+
+/* ---------- Gráficos ---------- */
+function lqSerieSueldos(){
+  const ks = new Set(Object.keys(LQ_HIST_SUELDOS));
+  lqTodas.forEach(l=> { if(!LQ_HIST_SUELDOS[l.mes]) ks.add(l.mes); });
+  return [...ks].sort().map(k=>{
+    if(LQ_HIST_SUELDOS[k]) return {k, per: LQ_HIST_SUELDOS[k][0], prof: LQ_HIST_SUELDOS[k][1]};
+    let per = 0, prof = 0;   // desde las liquidaciones guardadas: todo lo que se le paga al profesional (sin descuentos)
+    lqTodas.filter(l=> l.mes===k).forEach(l=>{ const p = lqPersona(l.persona); const v = (l.prof||[]).reduce((s,it)=> s + lqItemImporte(l, it), 0); if(p && p.grupo==='personal') per += v; else prof += v; });
+    return {k, per, prof};
+  });
+}
+function lqSerieAlq(){
+  const m = {...LQ_HIST_ALQ};
+  lqTodas.forEach(l=>{ const k = l.periodo || l.mes; if(LQ_HIST_ALQ[k]) return;
+    m[k] = (m[k]||0) + (l.ummana||[]).filter(it=> it.cat==='alq').reduce((s,it)=> s + lqItemImporte(l, it), 0); });
+  return Object.keys(m).sort().map(k=> ({k, v: m[k]}));
+}
+function lqGraficos(sel){
+  const chico = window.innerWidth < 700;
+  const barras = (serie, capas, colores, el, tot)=>{
+    const W = chico ? 560 : 640, H = chico ? 300 : 250, L = chico ? 64 : 58, R = 8, T = 22, B = 26, z = chico ? 1.35 : 1;
+    const max = Math.max(1, ...serie.map(tot)) * 1.12;
+    const paso = [500000, 1000000, 2000000, 5000000].find(p=> max / p <= 6) || 5000000;
+    const n = serie.length, bw = (W-L-R)/n, y = v=> H-B - v/max*(H-B-T);
+    let g = '';
+    for(let t = 0; t <= max; t += paso) g += `<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="#efe7d3"/><text x="${L-6}" y="${y(t)+3}" text-anchor="end" fill="#9c9179" font-size="${9*z}">${t ? '$' + (t/1e6).toLocaleString('es-AR') + 'M' : '$0'}</text>`;
+    serie.forEach((d,j)=>{
+      const x = L + j*bw + bw*0.18, w = bw*0.64; let acc = 0;
+      const on = d.k===sel;
+      capas.forEach((c,ci)=>{ const v = d[c]||0; if(!v) return; g += `<rect x="${x}" y="${y(acc+v)}" width="${w}" height="${y(acc)-y(acc+v)}" fill="${colores[ci]}" opacity="${on ? 1 : .55}" rx="${ci===capas.length-1 ? 2 : 0}"><title>${lqMesLargo(d.k)}: ${lq$(v)}</title></rect>`; acc += v; });
+      const [yy,mm] = d.k.split('-');
+      g += `<text x="${x+w/2}" y="${H-9}" text-anchor="middle" font-size="${9*z}" fill="${on ? '#2b2b2b' : '#9c9179'}" font-weight="${on?700:400}">${ASIS_MES[+mm-1]}${mm==='01' ? ' ' + yy.slice(2) : ''}</text>`;
+      if(on) g += `<text x="${Math.min(x+w/2, W-R-4)}" y="${y(acc)-6}" text-anchor="${x+w/2 > W-R-50 ? 'end' : 'middle'}" font-size="${10*z}" font-weight="700" fill="#2b2b2b" paint-order="stroke" stroke="#fffcf5" stroke-width="3">${lq$(acc)}</text>`;
+    });
+    document.getElementById(el).innerHTML = `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+  };
+  barras(lqSerieSueldos().slice(-12), ['per','prof'], ['#c0705a','#d9b77c'], 'lqGrafSueldos', d=> d.per + d.prof);
+  barras(lqSerieAlq().slice(-12), ['v'], ['#8f9e7a'], 'lqGrafAlq', d=> d.v);
+}
+
+/* ---------- Nueva liquidación ---------- */
+function lqNueva(nombre, mes){
+  const p = lqPersona(nombre);
+  const liq = {persona: nombre, area: p ? p.area : '', mes, periodo: p && p.adelantado ? lqSumMes(mes, 1) : mes, ummana: [], prof: [], anexos: [], obs: []};
+  // Copia la estructura del mes anterior (alquileres, sueldo fijo, etc.) para cargar más rápido
+  const ant = nombre && lqTodas.filter(l=> l.persona===nombre && l.mes < mes).sort((a,b)=> b.mes.localeCompare(a.mes))[0];
+  if(ant){
+    liq.ummana = (ant.ummana||[]).filter(it=> it.cat==='alq' && !/EXTRA/.test(it.c||'')).map(it=> ({...it}));
+    liq.prof = (ant.prof||[]).filter(it=> it.fijo).map(it=> ({...it}));
+    liq._copiado = ant.mes;
+  }
+  return liq;
+}
+
+/* ---------- Editor ---------- */
+function lqAbrir(liq){
+  liq.ummana = liq.ummana || []; liq.prof = liq.prof || []; liq.anexos = liq.anexos || [];
+  lqEd = liq; lqEdOriginal = JSON.stringify(liq);
+  lqRenderEditor();
+  window.scrollTo(0,0);
+}
+async function lqCerrarEditor(){
+  if(lqEd && JSON.stringify(lqEd) !== lqEdOriginal && !await ummConfirm('Hay cambios sin guardar. ¿Salir igual?', {si:'Salir sin guardar'})) return;
+  lqEd = null; lqRenderResumen();
+}
+const lqOptMeses = sel=>{ const base = lqKey({year: new Date().getFullYear(), month: new Date().getMonth()+1}); const ks = []; for(let i=-14; i<=2; i++) ks.push(lqSumMes(base, i)); if(sel && !ks.includes(sel)) ks.push(sel); return ks.sort().map(k=> `<option value="${k}" ${k===sel?'selected':''}>${lqMesLargo(k)}</option>`).join(''); };
+
+function lqFilaHTML(lado, it, i){
+  const ro = it.anexo!=null;
+  const imp = lqItemImporte(lqEd, it);
+  const auto = ro || Number(it.val) > 0;
+  const consul = it.cat==='alq' ? `<select class="lq-consul" data-f="consul" title="Consultorio">${['01','02','03'].map(c=> `<option ${it.consul===c?'selected':''}>${c}</option>`).join('')}</select>` : '';
+  return `<div class="lq-fila ${ro ? 'anexo' : ''} ${it.cat==='alq' ? 'alq' : ''}" data-lado="${lado}" data-i="${i}">
+    <div class="lq-c">${consul}<input type="text" data-f="${it.cat==='alq' ? 'dia' : 'c'}" value="${escHtml(it.cat==='alq' ? (it.dia||'') : (it.c||''))}" placeholder="${it.cat==='alq' ? 'Día o fecha (ej. MIERCOLES, 21/10, HORA EXTRA 21/10)' : 'Concepto'}" ${it.cat==='alq' ? 'list="lqDiasList"' : ''}>${ro ? '<span class="lq-tag">ANEXO</span>' : ''}${it.fijo ? '<span class="lq-tag fijo" title="Se copia todos los meses">FIJO</span>' : ''}</div>
+    <input class="n" type="text" inputmode="numeric" data-f="veces" value="${it.veces||''}" placeholder="—" ${ro?'disabled':''} title="Cantidad de veces">
+    <input class="n" type="text" inputmode="decimal" data-f="horas" value="${it.horas||''}" placeholder="—" ${ro?'disabled':''} title="Horas">
+    <input class="n" type="text" inputmode="numeric" data-f="val" value="${Number(it.val)>0 ? Number(it.val).toLocaleString('es-AR') : ''}" placeholder="—" ${ro?'disabled':''} title="Valor (hora o unidad)">
+    <input class="n imp ${auto ? 'auto' : ''}" type="text" inputmode="numeric" data-f="imp" value="${imp ? Number(imp).toLocaleString('es-AR') : ''}" placeholder="0" ${auto ? 'readonly tabindex="-1"' : ''} title="${auto ? 'Se calcula solo' : 'Importe'}">
+    <button type="button" class="lq-x" data-quitar title="Quitar">✕</button>
+  </div>`;
+}
+function lqBloqueHTML(lado, tit, items, botones){
+  return `<section class="lq-bloque" data-bloque="${lado}">
+    <div class="lq-bloque-h"><span>${tit}</span><b id="lqTot_${lado}"></b></div>
+    <div class="lq-cab"><span>Concepto</span><span>Veces</span><span>Horas</span><span>Valor</span><span>Importe</span><span></span></div>
+    <div class="lq-filas">${items.map((it,i)=> lqFilaHTML(lado, it, i)).join('') || '<div class="lq-vacio">Sin conceptos todavía.</div>'}</div>
+    <div class="lq-add">${botones.map(([k,t])=> `<button type="button" class="lq-addb" data-add="${k}" data-lado="${lado}">+ ${t}</button>`).join('')}</div>
+  </section>`;
+}
+function lqAnexoHTML(a, ai){
+  const pctIn = (lbl)=> `<label class="lq-pct">${lbl} <input type="text" inputmode="numeric" data-ax="pct" value="${a.pct}">%</label>`;
+  const quitar = `<button type="button" class="lq-x" data-ax-quitar title="Quitar anexo">✕</button>`;
+  const tot = lqAnexoTotales(a);
+  let cuerpo = '';
+  if(a.tipo==='clases'){
+    const inm = a.filas.filter(f=> f.inmersion && Number(f.valor) > 0).length;
+    cuerpo = `${inm ? `<div class="lq-aviso">Hay ${inm} clase${inm>1?'s':''} de Inmersión con valor (marcadas en naranja). La Inmersión se paga aparte: revisalas y ponelas en $0. <button type="button" class="btn" data-ax-inm>Poner Inmersión en $0</button></div>` : ''}
+      <div class="lq-tw"><table class="lq-at"><thead><tr><th>Fecha y hora</th><th>Clase</th><th>Cancelada</th><th>Alumno/a</th><th>Asistida</th><th>Valor</th></tr></thead><tbody>
+      ${a.filas.map((f,fi)=> `<tr class="${f.cancelada ? 'canc' : ''} ${f.inmersion && Number(f.valor) > 0 ? 'inm' : ''}"><td>${escHtml(f.fecha)}</td><td>${escHtml(f.clase)}</td><td class="c">${f.cancelada ? 'SÍ':'NO'}</td><td>${escHtml(f.alumno)}</td><td class="c">${f.alumno ? (f.asistida ? 'SÍ':'NO') : '-'}</td><td class="c"><input type="text" inputmode="numeric" data-fi="${fi}" data-k="valor" value="${f.alumno ? Number(f.valor||0).toLocaleString('es-AR') : ''}" ${f.alumno ? '' : 'disabled'}></td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="lq-atot"><span>Total clases <b>${lq$(tot.base)}</b></span>${pctIn('Profesional')}<span>Pago profesional <b>${lq$(tot.prof)}</b></span></div>`;
+  }
+  if(a.tipo==='taller'){
+    cuerpo = `<div class="lq-tw"><table class="lq-at"><thead><tr><th>Asistente</th><th>Pago</th><th></th></tr></thead><tbody>
+      ${a.filas.map((f,fi)=> `<tr><td><input type="text" data-fi="${fi}" data-k="asistente" value="${escHtml(f.asistente||'')}" placeholder="Nombre"></td><td class="c"><input type="text" inputmode="numeric" data-fi="${fi}" data-k="pago" value="${f.pago ? Number(f.pago).toLocaleString('es-AR') : ''}"></td><td><button type="button" class="lq-x" data-fi-quitar="${fi}">✕</button></td></tr>`).join('')}
+      </tbody></table></div><button type="button" class="lq-addb" data-ax-fila>+ Asistente</button>
+      <div class="lq-atot"><span>Total taller <b>${lq$(tot.base)}</b></span>${pctIn('Profesional')}<span>Pago profesional <b>${lq$(tot.prof)}</b></span></div>`;
+  }
+  if(a.tipo==='jornada'){
+    cuerpo = `<div class="lq-tw"><table class="lq-at lq-jor"><thead><tr><th>Fecha</th><th>Paciente</th><th>Tratamiento</th><th>Pagado</th><th>Costo</th><th>Extra</th><th>Asist.</th><th>Familia</th><th>${a.pct}% Umm.</th><th>${100-a.pct}% Prof.</th><th></th></tr></thead><tbody>
+      ${a.filas.map((f,fi)=>{ const r = lqJornadaFila(f, a.pct); return `<tr>
+        <td><input type="text" data-fi="${fi}" data-k="fecha" value="${escHtml(f.fecha||'')}" placeholder="DD/MM" class="c"></td>
+        <td><input type="text" data-fi="${fi}" data-k="paciente" value="${escHtml(f.paciente||'')}" placeholder="APELLIDO, NOMBRE"></td>
+        <td><input type="text" data-fi="${fi}" data-k="tto" value="${escHtml(f.tto||'')}"></td>
+        ${['pagado','costo','extra','asist'].map(k=> `<td><input type="text" inputmode="numeric" class="n" data-fi="${fi}" data-k="${k}" value="${f[k] ? Number(f[k]).toLocaleString('es-AR') : ''}" placeholder="0"></td>`).join('')}
+        <td class="c"><input type="checkbox" data-fi="${fi}" data-k="familia" ${f.familia?'checked':''}></td>
+        <td class="n">${lq$(r.umm)}</td><td class="n"><b>${lq$(r.prof)}</b></td>
+        <td><button type="button" class="lq-x" data-fi-quitar="${fi}">✕</button></td></tr>`; }).join('')}
+      </tbody></table></div><button type="button" class="lq-addb" data-ax-fila>+ Paciente</button>
+      <div class="lq-atot"><span>Total ${a.pct}% Ummana <b>${lq$(tot.umm)}</b></span>${pctIn('Ummana')}<span>Pago profesional <b>${lq$(tot.prof)}</b></span></div>`;
+  }
+  if(a.tipo==='asist'){
+    cuerpo = `<div class="lq-tw"><table class="lq-at"><thead><tr><th style="width:80px">Fecha</th><th>Paciente</th><th>Tratamiento</th><th style="width:120px">Fijo asist.</th><th style="width:30px"></th></tr></thead><tbody>
+      ${a.filas.map((f,fi)=> `<tr>
+        <td><input type="text" class="c" data-fi="${fi}" data-k="fecha" value="${escHtml(f.fecha||'')}" placeholder="DD/MM"></td>
+        <td><input type="text" data-fi="${fi}" data-k="paciente" value="${escHtml(f.paciente||'')}" placeholder="APELLIDO, NOMBRE"></td>
+        <td><input type="text" data-fi="${fi}" data-k="tto" value="${escHtml(f.tto||'')}"></td>
+        <td class="c"><input type="text" inputmode="numeric" data-fi="${fi}" data-k="fijo" value="${Number(f.fijo!=null && f.fijo!=='' ? f.fijo : a.fijo).toLocaleString('es-AR')}"></td>
+        <td><button type="button" class="lq-x" data-fi-quitar="${fi}">✕</button></td></tr>`).join('')}
+      </tbody></table></div><button type="button" class="lq-addb" data-ax-fila>+ Paciente</button>
+      <div class="lq-atot"><span>${tot.n} paciente${tot.n===1?'':'s'}</span><span>Pago profesional <b>${lq$(tot.prof)}</b></span></div>`;
+  }
+  if(a.tipo==='horas'){
+    cuerpo = `<div class="lq-tw"><table class="lq-at"><thead><tr><th>Día</th><th>Ingreso</th><th>Egreso</th><th>Horas</th><th>Total</th><th></th></tr></thead><tbody>
+      ${a.filas.map((f,fi)=>{ const r = lqHorasFila(f, a); return `<tr>
+        <td><input type="text" class="c" data-fi="${fi}" data-k="dia" value="${escHtml(f.dia||'')}" placeholder="DD/MM"></td>
+        <td><input type="text" class="c" data-fi="${fi}" data-k="ingreso" value="${escHtml(f.ingreso||'')}" placeholder="13:30"></td>
+        <td><input type="text" class="c" data-fi="${fi}" data-k="egreso" value="${escHtml(f.egreso||'')}" placeholder="20:30"></td>
+        <td class="c">${String(r.horas).replace('.',',')}</td><td class="n">${lq$(r.total)}</td>
+        <td><button type="button" class="lq-x" data-fi-quitar="${fi}">✕</button></td></tr>`; }).join('')}
+      </tbody></table></div><button type="button" class="lq-addb" data-ax-fila>+ Día</button>
+      <div class="lq-atot"><label class="lq-pct">Valor hora <input type="text" inputmode="numeric" data-ax="valor" value="${Number(a.valor||0).toLocaleString('es-AR')}" style="width:80px"></label><label class="lq-pct">Viático por día <input type="text" inputmode="numeric" data-ax="viatico" value="${Number(a.viatico||0).toLocaleString('es-AR')}" style="width:70px"></label><span>Total <b>${String(tot.horas).replace('.',',')} h · ${lq$(tot.prof)}</b></span></div>`;
+  }
+  return `<section class="lq-anexo" data-ai="${ai}">
+    <div class="lq-bloque-h"><span><input type="text" class="lq-axtit" data-ax="titulo" value="${escHtml(a.titulo)}"></span>${quitar}</div>${cuerpo}</section>`;
+}
+function lqRenderEditor(){
+  document.getElementById('lqResumen').classList.add('col-hidden');
+  const ed = document.getElementById('lqEditor'); ed.classList.remove('col-hidden');
+  const l = lqEd;
+  const opts = `<option value="">Elegí…</option>` + LQ_GRUPOS.map(([g,t])=> `<optgroup label="${t}">${LQ_PERSONAS.filter(p=> p.grupo===g).map(p=> `<option ${p.n===l.persona?'selected':''}>${p.n}</option>`).join('')}</optgroup>`).join('');
+  ed.innerHTML = `
+    <div class="lq-ed-top"><button type="button" class="btn" id="lqVolver">← Liquidaciones</button>
+      <div class="lq-ed-tit">${l.id ? 'Liquidación' : 'Nueva liquidación'}${l._copiado ? `<small>Se copiaron los conceptos fijos de ${lqMesLargo(l._copiado).toLowerCase()}: revisá cantidades y horas.</small>` : ''}</div><span></span></div>
+    <section class="lq-datos">
+      <div><label>Profesional</label><select id="lqPersona">${opts}</select></div>
+      <div><label>Área</label><input type="text" id="lqArea" value="${escHtml(l.area||'')}"></div>
+      <div><label>Liquidación</label><select id="lqMesSel">${lqOptMeses(l.mes)}</select></div>
+      <div><label>Período <span class="opt">(alquiler)</span></label><select id="lqPeriodo">${lqOptMeses(l.periodo)}</select></div>
+    </section>
+    ${lqBloqueHTML('ummana', 'PAGO A UMMANA', l.ummana, ((lqPersona(l.persona)||{}).bu || LQ_BU_TODOS).map(k=> [k, LQ_BOTONES[k]]))}
+    ${lqBloqueHTML('prof', 'PAGO A PROFESIONAL', l.prof, ((lqPersona(l.persona)||{}).bp || LQ_BP_TODOS).map(k=> [k, LQ_BOTONES[k]]))}
+    ${l.anexos.length ? `<div class="lq-sep">ANEXO · DETALLE</div>` + l.anexos.map(lqAnexoHTML).join('') : ''}
+    <section class="lq-obs"><label>Observaciones <span class="opt">(van en el anexo, una por renglón)</span></label><textarea id="lqObs" rows="2">${escHtml((l.obs||[]).join('\n'))}</textarea></section>
+    <div class="lq-pie">
+      <div class="lq-pie-tot"><span>Pago a Ummana <b id="lqPU"></b></span><span>Pago a profesional <b id="lqPP"></b></span><span class="lq-res" id="lqRes"></span></div>
+      <div class="lq-pie-acc">${l.id ? '<button type="button" class="btn lq-btn-del" id="lqEliminar">Eliminar</button>' : ''}<label class="lq-lista"><input type="checkbox" id="lqLista" ${l.lista?'checked':''}> Lista</label><button type="button" class="btn" id="lqPDF">Vista previa PDF</button><button type="button" class="btn btn-primary" id="lqGuardar">Guardar</button></div>
+    </div>
+    <input type="file" id="lqArchivo" accept=".csv,.xlsx,.xls" class="col-hidden">
+    <datalist id="lqDiasList">${LQ_DIAS.map(d=> `<option value="${d}">`).join('')}</datalist>`;
+  lqRecalc();
+}
+function lqRecalc(){
+  if(!lqEd) return;
+  const t = lqTotales(lqEd);
+  document.querySelectorAll('#lqEditor .lq-fila').forEach(f=>{
+    const it = lqEd[f.dataset.lado][+f.dataset.i]; if(!it) return;
+    const inp = f.querySelector('[data-f="imp"]'); const auto = it.anexo!=null || Number(it.val) > 0;
+    if(auto){ const v = lqItemImporte(lqEd, it); inp.value = v ? v.toLocaleString('es-AR') : ''; }
+    inp.readOnly = auto; inp.classList.toggle('auto', auto);
+  });
+  const $ = id=> document.getElementById(id);
+  if(!$('lqPU')) return;
+  $('lqTot_ummana').textContent = lq$(t.totU); $('lqTot_prof').textContent = lq$(t.totP);
+  $('lqPU').textContent = lq$(t.totU); $('lqPP').textContent = lq$(t.totP);
+  const n = lqEd.persona || 'EL PROFESIONAL';
+  $('lqRes').innerHTML = t.saldo >= 0 ? `<small>TOTAL</small>${escHtml(n)} abona a Ummana <b>${lq$(t.saldo)}</b>` : `<small>TOTAL</small>Ummana abona a ${escHtml(n)} <b>${lq$(-t.saldo)}</b>`;
+  $('lqRes').className = 'lq-res ' + (t.saldo >= 0 ? 'cob' : 'pag');
+}
+
+/* --- eventos del editor --- */
+const lqEditorEl = document.getElementById('lqEditor');
+lqEditorEl.addEventListener('input', e=>{
+  const el = e.target; if(!lqEd) return;
+  if(el.id==='lqArea'){ lqEd.area = el.value; return; }
+  if(el.id==='lqObs'){ lqEd.obs = el.value.split('\n').map(s=> s.trim()).filter(Boolean); return; }
+  const fila = el.closest('.lq-fila');
+  if(fila && el.dataset.f){
+    const it = lqEd[fila.dataset.lado][+fila.dataset.i]; const f = el.dataset.f;
+    if(f==='c' || f==='dia') it[f] = el.value;
+    else if(f==='horas') it.horas = el.value.replace(/[^\d,.]/g,'');
+    else if(f==='veces') it.veces = Number(el.value.replace(/\D/g,'')) || '';
+    else { const v = lqNum(el.value); it[f] = v || ''; if(f!=='horas') el.value = v ? v.toLocaleString('es-AR') : ''; }
+    if(it.cat==='alq'){
+      it.c = `CONSUL ${it.consul||'01'} · ${it.dia||''}`.trim();
+      if((f==='horas' || f==='dia') && !it.valManual) it.val = lqValorHora(it.consul, it.horas);
+      if(f==='val') it.valManual = true;
+      if(f!=='val'){ const vi = fila.querySelector('[data-f="val"]'); vi.value = Number(it.val) ? Number(it.val).toLocaleString('es-AR') : ''; }
+    }
+    lqRecalc(); return;
+  }
+  const ax = el.closest('.lq-anexo');
+  if(ax){
+    const a = lqEd.anexos[+ax.dataset.ai];
+    if(el.dataset.ax){ const k = el.dataset.ax; a[k] = k==='titulo' ? el.value : lqNum(el.value); if(k!=='titulo'){ el.value = a[k] ? a[k].toLocaleString('es-AR') : ''; lqActualizarAnexo(+ax.dataset.ai); } lqRecalc(); return; }
+    if(el.dataset.fi!=null){
+      const fila = a.filas[+el.dataset.fi], k = el.dataset.k;
+      if(el.type==='checkbox') fila[k] = el.checked;
+      else if(['valor','pago','pagado','costo','extra','asist','fijo'].includes(k)){ const v = lqNum(el.value); fila[k] = v; el.value = v ? v.toLocaleString('es-AR') : (k==='valor' ? '0' : ''); }
+      else fila[k] = el.value;
+      lqActualizarAnexo(+ax.dataset.ai, el); lqRecalc();
+    }
+  }
+});
+// Re-dibuja un anexo sin perder el foco del campo que se está escribiendo
+function lqActualizarAnexo(ai, foco){
+  const sec = document.querySelector(`#lqEditor .lq-anexo[data-ai="${ai}"]`); if(!sec) return;
+  const sel = foco ? {fi: foco.dataset.fi, k: foco.dataset.k, s: foco.selectionStart} : null;
+  if(foco && foco.type==='checkbox') { /* nada */ }
+  const tmp = document.createElement('div'); tmp.innerHTML = lqAnexoHTML(lqEd.anexos[ai], ai);
+  // solo se reemplazan los totales y celdas calculadas: se re-dibuja todo y se devuelve el foco
+  sec.replaceWith(tmp.firstElementChild);
+  if(sel){ const el = document.querySelector(`#lqEditor .lq-anexo[data-ai="${ai}"] [data-fi="${sel.fi}"][data-k="${sel.k}"]`); if(el){ el.focus(); try{ el.setSelectionRange(el.value.length, el.value.length); }catch(_){} } }
+}
+lqEditorEl.addEventListener('change', e=>{
+  const el = e.target; if(!lqEd) return;
+  if(el.id==='lqPersona'){
+    const nombre = el.value, p = lqPersona(nombre);
+    const vacia = !lqEd.ummana.length && !lqEd.prof.length && !lqEd.anexos.length;
+    if(lqTodas.some(x=> x.persona===nombre && x.mes===lqEd.mes && x.id!==lqEd.id)){ ummAviso(`${nombre} ya tiene liquidación de ${lqMesLargo(lqEd.mes).toLowerCase()}. Abrila desde la lista.`); el.value = lqEd.persona || ''; return; }
+    if(vacia){ lqAbrir(lqNueva(nombre, lqEd.mes)); return; }
+    lqEd.persona = nombre; if(p){ lqEd.area = p.area; lqEd.periodo = p.adelantado ? lqSumMes(lqEd.mes, 1) : lqEd.mes; }
+    lqRenderEditor(); return;
+  }
+  if(el.id==='lqMesSel'){ const p = lqPersona(lqEd.persona); lqEd.mes = el.value; lqEd.periodo = p && p.adelantado ? lqSumMes(el.value, 1) : el.value; lqRenderEditor(); return; }
+  if(el.id==='lqPeriodo'){ lqEd.periodo = el.value; return; }
+  if(el.id==='lqLista'){ lqEd.lista = el.checked; return; }
+  if(el.classList.contains('lq-consul')){
+    const fila = el.closest('.lq-fila'); const it = lqEd[fila.dataset.lado][+fila.dataset.i];
+    it.consul = el.value; it.c = `CONSUL ${it.consul} · ${it.dia||''}`.trim(); if(!it.valManual) it.val = lqValorHora(it.consul, it.horas);
+    fila.querySelector('[data-f="val"]').value = Number(it.val).toLocaleString('es-AR'); lqRecalc(); return;
+  }
+  if(el.id==='lqArchivo' && el.files[0]){ lqImportarMomoyoga(el.files[0]); el.value = ''; }
+});
+lqEditorEl.addEventListener('click', async e=>{
+  const b = e.target.closest('button'); if(!b || !lqEd) return;
+  if(b.id==='lqVolver'){ lqCerrarEditor(); return; }
+  if(b.id==='lqGuardar'){ lqGuardar(); return; }
+  if(b.id==='lqPDF'){ lqVerPDF(lqEd); return; }
+  if(b.id==='lqEliminar'){
+    if(!await ummConfirm(`¿Eliminar la liquidación de ${lqEd.persona} (${lqMesLargo(lqEd.mes).toLowerCase()})?`, {si:'Eliminar'})) return;
+    try{ await db.collection('liquidaciones').doc(lqEd.id).update({eliminado:true, eliminadoPor: currentUser.nombre, eliminadoEn: firebase.firestore.FieldValue.serverTimestamp()}); lqEd = null; lqRenderResumen(); }
+    catch(err){ ummAviso('No se pudo eliminar: ' + err.message); }
+    return;
+  }
+  if(b.hasAttribute('data-quitar')){
+    const f = b.closest('.lq-fila'); const lado = f.dataset.lado, i = +f.dataset.i, it = lqEd[lado][i];
+    if(it.anexo!=null){ if(!await ummConfirm('Este concepto sale de un anexo. ¿Quitar también el anexo?', {si:'Quitar'})) return; lqQuitarAnexo(it.anexo); }
+    else lqEd[lado].splice(i,1);
+    lqRenderEditor(); return;
+  }
+  if(b.dataset.add){ lqAgregar(b.dataset.add); return; }
+  const ax = b.closest('.lq-anexo');
+  if(ax){
+    const ai = +ax.dataset.ai, a = lqEd.anexos[ai];
+    if(b.hasAttribute('data-ax-quitar')){ if(!await ummConfirm(`¿Quitar el anexo "${a.titulo}" y su concepto?`, {si:'Quitar'})) return; lqQuitarAnexo(ai); lqRenderEditor(); return; }
+    if(b.hasAttribute('data-ax-fila')){ a.filas.push(a.tipo==='jornada' ? {asist:35000} : a.tipo==='asist' ? {fijo:a.fijo} : {}); lqActualizarAnexo(ai); lqRecalc(); const ult = document.querySelectorAll(`#lqEditor .lq-anexo[data-ai="${ai}"] tbody tr`); const inp = ult[ult.length-1] && ult[ult.length-1].querySelector('input[type=text]'); if(inp) inp.focus(); return; }
+    if(b.dataset.fiQuitar!=null){ a.filas.splice(+b.dataset.fiQuitar, 1); lqActualizarAnexo(ai); lqRecalc(); return; }
+    if(b.hasAttribute('data-ax-inm')){ a.filas.forEach(f=>{ if(f.inmersion) f.valor = 0; }); lqActualizarAnexo(ai); lqRecalc(); return; }
+  }
+});
+function lqQuitarAnexo(ai){
+  lqEd.anexos.splice(ai,1);
+  ['ummana','prof'].forEach(lado=>{
+    lqEd[lado] = lqEd[lado].filter(it=> it.anexo!==ai);
+    lqEd[lado].forEach(it=>{ if(it.anexo!=null && it.anexo > ai) it.anexo--; });
+  });
+}
+function lqAgregar(tipo){
+  const l = lqEd;
+  const nuevoAnexo = (a, concepto)=>{ l.anexos.push(a); l.prof.push({c: concepto, anexo: l.anexos.length-1, cat: a.tipo==='horas' ? 'sueldo' : a.tipo==='asist' ? 'otro' : 'clases'}); lqRenderEditor(); };
+  if(tipo==='alq')     l.ummana.push({cat:'alq', consul:'01', dia:'', veces:'', horas:'', val:LQ_VH.corto, c:'CONSUL 01'});
+  if(tipo==='extra')   l.ummana.push({cat:'alq', consul:'01', dia:'HORA EXTRA ', veces:'', horas:1, val:LQ_VH.corto, c:'CONSUL 01 · HORA EXTRA'});
+  if(tipo==='insumos') l.ummana.push({c:'INSUMOS SUEROTERAPIA ', imp:''});
+  if(tipo==='harmony') l.ummana.push({c:'LIQUIDACION HARMONY 26%', imp:''});
+  if(tipo==='honorarios') l.ummana.push({c:'HONORARIOS FEDE', imp:''});
+  if(tipo==='gelesCosto') l.ummana.push({c:'VENTA GELES COSTO', imp:''});
+  if(tipo==='gelesPct') l.ummana.push({c:'VENTA GELES % GABY', imp:''});
+  if(tipo==='supl')   l.prof.push({c:'% SUPLEMENTACION', imp:''});
+  if(tipo==='bonus')  l.prof.push({c:'BONUS CLASES', imp:0});
+  if(tipo==='supPx')  l.prof.push({c:'PX SUPLEMENTACION', veces:'', val:15000});
+  if(tipo==='orientacion') l.prof.push({c:'PACIENTES ORIENTACION', veces:'', val:25000});
+  if(tipo==='otroU')   l.ummana.push({c:'', imp:''});
+  if(tipo==='otroP')   l.prof.push({c:'', imp:''});
+  if(tipo==='clases'){ document.getElementById('lqArchivo').click(); return; }
+  if(tipo==='taller')  return nuevoAnexo({tipo:'taller', titulo:'DETALLE TALLER', pct:(lqPersona(l.persona)||{}).tallerPct || 60, filas:[{}]}, 'TALLER · VER ANEXO');
+  if(tipo==='grupo')   return nuevoAnexo({tipo:'taller', titulo:'DETALLE GRUPO DE ESTUDIO', pct:60, filas:[{}]}, 'GRUPO DE ESTUDIO · VER ANEXO');
+  if(tipo==='jornada') return nuevoAnexo({tipo:'jornada', titulo:'DETALLE JORNADA DE TRATAMIENTOS', pct:30, filas:[{asist:35000}]}, '% JORNADA DE TRATAMIENTOS (70%) · VER ANEXO');
+  if(tipo==='asist')   return nuevoAnexo({tipo:'asist', titulo:'DETALLE ASISTENCIA JORNADA DE TRATAMIENTOS', fijo:35000, filas:[{}]}, 'ASISTENCIA JORNADA DE TRATAMIENTOS · VER ANEXO');
+  if(tipo==='horas'){ const p = lqPersona(l.persona); const mant = p && /MANTEN/.test(p.area);
+    return nuevoAnexo({tipo:'horas', titulo:'DETALLE HORAS ' + (p ? p.area : 'TRABAJADAS'), valor: mant ? 7370 : 8800, viatico: mant ? 1300 : 0, filas:[{}]}, `HORAS ${p ? p.area : ''} · VER ANEXO`.replace('  ',' ')); }
+  lqRenderEditor();
+  const filas = document.querySelectorAll(`#lqEditor [data-bloque="${LQ_BP_TODOS.includes(tipo) ? 'prof' : 'ummana'}"] .lq-fila`);
+  const ult = filas[filas.length-1]; if(ult){ const i = ult.querySelector('input[type=text]'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+
+/* ---------- Importar clases de Momoyoga (CSV o Excel exportado) ---------- */
+async function lqImportarMomoyoga(file){
+  try{
+    let filas;
+    if(/\.csv$/i.test(file.name)){
+      const txt = await file.text();
+      filas = Papa.parse(txt, {header:false, skipEmptyLines:true}).data;
+    } else {
+      const wb = XLSX.read(await file.arrayBuffer(), {type:'array'});
+      filas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:false, defval:''});
+    }
+    const norm = s=> normBusqueda(String(s||'')).replace(/[^a-z/ ]/g,'').trim();
+    const hi = filas.findIndex(r=> r.some(c=> /^(fecha|date)$/.test(norm(c))));
+    if(hi < 0) throw new Error('No encontré la columna FECHA en el archivo.');
+    const H = filas[hi].map(norm);
+    const col = (...ns)=> H.findIndex(h=> ns.some(n=> h===n || h.startsWith(n)));
+    const c = {fecha: col('fecha','date'), clase: col('clase','class'), canc: col('cancelada','cancelled','canceled'), alumno: col('alumno','student','yogi','participante'), asis: col('asistida','attended','checked'), op: col('op precio','price option','opcion','pricing'), valor: col('valor','value','amount')};
+    if(c.valor < 0 || c.alumno < 0) throw new Error('No encontré las columnas ALUMNO/A y VALOR.');
+    const si = v=> /^(si|sí|yes|true|1)$/i.test(String(v||'').trim());
+    const out = filas.slice(hi+1).filter(r=> r[c.fecha]).map(r=>{
+      const op = c.op >= 0 ? String(r[c.op]||'') : '';
+      return {fecha: String(r[c.fecha]).trim(), clase: mayus(String(r[c.clase]||'').trim()), cancelada: si(r[c.canc]), alumno: mayus(String(r[c.alumno]||'').trim()) + (/inmersi/i.test(op) ? ' (INMERSION)' : ''), asistida: si(r[c.asis]), valor: lqNum(r[c.valor]), inmersion: /inmersi/i.test(op)};
+    }).filter(f=> !/^total/i.test(f.fecha));
+    if(!out.length) throw new Error('El archivo no tiene clases.');
+    lqEd.anexos.push({tipo:'clases', titulo:'DETALLE CLASES DEL MES', pct:60, filas: out, archivo: file.name});
+    lqEd.prof.push({c:'CLASES DEL MES · VER ANEXO', anexo: lqEd.anexos.length-1, cat:'clases'});
+    lqRenderEditor();
+  }catch(err){ ummAviso('No se pudo leer el archivo de Momoyoga: ' + err.message); }
+}
+
+/* ---------- Guardar ---------- */
+async function lqGuardar(){
+  const l = lqEd;
+  if(!l.persona){ ummAviso('Elegí el profesional.'); return; }
+  const id = l.id || lqDocId(l.mes, l.persona);
+  if(!l.id && lqTodas.some(x=> x.id===id)){ ummAviso(`${l.persona} ya tiene liquidación de ${lqMesLargo(l.mes).toLowerCase()}.`); return; }
+  const t = lqTotales(l);
+  const datos = JSON.parse(JSON.stringify({...l, id: undefined, _copiado: undefined}));
+  datos.persona = mayus(l.persona); datos.area = mayus(l.area||'');
+  datos.totU = t.totU; datos.totP = t.totP; datos.saldo = t.saldo;
+  datos.actualizadoPor = currentUser.nombre; datos.actualizadoEn = firebase.firestore.FieldValue.serverTimestamp();
+  const btn = document.getElementById('lqGuardar'); btn.disabled = true;
+  try{
+    await db.collection('liquidaciones').doc(id).set(datos);
+    l.id = id; delete l._copiado; lqEdOriginal = JSON.stringify(l);
+    btn.textContent = 'Guardado ✓'; setTimeout(()=>{ const b = document.getElementById('lqGuardar'); if(b) b.textContent = 'Guardar'; }, 1600);
+  }catch(err){ ummAviso('No se pudo guardar: ' + err.message); }
+  btn.disabled = false;
+}
+
+/* ---------- PDF ---------- */
+async function lqVerPDF(liq){
+  try{ const doc = await pdfLiquidacion(liq); mostrarPreviewPDF(doc, `Liquidacion-${liq.persona.replace(/[^A-Z0-9Ñ]+/gi,'-')}-${liq.mes}.pdf`.replace(/-+/g,'-')); }
+  catch(err){ ummAviso('No se pudo generar el PDF: ' + err.message); }
+}
+async function pdfLiquidacion(liq){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'pt', format:'a4'});
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 42;
+  const T = s=> limpiarTextoPDF(s), F = await ummCargarFuente(doc);
+  const SUAVE = [247,247,242];
+  const logo = await ummImg('images/logo-hoja.png');
+  const LH = 100, LW = logo ? LH * logo.w / logo.h : 80;
+  const soloLogo = ()=>{ if(logo) doc.addImage(logo.url,'PNG', M, 40, LW, LH); return 40 + LH + 26; };
+  const cabecera = ()=>{
+    soloLogo();
+    const datos = [['PROFESIONAL', liq.persona, true], ['ÁREA', liq.area || '-'], ['LIQUIDACIÓN', lqMesTxt(liq.mes)], ['PERÍODO', lqMesTxt(liq.periodo || liq.mes)]];
+    const cx = M + LW + 24, cw = W - M - cx, rh = 22, hh = 26, ch = hh + rh * datos.length, cy = 40 + Math.max(0,(LH - ch)/2);
+    doc.setFillColor(...UMM_VERDE); doc.roundedRect(cx, cy, cw, hh, 6, 6, 'F'); doc.rect(cx, cy + hh - 6, cw, 6, 'F');
+    doc.setDrawColor(...UMM_VERDE); doc.setLineWidth(1.2); doc.roundedRect(cx, cy, cw, ch, 6, 6, 'S');
+    doc.setTextColor(255,255,255); doc.setFont(F,'bold'); doc.setFontSize(10); doc.setCharSpace(2); doc.text('LIQUIDACIÓN', cx + 12, cy + hh/2 + 3.5); doc.setCharSpace(0);
+    datos.forEach(([k,v,neg],i)=>{
+      const y = cy + hh + rh*i;
+      if(i){ doc.setDrawColor(236,235,227); doc.setLineWidth(0.6); doc.line(cx+1, y, cx+cw-1, y); }
+      doc.setFont(F,'bold'); doc.setFontSize(7.5); doc.setTextColor(...UMM_VERDE); doc.text(T(k), cx + 12, y + rh/2 + 2.7);
+      doc.setFont(F, neg ? 'bold':'normal'); doc.setFontSize(neg ? 10 : 9.5); doc.setTextColor(...UMM_TXT); doc.text(T(v), cx + 92, y + rh/2 + 3.5);
+    });
+    return Math.max(40 + LH, cy + ch) + 22;
+  };
+  const etiqueta = (txt, y, sub)=>{
+    doc.setFont(F,'bold'); doc.setFontSize(8); doc.setTextColor(...UMM_VERDE_OSC); doc.setCharSpace(1.2); doc.text(T(txt), M, y); doc.setCharSpace(0);
+    if(sub){ const x = M + doc.getTextWidth(T(txt)) + 1.2*T(txt).length + 6; doc.setFont(F, ummFuente && ummFuente.italic ? 'italic' : 'normal'); doc.setFontSize(7.5); doc.text(T(sub), x, y); }
+    return y + 6;
+  };
+  const tabla = (y, head, body, columnStyles, o={})=>{
+    doc.autoTable({
+      startY: y, margin:{left:M, right:M, bottom:70, top:50},
+      head:[head.map(T)], body: body.map(f=> f.map(T)), theme:'plain',
+      styles:{font:F, fontSize: o.fs || 9, textColor:UMM_TXT, cellPadding:{top: o.pad || 6, bottom: o.pad || 6, left:6, right:6}, valign:'middle'},
+      headStyles:{fillColor:UMM_VERDE, textColor:255, fontStyle:'bold', fontSize: (o.fs || 9) - 1},
+      alternateRowStyles:{fillColor:SUAVE}, columnStyles,
+      didParseCell: c=>{ const cs = columnStyles[c.column.index]; if(c.section==='head') c.cell.styles.halign = o.headCentro ? 'center' : (cs && cs.halign) || 'left'; if(c.section==='body' && o.marcar) o.marcar(c); },
+    });
+    return doc.lastAutoTable.finalY;
+  };
+  const totalesDer = (y, filas)=>{
+    const tx = W - M - 260;
+    filas.forEach(([l,v,b])=>{
+      if(b){ y -= 2; doc.setDrawColor(...UMM_VERDE); doc.setLineWidth(1.4); doc.line(tx, y, W-M, y); y += 13; }
+      doc.setFont(F, b ? 'bold':'normal'); doc.setFontSize(b ? 10 : 9); doc.setTextColor(...UMM_TXT);
+      doc.text(T(l), tx + 6, y); doc.text(T(v), W - M - 6, y, {align:'right'}); y += b ? 16 : 14;
+    });
+    return y;
+  };
+  /* hoja 1 */
+  let y = cabecera();
+  const bloque = (titulo, items, lblTot)=>{
+    y = etiqueta(titulo, y);
+    const imps = items.map(it=> lqItemImporte(liq, it));
+    const conCant = items.some(it=> lqCantTxt(it) || Number(it.val) > 0);
+    if(!items.length) y = tabla(y, ['Concepto','Importe'], [['SIN CONCEPTOS', lq$(0)]], {1:{halign:'right', cellWidth:82}});
+    else if(conCant) y = tabla(y, ['Concepto','Cant.','Valor','Importe'], items.map((it,i)=> [it.c, lqCantTxt(it), Number(it.val) > 0 ? lq$(it.val) : '', lq$(imps[i])]), {0:{cellWidth:'auto'}, 1:{halign:'center', cellWidth:78}, 2:{halign:'right', cellWidth:70}, 3:{halign:'right', cellWidth:82}});
+    else y = tabla(y, ['Concepto','Importe'], items.map((it,i)=> [it.c, lq$(imps[i])]), {0:{cellWidth:'auto'}, 1:{halign:'right', cellWidth:82}});
+    y += 16;
+    const tot = imps.reduce((a,b)=> a+b, 0);
+    y = totalesDer(y, [[lblTot, lq$(tot), true]]) + 8;
+    return tot;
+  };
+  // conceptos de anexo: "· VER ANEXO" con el % aplicado
+  const conDetalle = items=> items.map(it=>{
+    if(it.anexo==null || !liq.anexos[it.anexo]) return it;
+    const a = liq.anexos[it.anexo], t = lqAnexoTotales(a);
+    let c = it.c;
+    if(a.tipo==='clases' || a.tipo==='taller') c = c.replace(/ · VER ANEXO$/,'') + ` · ${a.pct}% DE ${lq$(t.base)} · VER ANEXO`;
+    if(a.tipo==='horas') return {...it, c: c, horas: String(t.horas).replace('.',','), val: 0};
+    return {...it, c};
+  });
+  const totU = bloque('PAGO A UMMANA', conDetalle(liq.ummana||[]), 'Total pago a Ummana');
+  const totP = bloque('PAGO A PROFESIONAL', conDetalle(liq.prof||[]), 'Total pago a profesional');
+  if(y + 70 > H - 80){ doc.addPage(); y = 60; }
+  const saldo = totU - totP; y += 4;
+  const bh = 46;
+  doc.setFillColor(...SUAVE); doc.rect(M, y, W - 2*M, bh, 'F'); doc.setFillColor(...UMM_VERDE); doc.rect(M, y, 4, bh, 'F');
+  doc.setFont(F,'bold'); doc.setFontSize(7.5); doc.setTextColor(...UMM_VERDE_OSC); doc.setCharSpace(1); doc.text('TOTAL', M + 16, y + 17); doc.setCharSpace(0);
+  doc.setFontSize(11); doc.setTextColor(...UMM_TXT);
+  doc.text(T(saldo >= 0 ? `${liq.persona} ABONA A UMMANA` : `UMMANA ABONA A ${liq.persona}`), M + 16, y + 33);
+  doc.setFontSize(16); doc.text(lq$(Math.abs(saldo)), W - M - 14, y + 30, {align:'right'});
+  /* hoja 2: anexo */
+  if((liq.anexos||[]).length){
+    doc.addPage(); y = soloLogo();
+    liq.anexos.forEach((a, i)=>{
+      const t = lqAnexoTotales(a);
+      let head, body, cs, fs = 8.5, pad = 5, marcar = null, totales = [];
+      if(a.tipo==='clases'){
+        head = ['Fecha y hora','Clase','Cancelada','Alumno/a','Asistida','Valor'];
+        body = a.filas.map(f=> [f.fecha, f.clase, f.cancelada ? 'SÍ':'NO', f.alumno || '-', f.alumno ? (f.asistida ? 'SÍ':'NO') : '-', f.alumno ? lq$(f.valor) : '-']);
+        cs = {0:{cellWidth:80}, 1:{cellWidth:138}, 2:{halign:'center',cellWidth:50}, 3:{cellWidth:'auto'}, 4:{halign:'center',cellWidth:44}, 5:{halign:'right',cellWidth:52}};
+        fs = 7.2; pad = 3.6;
+        marcar = c=>{ const f = a.filas[c.row.index]; if(f && f.cancelada){ c.cell.styles.textColor = UMM_VERDE_OSC; c.cell.styles.fontStyle = 'italic'; } if(c.column.index===5) c.cell.styles.fontStyle = 'bold'; };
+        totales = [['Total clases', lq$(t.base)], [`${a.pct}% profesional`, lq$(t.prof), true]];
+      }
+      if(a.tipo==='taller'){
+        head = ['Asistente','Pago']; body = a.filas.filter(f=> f.asistente || f.pago).map(f=> [f.asistente||'', lq$(f.pago||0)]);
+        cs = {0:{cellWidth:'auto'}, 1:{halign:'right', cellWidth:90}};
+        totales = [['Total taller', lq$(t.base)], [`${a.pct}% profesional`, lq$(t.prof), true]];
+      }
+      if(a.tipo==='jornada'){
+        head = ['Fecha','Paciente','Tratamiento','Pagado','Costo','Extra','Asist.',`${a.pct}% Umm.`,`${100-a.pct}% Prof.`];
+        const g = v=> Number(v) ? lq$(v) : '-';
+        body = a.filas.map(f=>{ const r = lqJornadaFila(f, a.pct); return [f.fecha||'', f.paciente||'', f.tto||'', lq$(f.pagado||0), g(f.costo), g(f.extra), g(f.asist), lq$(r.umm), lq$(r.prof)]; });
+        cs = {0:{cellWidth:32}, 1:{cellWidth:78}, 2:{cellWidth:'auto'}, 3:{halign:'right',cellWidth:50}, 4:{halign:'right',cellWidth:44}, 5:{halign:'right',cellWidth:40}, 6:{halign:'right',cellWidth:40}, 7:{halign:'right',cellWidth:48}, 8:{halign:'right',cellWidth:52}};
+        fs = 7.3; marcar = c=>{ if(c.column.index===8) c.cell.styles.fontStyle = 'bold'; };
+        totales = [[`Total ${a.pct}% Ummana`, lq$(t.umm)], [`Total ${100-a.pct}% profesional`, lq$(t.prof), true]];
+      }
+      if(a.tipo==='asist'){
+        head = ['Fecha','Paciente','Tratamiento','Fijo asist.'];
+        body = a.filas.filter(f=> f.paciente || f.tto).map(f=> [f.fecha||'', f.paciente||'', f.tto||'', lq$(f.fijo!=null && f.fijo!=='' ? f.fijo : a.fijo)]);
+        cs = {0:{cellWidth:44, halign:'center'}, 1:{cellWidth:130}, 2:{cellWidth:'auto'}, 3:{halign:'right', cellWidth:80}};
+        totales = [['Pacientes', String(t.n)], ['Total asistencia', lq$(t.prof), true]];
+      }
+      if(a.tipo==='horas'){
+        const vi = Number(a.viatico)||0;
+        head = vi ? ['Día','Ingreso','Egreso','Horas','Valor hora','Viático','Total'] : ['Día','Ingreso','Egreso','Horas','Valor hora','Total'];
+        body = a.filas.map(f=>{ const r = lqHorasFila(f, a); const fila = [f.dia||'', f.ingreso||'', f.egreso||'', String(r.horas).replace('.',','), lq$(a.valor)]; if(vi) fila.push(lq$(vi)); fila.push(lq$(r.total)); return fila; });
+        cs = {}; head.forEach((_,j)=> cs[j] = {halign: j ? 'center' : 'left'}); cs[head.length-1] = {halign:'right'};
+        totales = [['Total horas', String(t.horas).replace('.',',') + ' h'], ['Total', lq$(t.prof), true]];
+      }
+      if(i){ y += 10; const est = body.length * (fs*1.6 + 2*pad) + 90; if(y + est > H - 80){ doc.addPage(); y = 60; } }
+      y = etiqueta(a.titulo, y, a.tipo==='clases' ? '(exportado de Momoyoga)' : a.tipo==='jornada' ? '(con asistente)' : '');
+      y = tabla(y, head, body, cs, {fs, pad, marcar, headCentro: true});
+      y += 16; if(y > H - 110){ doc.addPage(); y = 60; }
+      y = totalesDer(y, totales) + 4;
+    });
+    const obs = [...(liq.obs||[])];
+    if(liq.anexos.some(a=> a.tipo==='jornada' && a.filas.some(f=> f.familia)) && !obs.some(o=> /familiar/i.test(o))) obs.push('Familiares no abonan % Ummana.');
+    if(obs.length){
+      if(y + 40 > H - 80){ doc.addPage(); y = 60; }
+      y += 10; y = etiqueta('OBSERVACIONES', y) + 4;
+      obs.forEach(o=>{ y += 6; doc.setFillColor(...UMM_TXT); doc.circle(M + 4, y - 3, 1.3, 'F'); doc.setFont(F,'normal'); doc.setFontSize(8.5); doc.setTextColor(...UMM_TXT); doc.text(T(o), M + 12, y); y += 8; });
+    }
+  }
+  /* pie */
+  const icons = await Promise.all(UMM_CONTACTO.map(([ic])=> ummImg(`images/${ic}.png`)));
+  doc.setFont(F,'normal'); doc.setFontSize(8);
+  const anchos = UMM_CONTACTO.map(([,t])=> 15 + doc.getTextWidth(t)), gap = 16, total = anchos.reduce((a,b)=>a+b,0) + gap*(UMM_CONTACTO.length-1);
+  const n = doc.getNumberOfPages();
+  for(let pg=1; pg<=n; pg++){
+    doc.setPage(pg); const py = H - 44;
+    doc.setDrawColor(217,216,204); doc.setLineWidth(0.8); doc.line(M, py-14, W-M, py-14);
+    let x = (W - total)/2;
+    UMM_CONTACTO.forEach(([,t],i)=>{ if(icons[i]) doc.addImage(icons[i].url,'PNG', x, py-8, 11, 11); doc.setTextColor(...UMM_VERDE_OSC); doc.text(t, x+15, py+0.5); x += anchos[i] + gap; });
+    doc.setFontSize(7); doc.text(`${pg} / ${n}`, W - M, py + 14, {align:'right'}); doc.setFontSize(8);
+  }
+  return doc;
+}

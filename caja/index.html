@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202611261101">
+<link rel="manifest" href="/manifest.webmanifest?v=202611301042">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202611261101">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202611301042">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +37,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202611261101">
+<link rel="stylesheet" href="caja.css?v=202611301042">
 </head>
 <body>
 <div id="ummLoader" aria-hidden="true"><div class="ul-logo"><img class="ul-base" src="images/logo.png" alt=""><img class="ul-fill" src="images/logo.png" alt=""></div></div>
@@ -685,6 +685,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
       <button class="s-tab" data-ir="conta" role="tab">Victoria</button>
       <button class="s-tab" data-ir="grande" role="tab"><span class="t-largo">Caja grande</span><span class="t-corto">C. grande</span></button>
       <button class="s-tab" data-ir="cajas" role="tab">Cajas</button>
+      <button class="s-tab" data-ir="liq" role="tab"><span class="t-largo">Liquidaciones</span><span class="t-corto">Liquid.</span></button>
       <button class="s-tab" data-ir="backup" role="tab">Back up</button>
     </div>
 
@@ -1075,6 +1076,24 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
       <div></div>
     </div>
    </div><!-- /#vistaPedidos -->
+
+   <!-- ============ LIQUIDACIONES (solo Fede) ============ -->
+   <div class="vista col-hidden" id="vistaLiq">
+    <div class="fede-nav col-hidden"></div>
+    <div class="lq-wrap" id="lqResumen">
+      <div class="lq-top"><div class="mes-selector"><button id="lqMesPrev" title="Mes anterior">◀</button><span id="lqMesLabel"></span><button id="lqMesNext" title="Mes siguiente">▶</button></div></div>
+      <div class="lq-kpis" id="lqKpis"></div>
+      <div class="lq-graficos">
+        <div class="asis-card"><div class="asis-head"><div class="asis-tit">Sueldos y clases</div><div class="lq-ley"><span><i style="background:#c0705a"></i>Personal</span><span><i style="background:#d9b77c"></i>Profesores</span></div></div><div id="lqGrafSueldos" class="asis-barras"></div></div>
+        <div class="asis-card"><div class="asis-head"><div class="asis-tit">Alquiler de consultorios</div><div class="lq-ley"><span><i style="background:#8f9e7a"></i>Horas + extras</span></div></div><div id="lqGrafAlq" class="asis-barras"></div></div>
+      </div>
+      <div class="asis-card lq-lista-card">
+        <div class="asis-head"><div class="asis-tit" id="lqListaTit">Liquidaciones</div><button class="btn btn-primary" id="lqNueva" type="button">+ Nueva liquidación</button></div>
+        <div id="lqLista"></div>
+      </div>
+    </div>
+    <div class="lq-wrap col-hidden" id="lqEditor"></div>
+   </div><!-- /#vistaLiq -->
 
    <!-- ============ TRATAMIENTOS DEL DÍA (prueba, solo Fede) ============ -->
    <div class="vista col-hidden" id="vistaTrat">
@@ -2068,12 +2087,13 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202611261101"></script>
-<script src="js/caja.js?v=202611261101"></script>
-<script src="js/sueros.js?v=202611261101"></script>
-<script src="js/cremas.js?v=202611261101"></script>
-<script src="js/paneles.js?v=202611261101"></script>
-<script src="js/pedidos.js?v=202611261101"></script>
-<script src="js/extras.js?v=202611261101"></script>
+<script src="js/base.js?v=202611301042"></script>
+<script src="js/caja.js?v=202611301042"></script>
+<script src="js/sueros.js?v=202611301042"></script>
+<script src="js/cremas.js?v=202611301042"></script>
+<script src="js/paneles.js?v=202611301042"></script>
+<script src="js/pedidos.js?v=202611301042"></script>
+<script src="js/liquidaciones.js?v=202611301042"></script>
+<script src="js/extras.js?v=202611301042"></script>
 </body>
 </html>
