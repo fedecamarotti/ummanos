@@ -224,11 +224,10 @@ function lqGraficos(sel){
   const chico = window.innerWidth < 700;
   const barras = (serie, capas, nombres, colores, el, tot, selK = sel)=>{
     const W = chico ? 560 : 640, H = chico ? 300 : 250, L = chico ? 64 : 58, R = 8, T = 14, B = 26, z = chico ? 1.35 : 1;
-    const max = Math.max(1, ...serie.map(tot)) * 1.08;
-    const paso = [500000, 1000000, 2000000, 5000000].find(p=> max / p <= 6) || 5000000;
+    const max = escala, paso = 2000000;   // misma escala en los dos gráficos: de 0 a 10M (o más) cada 2M
     const n = serie.length, bw = (W-L-R)/n, y = v=> H-B - v/max*(H-B-T);
     let g = '';
-    for(let t = 0; t <= max; t += paso) g += `<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="#efe7d3"/><text x="${L-6}" y="${y(t)+3}" text-anchor="end" fill="#9c9179" font-size="${9*z}">${t ? '$' + (t/1e6).toLocaleString('es-AR') + 'M' : '$0'}</text>`;
+    for(let t = 0; t <= max + 1; t += paso) g += `<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="#efe7d3"/><text x="${L-6}" y="${y(t)+3}" text-anchor="end" fill="#9c9179" font-size="${9*z}">${t ? '$' + (t/1e6).toLocaleString('es-AR') + 'M' : '$0'}</text>`;
     serie.forEach((d,j)=>{
       const x = L + j*bw + bw*0.18, w = bw*0.64; let acc = 0;
       const on = d.k===selK, total = tot(d);
@@ -241,8 +240,11 @@ function lqGraficos(sel){
     const box = document.getElementById(el);
     box.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${g}</svg><div class="lq-tip"></div>`;
   };
-  barras(lqSerieSueldos().slice(-12), ['per','prof'], ['Personal','Profesores'], ['#c0705a','#d9b77c'], 'lqGrafSueldos', d=> d.per + d.prof, lqMesSueldo(sel));
-  barras(lqSerieAlq().slice(-12), ['v'], ['Alquileres'], ['#8f9e7a'], 'lqGrafAlq', d=> d.v, lqMesAlq(sel));
+  // Escala común: el mayor valor de los dos gráficos, redondeado para arriba a múltiplos de 2M (mínimo 10M)
+  const sS = lqSerieSueldos().slice(-12), sA = lqSerieAlq().slice(-12);
+  const escala = Math.max(10000000, Math.ceil(Math.max(...sS.map(d=> d.per + d.prof), ...sA.map(d=> d.v), 0) / 2000000) * 2000000);
+  barras(sS, ['per','prof'], ['Personal','Profesores'], ['#c0705a','#d9b77c'], 'lqGrafSueldos', d=> d.per + d.prof, lqMesSueldo(sel));
+  barras(sA, ['v'], ['Alquileres'], ['#8f9e7a'], 'lqGrafAlq', d=> d.v, lqMesAlq(sel));
 }
 // Cartelito al pasar el mouse (o tocar) cada bloque de las barras
 ['lqGrafSueldos','lqGrafAlq'].forEach(id=>{
