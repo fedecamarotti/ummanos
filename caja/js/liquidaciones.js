@@ -109,7 +109,8 @@ function lqJornadaFila(f, pct){
 function lqHorasFila(f, a){
   const hh = s=>{ const t = String(s||'').trim().replace(',','.'); if(t.includes(':')){ const [h,m] = t.split(':'); return (+h||0) + (+m||0)/60; } return Number(t)||0; };
   const horas = f.horas!=null && f.horas!=='' ? Number(String(f.horas).replace(',','.'))||0 : Math.max(0, hh(f.egreso) - hh(f.ingreso));
-  return {horas, total: Math.round(horas * (Number(a.valor)||0) + (Number(a.viatico)||0) * (horas > 0 ? 1 : 0))};
+  // Feriado / domingo: la hora vale doble
+  return {horas, total: Math.round(horas * (Number(a.valor)||0) * (f.feriado ? 2 : 1) + (Number(a.viatico)||0) * (horas > 0 ? 1 : 0))};
 }
 function lqItemImporte(liq, it){
   if(it.anexo!=null && liq.anexos[it.anexo]){ return lqAnexoTotales(liq.anexos[it.anexo]).prof; }
@@ -137,7 +138,7 @@ function lqSuscribir(){
     if(vistaActual==='liq' && !lqEd) lqRenderResumen();
   }, err=>{ document.getElementById('lqLista').innerHTML = `<div class="inf-proximamente">No se pudieron leer las liquidaciones: ${escHtml(err.message)}</div>`; });
 }
-function lqMostrar(){ lqSuscribir(); if(lqEd) lqRenderEditor(); else lqRenderResumen(); }
+function lqMostrar(){ lqSuscribir(); lqHsSuscribir(); if(lqEd) lqRenderEditor(); else lqRenderResumen(); }
 
 document.getElementById('lqMesPrev').onclick = ()=>{ lqMes.month--; if(lqMes.month<1){ lqMes.month=12; lqMes.year--; } lqRenderResumen(); };
 document.getElementById('lqMesNext').onclick = ()=>{ lqMes.month++; if(lqMes.month>12){ lqMes.month=1; lqMes.year++; } lqRenderResumen(); };
@@ -147,6 +148,7 @@ function lqRenderResumen(){
   document.getElementById('lqEditor').classList.add('col-hidden');
   const k = lqKey(lqMes);
   document.getElementById('lqMesLabel').textContent = lqMesLargo(k);
+  if(typeof lqHsRender==='function' && lqHsAbierto) lqHsRender();
   const delMes = lqTodas.filter(l=> l.mes===k);
   // tarjetas de resumen del mes
   let cobrar = 0, pagar = 0;
@@ -282,6 +284,12 @@ function lqNueva(nombre, mes){
     liq.prof = (ant.prof||[]).filter(it=> it.fijo).map(it=> ({...it}));
     liq._copiado = ant.mes;
   }
+  // Secretarias: las horas salen de "Horas secretaría" del período
+  if(lqEsSecretaria(nombre) && !liq.anexos.length){
+    liq.anexos.push({tipo:'horas', titulo:'DETALLE HORAS SECRETARIA', valor: LQ_VH_SEC, viatico: 0, filas: lqHsFilasDe(nombre, liq.periodo)});
+    liq.prof.unshift({c:'HORAS SECRETARIA · VER ANEXO', anexo: 0, cat:'sueldo'});
+    if(!liq.prof.some(it=> /BONUS/.test(it.c||''))) liq.prof.push({c:'BONUS CLASES', imp:0});
+  }
   return liq;
 }
 
@@ -376,12 +384,13 @@ function lqAnexoHTML(a, ai){
       <div class="lq-atot"><span>${tot.n} paciente${tot.n===1?'':'s'}</span><span>Pago profesional <b>${lq$(tot.prof)}</b></span></div>`;
   }
   if(a.tipo==='horas'){
-    cuerpo = `<div class="lq-tw"><table class="lq-at"><thead><tr><th>Día</th><th>Ingreso</th><th>Egreso</th><th>Horas</th><th>Total</th><th></th></tr></thead><tbody>
+    const sec = lqEsSecretaria(lqEd.persona);
+    cuerpo = `${sec ? `<div class="lq-info">Se completa con lo cargado en <b>Horas secretaría</b> de ${MESES[+lqEd.periodo.split('-')[1]-1].toLowerCase()}. <button type="button" class="btn" data-ax-traer>Traer de nuevo</button></div>` : ''}<div class="lq-tw"><table class="lq-at"><thead><tr><th>Día</th><th>Ingreso</th><th>Egreso</th><th>Horas</th><th>Feriado</th><th>Total</th><th></th></tr></thead><tbody>
       ${a.filas.map((f,fi)=>{ const r = lqHorasFila(f, a); return `<tr>
         <td><input type="text" class="c" data-fi="${fi}" data-k="dia" value="${escHtml(f.dia||'')}" placeholder="DD/MM"></td>
         <td><input type="text" class="c" data-fi="${fi}" data-k="ingreso" value="${escHtml(f.ingreso||'')}" placeholder="13:30"></td>
         <td><input type="text" class="c" data-fi="${fi}" data-k="egreso" value="${escHtml(f.egreso||'')}" placeholder="20:30"></td>
-        <td class="c">${String(r.horas).replace('.',',')}</td><td class="n">${lq$(r.total)}</td>
+        <td class="c">${String(r.horas).replace('.',',')}</td><td class="c"><input type="checkbox" data-fi="${fi}" data-k="feriado" ${f.feriado?'checked':''} title="Feriado o domingo: hora doble"></td><td class="n">${lq$(r.total)}</td>
         <td><button type="button" class="lq-x" data-fi-quitar="${fi}">✕</button></td></tr>`; }).join('')}
       </tbody></table></div><button type="button" class="lq-addb" data-ax-fila>+ Día</button>
       <div class="lq-atot"><label class="lq-pct">Valor hora <input type="text" inputmode="numeric" data-ax="valor" value="${Number(a.valor||0).toLocaleString('es-AR')}" style="width:80px"></label><label class="lq-pct">Viático por día <input type="text" inputmode="numeric" data-ax="viatico" value="${Number(a.viatico||0).toLocaleString('es-AR')}" style="width:70px"></label><span>Total <b>${String(tot.horas).replace('.',',')} h · ${lq$(tot.prof)}</b></span></div>`;
@@ -521,6 +530,7 @@ lqEditorEl.addEventListener('click', async e=>{
     if(b.hasAttribute('data-ax-quitar')){ if(!await ummConfirm(`¿Quitar el anexo "${a.titulo}" y su concepto?`, {si:'Quitar'})) return; lqQuitarAnexo(ai); lqRenderEditor(); return; }
     if(b.hasAttribute('data-ax-fila')){ a.filas.push(a.tipo==='jornada' ? {asist:35000} : a.tipo==='asist' ? {fijo:a.fijo} : {}); lqActualizarAnexo(ai); lqRecalc(); const ult = document.querySelectorAll(`#lqEditor .lq-anexo[data-ai="${ai}"] tbody tr`); const inp = ult[ult.length-1] && ult[ult.length-1].querySelector('input[type=text]'); if(inp) inp.focus(); return; }
     if(b.dataset.fiQuitar!=null){ a.filas.splice(+b.dataset.fiQuitar, 1); lqActualizarAnexo(ai); lqRecalc(); return; }
+    if(b.hasAttribute('data-ax-traer')){ a.filas = lqHsFilasDe(lqEd.persona, lqEd.periodo); lqActualizarAnexo(ai); lqRecalc(); return; }
     if(b.hasAttribute('data-ax-inm')){ a.filas.forEach(f=>{ if(f.inmersion) f.valor = 0; }); lqActualizarAnexo(ai); lqRecalc(); return; }
   }
 });
@@ -760,9 +770,9 @@ async function pdfLiquidacion(liq){
         totales = [['Pacientes', String(t.n)], ['Total asistencia', lq$(t.prof), true]];
       }
       if(a.tipo==='horas'){
-        const vi = Number(a.viatico)||0, conHora = a.filas.some(f=> f.ingreso || f.egreso);
-        head = ['Día', ...(conHora ? ['Ingreso','Egreso'] : []), 'Horas', 'Valor hora', ...(vi ? ['Viático'] : []), 'Total'];
-        body = a.filas.map(f=>{ const r = lqHorasFila(f, a); return [f.dia||'', ...(conHora ? [f.ingreso||'', f.egreso||''] : []), String(r.horas).replace('.',','), lq$(a.valor), ...(vi ? [lq$(vi)] : []), lq$(r.total)]; });
+        const vi = Number(a.viatico)||0, conHora = a.filas.some(f=> f.ingreso || f.egreso), conFer = a.filas.some(f=> f.feriado);
+        head = ['Día', ...(conHora ? ['Ingreso','Egreso'] : []), 'Horas', 'Valor hora', ...(conFer ? ['Feriado'] : []), ...(vi ? ['Viático'] : []), 'Total'];
+        body = a.filas.map(f=>{ const r = lqHorasFila(f, a); return [f.dia||'', ...(conHora ? [f.ingreso||'', f.egreso||''] : []), String(r.horas).replace('.',','), lq$(a.valor), ...(conFer ? [f.feriado ? 'DOBLE' : ''] : []), ...(vi ? [lq$(vi)] : []), lq$(r.total)]; });
         cs = {}; head.forEach((_,j)=> cs[j] = {halign: j ? 'center' : 'left'}); cs[head.length-1] = {halign:'right'};
         totales = [['Total horas', String(t.horas).replace('.',',') + ' h'], ['Total', lq$(t.prof), true]];
       }
@@ -794,3 +804,115 @@ async function pdfLiquidacion(liq){
   }
   return doc;
 }
+
+
+/* =====================================================================
+   HORAS SECRETARÍA — las chicas cargan día, entrada y salida; las horas se calculan solas.
+   Feriado/domingo = hora doble. Colección: horasSecretaria {nombre, fecha AAAA-MM-DD, mes AAAA-MM, ingreso, egreso, horas, feriado}
+   Por ahora el panel lo ve solo Fede (botón "Horas secretaría" en la línea del mes de Liquidaciones).
+   ===================================================================== */
+const LQ_SECRETARIAS = ['ORIANA','STEPHANIE','TIARA'];
+const LQ_VH_SEC = 8800;
+let lqHs = [], lqHsUnsub = null, lqHsAbierto = false, lqHsFiltro = '';
+const lqEsSecretaria = n=> !!n && LQ_SECRETARIAS.includes(String(n).split(' ')[0]) && /SECRETAR/.test((lqPersona(n)||{}).area||'');
+const lqHora = t=>{ t = String(t||'').trim().replace(',','.'); if(!t) return null;
+  let h, m = 0;
+  if(t.includes(':')){ [h,m] = t.split(':').map(Number); } else { const x = Number(t); if(isNaN(x)) return null; h = Math.floor(x); m = Math.round((x-h)*60); }
+  if(isNaN(h) || h < 0 || h > 24 || isNaN(m) || m < 0 || m > 59) return null;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`; };
+const lqHoraNum = t=>{ const [h,m] = String(t||'0:0').split(':').map(Number); return (h||0) + (m||0)/60; };
+const lqHsHoras = (i,e)=> (i && e) ? Math.max(0, Math.round((lqHoraNum(e) - lqHoraNum(i)) * 100) / 100) : 0;
+// Filas para el anexo de la liquidación (formato DD/MM)
+function lqHsFilasDe(persona, mes){
+  const n = String(persona||'').split(' ')[0];
+  return lqHs.filter(h=> !h.eliminado && h.nombre===n && h.mes===mes).sort((a,b)=> (a.fecha+a.ingreso).localeCompare(b.fecha+b.ingreso))
+    .map(h=> ({dia: h.fecha.slice(8,10) + '/' + h.fecha.slice(5,7), ingreso: h.ingreso, egreso: h.egreso, horas: String(h.horas), feriado: !!h.feriado}));
+}
+function lqHsSuscribir(){
+  if(lqHsUnsub) return;
+  lqHsUnsub = db.collection('horasSecretaria').onSnapshot(snap=>{
+    lqHs = snap.docs.map(d=> ({id: d.id, ...d.data()}));
+    if(lqHsAbierto) lqHsRender();
+  }, err=>{ const el = document.getElementById('lqHs'); if(el) el.innerHTML = `<div class="inf-proximamente">No se pudieron leer las horas: ${escHtml(err.message)}</div>`; });
+}
+document.getElementById('lqHsBtn').onclick = ()=>{
+  lqHsAbierto = !lqHsAbierto;
+  document.getElementById('lqHsBtn').classList.toggle('on', lqHsAbierto);
+  document.getElementById('lqHs').classList.toggle('col-hidden', !lqHsAbierto);
+  if(lqHsAbierto){ lqHsSuscribir(); lqHsRender(); }
+};
+// El panel muestra las horas TRABAJADAS del mes anterior a la liquidación elegida (ej. liquidación diciembre → horas de noviembre)
+const lqHsMes = ()=> lqSumMes(lqKey(lqMes), -1);
+function lqHsRender(){
+  const el = document.getElementById('lqHs'); if(!el || !lqHsAbierto) return;
+  const mes = lqHsMes(), [y, m] = mes.split('-').map(Number);
+  const filas = lqHs.filter(h=> !h.eliminado && h.mes===mes).sort((a,b)=> (a.fecha+a.ingreso+a.nombre).localeCompare(b.fecha+b.ingreso+b.nombre));
+  const ver = lqHsFiltro ? filas.filter(h=> h.nombre===lqHsFiltro) : filas;
+  const imp = h=> Math.round((Number(h.horas)||0) * LQ_VH_SEC * (h.feriado ? 2 : 1));
+  const res = LQ_SECRETARIAS.map(n=>{ const fs = filas.filter(h=> h.nombre===n); return {n, h: fs.reduce((s,h)=> s + (Number(h.horas)||0), 0), v: fs.reduce((s,h)=> s + imp(h), 0), d: fs.length}; });
+  const hoy = hoyISO(), defFecha = hoy.slice(0,7)===mes ? hoy : `${mes}-01`;
+  const fmtH = v=> String(Math.round(v*100)/100).replace('.',',');
+  el.innerHTML = `
+    <div class="lq-hs-head"><div class="asis-tit">Horas secretaría · ${MESES[m-1].toLowerCase()} ${y}</div><span class="lq-hs-sub">Valor hora ${lq$(LQ_VH_SEC)} · feriado o domingo, doble · van a la liquidación de ${MESES[(m % 12)].toLowerCase()}</span></div>
+    <div class="lq-hs-res">
+      <button type="button" class="lq-hs-card ${!lqHsFiltro?'on':''}" data-hs-f=""><span>Todas</span><b>${fmtH(res.reduce((s,r)=> s+r.h,0))} h</b><small>${lq$(res.reduce((s,r)=> s+r.v,0))}</small></button>
+      ${res.map(r=> `<button type="button" class="lq-hs-card ${lqHsFiltro===r.n?'on':''}" data-hs-f="${r.n}"><span>${r.n}</span><b>${fmtH(r.h)} h</b><small>${r.d} día${r.d===1?'':'s'} · ${lq$(r.v)}</small></button>`).join('')}
+    </div>
+    <div class="lq-tw"><table class="lq-at lq-hs-tabla"><thead><tr><th>Fecha</th><th>Secretaria</th><th>Ingreso</th><th>Egreso</th><th>Horas</th><th>Feriado / domingo</th><th>Importe</th><th></th></tr></thead><tbody>
+      <tr class="lq-hs-nueva">
+        <td><input type="date" id="hsFecha" value="${defFecha}" min="${mes}-01" max="${mes}-31" data-no-mayus></td>
+        <td><select id="hsNombre"><option value="">Elegí…</option>${LQ_SECRETARIAS.map(n=> `<option ${lqHsFiltro===n?'selected':''}>${n}</option>`).join('')}</select></td>
+        <td><input type="text" id="hsIngreso" placeholder="7:00" inputmode="decimal" class="c"></td>
+        <td><input type="text" id="hsEgreso" placeholder="15:30" inputmode="decimal" class="c"></td>
+        <td class="c" id="hsHoras">—</td>
+        <td class="c"><input type="checkbox" id="hsFeriado"></td>
+        <td class="n" id="hsImp">—</td>
+        <td><button type="button" class="btn btn-primary lq-hs-add" id="hsAgregar">Agregar</button></td></tr>
+      ${ver.map(h=> `<tr data-hs="${h.id}">
+        <td class="c">${h.fecha.slice(8,10)}/${h.fecha.slice(5,7)}/${h.fecha.slice(0,4)}</td><td class="c">${escHtml(h.nombre)}</td>
+        <td class="c"><input type="text" class="c" data-hs-k="ingreso" value="${escHtml(h.ingreso)}"></td>
+        <td class="c"><input type="text" class="c" data-hs-k="egreso" value="${escHtml(h.egreso)}"></td>
+        <td class="c">${fmtH(Number(h.horas)||0)}</td>
+        <td class="c"><input type="checkbox" data-hs-k="feriado" ${h.feriado?'checked':''}></td>
+        <td class="n">${lq$(imp(h))}</td>
+        <td><button type="button" class="lq-x" data-hs-del title="Eliminar">✕</button></td></tr>`).join('') || `<tr><td colspan="8" class="c lq-vacio">Todavía no hay horas cargadas en ${MESES[m-1].toLowerCase()}.</td></tr>`}
+    </tbody></table></div>`;
+  const calc = ()=>{ const i = lqHora(document.getElementById('hsIngreso').value), e = lqHora(document.getElementById('hsEgreso').value), f = document.getElementById('hsFeriado').checked;
+    const h = lqHsHoras(i,e); document.getElementById('hsHoras').textContent = h ? fmtH(h) : '—'; document.getElementById('hsImp').textContent = h ? lq$(h * LQ_VH_SEC * (f?2:1)) : '—'; };
+  ['hsIngreso','hsEgreso'].forEach(id=> document.getElementById(id).addEventListener('input', calc));
+  document.getElementById('hsFeriado').addEventListener('change', calc);
+  // domingo: se marca feriado solo
+  const fe = document.getElementById('hsFecha'); const dom = ()=>{ const d = new Date(fe.value + 'T12:00'); if(!isNaN(d)) document.getElementById('hsFeriado').checked = d.getDay()===0; calc(); };
+  fe.addEventListener('change', dom); dom();
+}
+document.getElementById('lqHs').addEventListener('click', async e=>{
+  const f = e.target.closest('[data-hs-f]'); if(f){ lqHsFiltro = f.dataset.hsF; lqHsRender(); return; }
+  if(e.target.id==='hsAgregar'){
+    const fecha = document.getElementById('hsFecha').value, nombre = document.getElementById('hsNombre').value;
+    const ingreso = lqHora(document.getElementById('hsIngreso').value), egreso = lqHora(document.getElementById('hsEgreso').value);
+    if(!nombre){ ummAviso('Elegí la secretaria.'); return; }
+    if(!fecha || fecha.slice(0,7)!==lqHsMes()){ ummAviso('La fecha tiene que ser del mes que se está mostrando.'); return; }
+    if(!ingreso || !egreso || lqHoraNum(egreso) <= lqHoraNum(ingreso)){ ummAviso('Revisá el horario de ingreso y egreso (ej. 7 o 7:30, y 15,5 o 15:30).'); return; }
+    e.target.disabled = true;
+    try{
+      await db.collection('horasSecretaria').add({nombre, fecha, mes: fecha.slice(0,7), ingreso, egreso, horas: lqHsHoras(ingreso, egreso), feriado: document.getElementById('hsFeriado').checked, cargadoPor: currentUser.nombre, creadoEn: firebase.firestore.FieldValue.serverTimestamp()});
+      lqHsFiltro = lqHsFiltro || '';
+    }catch(err){ ummAviso('No se pudo guardar: ' + err.message); e.target.disabled = false; }
+    return;
+  }
+  const del = e.target.closest('[data-hs-del]');
+  if(del){ const id = del.closest('tr').dataset.hs, h = lqHs.find(x=> x.id===id);
+    if(!await ummConfirm(`¿Eliminar las horas de ${h.nombre} del ${h.fecha.slice(8,10)}/${h.fecha.slice(5,7)}?`, {si:'Eliminar'})) return;
+    try{ await db.collection('horasSecretaria').doc(id).update({eliminado:true, eliminadoPor: currentUser.nombre, eliminadoEn: firebase.firestore.FieldValue.serverTimestamp()}); }
+    catch(err){ ummAviso('No se pudo eliminar: ' + err.message); } }
+});
+document.getElementById('lqHs').addEventListener('change', async e=>{
+  const k = e.target.dataset.hsK; if(!k) return;
+  const id = e.target.closest('tr').dataset.hs, h = lqHs.find(x=> x.id===id); if(!h) return;
+  const upd = {actualizadoPor: currentUser.nombre, actualizadoEn: firebase.firestore.FieldValue.serverTimestamp()};
+  if(k==='feriado') upd.feriado = e.target.checked;
+  else { const v = lqHora(e.target.value); const i = k==='ingreso' ? v : h.ingreso, eg = k==='egreso' ? v : h.egreso;
+    if(!v || lqHoraNum(eg) <= lqHoraNum(i)){ ummAviso('Horario inválido.'); e.target.value = h[k]; return; }
+    upd[k] = v; upd.horas = lqHsHoras(i, eg); }
+  try{ await db.collection('horasSecretaria').doc(id).update(upd); }catch(err){ ummAviso('No se pudo guardar: ' + err.message); }
+});
