@@ -561,8 +561,24 @@ async function lqImportarMomoyoga(file){
     if(!out.length) throw new Error('El archivo no tiene clases.');
     lqEd.anexos.push({tipo:'clases', titulo:'DETALLE CLASES DEL MES', pct:60, filas: out, archivo: file.name});
     lqEd.prof.push({c:'CLASES DEL MES · VER ANEXO', anexo: lqEd.anexos.length-1, cat:'clases'});
+    lqAgregarInmersion(out);
     lqRenderEditor();
   }catch(err){ ummAviso('No se pudo leer el archivo de Momoyoga: ' + err.message); }
+}
+
+// Los alumnos que pagaron Inmersión (sin repetir) pasan al anexo del taller de Inmersión, con el pago vacío para cargarlo a mano
+function lqAgregarInmersion(filas){
+  const nombres = [...new Set(filas.filter(f=> f.inmersion).map(f=> f.alumno.replace(/ \(INMERSION\)$/,'').trim()).filter(Boolean))];
+  if(!nombres.length) return;
+  let ai = lqEd.anexos.findIndex(a=> a.tipo==='taller' && /INMERSI/i.test(a.titulo||''));
+  if(ai < 0){
+    lqEd.anexos.push({tipo:'taller', titulo:'DETALLE TALLER INMERSION', pct:(lqPersona(lqEd.persona)||{}).tallerPct || 40, filas:[]});
+    ai = lqEd.anexos.length - 1;
+    lqEd.prof.push({c:'TALLER INMERSION · VER ANEXO', anexo: ai, cat:'clases'});
+  }
+  const a = lqEd.anexos[ai];
+  a.filas = a.filas.filter(f=> f.asistente || f.pago);
+  nombres.forEach(n=>{ if(!a.filas.some(f=> mayus(f.asistente||'')===n)) a.filas.push({asistente: n, pago: ''}); });
 }
 
 /* ---------- Guardar ---------- */
