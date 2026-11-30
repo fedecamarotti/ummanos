@@ -204,26 +204,46 @@ function lqSerieAlq(){
 }
 function lqGraficos(sel){
   const chico = window.innerWidth < 700;
-  const barras = (serie, capas, colores, el, tot)=>{
-    const W = chico ? 560 : 640, H = chico ? 300 : 250, L = chico ? 64 : 58, R = 8, T = 22, B = 26, z = chico ? 1.35 : 1;
-    const max = Math.max(1, ...serie.map(tot)) * 1.12;
+  const barras = (serie, capas, nombres, colores, el, tot)=>{
+    const W = chico ? 560 : 640, H = chico ? 300 : 250, L = chico ? 64 : 58, R = 8, T = 14, B = 26, z = chico ? 1.35 : 1;
+    const max = Math.max(1, ...serie.map(tot)) * 1.08;
     const paso = [500000, 1000000, 2000000, 5000000].find(p=> max / p <= 6) || 5000000;
     const n = serie.length, bw = (W-L-R)/n, y = v=> H-B - v/max*(H-B-T);
     let g = '';
     for(let t = 0; t <= max; t += paso) g += `<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="#efe7d3"/><text x="${L-6}" y="${y(t)+3}" text-anchor="end" fill="#9c9179" font-size="${9*z}">${t ? '$' + (t/1e6).toLocaleString('es-AR') + 'M' : '$0'}</text>`;
     serie.forEach((d,j)=>{
       const x = L + j*bw + bw*0.18, w = bw*0.64; let acc = 0;
-      const on = d.k===sel;
-      capas.forEach((c,ci)=>{ const v = d[c]||0; if(!v) return; g += `<rect x="${x}" y="${y(acc+v)}" width="${w}" height="${y(acc)-y(acc+v)}" fill="${colores[ci]}" opacity="${on ? 1 : .55}" rx="${ci===capas.length-1 ? 2 : 0}"><title>${lqMesLargo(d.k)}: ${lq$(v)}</title></rect>`; acc += v; });
+      const on = d.k===sel, total = tot(d);
+      capas.forEach((c,ci)=>{ const v = d[c]||0; if(!v) return;
+        const tip = `<b>${lqMesLargo(d.k)}</b>${capas.length > 1 ? `<span><i style="background:${colores[ci]}"></i>${nombres[ci]}: <b>${lq$(v)}</b></span><span class="tot">Total: ${lq$(total)}</span>` : `<span>${nombres[ci]}: <b>${lq$(v)}</b></span>`}`;
+        g += `<rect class="lq-bar" x="${x}" y="${y(acc+v)}" width="${w}" height="${y(acc)-y(acc+v)}" fill="${colores[ci]}" opacity="${on ? 1 : .55}" data-tip="${escHtml(tip)}"/>`; acc += v; });
       const [yy,mm] = d.k.split('-');
       g += `<text x="${x+w/2}" y="${H-9}" text-anchor="middle" font-size="${9*z}" fill="${on ? '#2b2b2b' : '#9c9179'}" font-weight="${on?700:400}">${ASIS_MES[+mm-1]}${mm==='01' ? ' ' + yy.slice(2) : ''}</text>`;
-      if(on) g += `<text x="${Math.min(x+w/2, W-R-4)}" y="${y(acc)-6}" text-anchor="${x+w/2 > W-R-50 ? 'end' : 'middle'}" font-size="${10*z}" font-weight="700" fill="#2b2b2b" paint-order="stroke" stroke="#fffcf5" stroke-width="3">${lq$(acc)}</text>`;
     });
-    document.getElementById(el).innerHTML = `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+    const box = document.getElementById(el);
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${g}</svg><div class="lq-tip"></div>`;
   };
-  barras(lqSerieSueldos().slice(-12), ['per','prof'], ['#c0705a','#d9b77c'], 'lqGrafSueldos', d=> d.per + d.prof);
-  barras(lqSerieAlq().slice(-12), ['v'], ['#8f9e7a'], 'lqGrafAlq', d=> d.v);
+  barras(lqSerieSueldos().slice(-12), ['per','prof'], ['Personal','Profesores'], ['#c0705a','#d9b77c'], 'lqGrafSueldos', d=> d.per + d.prof);
+  barras(lqSerieAlq().slice(-12), ['v'], ['Alquileres'], ['#8f9e7a'], 'lqGrafAlq', d=> d.v);
 }
+// Cartelito al pasar el mouse (o tocar) cada bloque de las barras
+['lqGrafSueldos','lqGrafAlq'].forEach(id=>{
+  const box = document.getElementById(id);
+  const mover = e=>{
+    const r = e.target.closest('.lq-bar'), tip = box.querySelector('.lq-tip'); if(!tip) return;
+    box.querySelectorAll('.lq-bar.hov').forEach(b=> b !== r && b.classList.remove('hov'));
+    if(!r){ tip.classList.remove('show'); return; }
+    r.classList.add('hov');
+    tip.innerHTML = r.dataset.tip; tip.classList.add('show');
+    const bx = box.getBoundingClientRect(), x = e.clientX - bx.left, y = e.clientY - bx.top;
+    const tw = tip.offsetWidth;
+    tip.style.left = Math.max(4, Math.min(bx.width - tw - 4, x - tw/2)) + 'px';
+    tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
+  };
+  box.addEventListener('mousemove', mover);
+  box.addEventListener('click', mover);
+  box.addEventListener('mouseleave', ()=>{ const tip = box.querySelector('.lq-tip'); if(tip) tip.classList.remove('show'); box.querySelectorAll('.lq-bar.hov').forEach(b=> b.classList.remove('hov')); });
+});
 
 /* ---------- Nueva liquidación ---------- */
 function lqNueva(nombre, mes){
