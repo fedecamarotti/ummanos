@@ -307,10 +307,11 @@ function lqAnexoHTML(a, ai){
   const tot = lqAnexoTotales(a);
   let cuerpo = '';
   if(a.tipo==='clases'){
-    const inm = a.filas.filter(f=> f.inmersion && Number(f.valor) > 0).length;
+    const inm = a.filas.filter(f=> f.inmersion && Number(f.valor) > 0).length, inm0 = a.filas.filter(f=> f.inmersion && !Number(f.valor) && Number(f.valorMomoyoga) > 0);
     cuerpo = `${inm ? `<div class="lq-aviso">Hay ${inm} clase${inm>1?'s':''} de Inmersión con valor (marcadas en naranja). La Inmersión se paga aparte: revisalas y ponelas en $0. <button type="button" class="btn" data-ax-inm>Poner Inmersión en $0</button></div>` : ''}
+      ${inm0.length ? `<div class="lq-info">${inm0.length} clase${inm0.length>1?'s':''} de Inmersión ${inm0.length>1?'quedaron':'quedó'} en $0 (Momoyoga ${inm0.length>1?'traía':'traía'} ${[...new Set(inm0.map(f=> lq$(f.valorMomoyoga)))].join(', ')}). La Inmersión se carga aparte en Talleres.</div>` : ''}
       <div class="lq-tw"><table class="lq-at"><thead><tr><th>Fecha y hora</th><th>Clase</th><th>Cancelada</th><th>Alumno/a</th><th>Asistida</th><th>Valor</th></tr></thead><tbody>
-      ${a.filas.map((f,fi)=> `<tr class="${f.cancelada ? 'canc' : ''} ${f.inmersion && Number(f.valor) > 0 ? 'inm' : ''}"><td>${escHtml(f.fecha)}</td><td>${escHtml(f.clase)}</td><td class="c">${f.cancelada ? 'SÍ':'NO'}</td><td>${escHtml(f.alumno)}</td><td class="c">${f.alumno ? (f.asistida ? 'SÍ':'NO') : '-'}</td><td class="c"><input type="text" inputmode="numeric" data-fi="${fi}" data-k="valor" value="${f.alumno ? Number(f.valor||0).toLocaleString('es-AR') : ''}" ${f.alumno ? '' : 'disabled'}></td></tr>`).join('')}
+      ${a.filas.map((f,fi)=> `<tr class="${f.cancelada ? 'canc' : ''} ${f.inmersion ? (Number(f.valor) > 0 ? 'inm' : 'inm0') : ''}"><td>${escHtml(f.fecha)}</td><td>${escHtml(f.clase)}</td><td class="c">${f.cancelada ? 'SÍ':'NO'}</td><td>${escHtml(f.alumno)}</td><td class="c">${f.alumno ? (f.asistida ? 'SÍ':'NO') : '-'}</td><td class="c"><input type="text" inputmode="numeric" data-fi="${fi}" data-k="valor" value="${f.alumno ? Number(f.valor||0).toLocaleString('es-AR') : ''}" ${f.alumno ? '' : 'disabled'}></td></tr>`).join('')}
       </tbody></table></div>
       <div class="lq-atot"><span>Total clases <b>${lq$(tot.base)}</b></span>${pctIn('Profesional')}<span>Pago profesional <b>${lq$(tot.prof)}</b></span></div>`;
   }
@@ -546,12 +547,16 @@ async function lqImportarMomoyoga(file){
     if(hi < 0) throw new Error('No encontré la columna FECHA en el archivo.');
     const H = filas[hi].map(norm);
     const col = (...ns)=> H.findIndex(h=> ns.some(n=> h===n || h.startsWith(n)));
-    const c = {fecha: col('fecha','date'), clase: col('clase','class'), canc: col('cancelada','cancelled','canceled'), alumno: col('alumno','student','yogi','participante'), asis: col('asistida','attended','checked'), op: col('op precio','price option','opcion','pricing'), valor: col('valor','value','amount')};
+    const c = {fecha: col('fecha','date'), clase: col('clase','class'), canc: col('cancelada','cancelled','canceled'), alumno: col('alumno','student','yogi','participante'), asis: col('asistida','attended','checked'), op: col('op precio','price option','opcion','pricing'), valor: col('precio','valor','price','value','amount')};
     if(c.valor < 0 || c.alumno < 0) throw new Error('No encontré las columnas ALUMNO/A y VALOR.');
     const si = v=> /^(si|sí|yes|true|1)$/i.test(String(v||'').trim());
     const out = filas.slice(hi+1).filter(r=> r[c.fecha]).map(r=>{
       const op = c.op >= 0 ? String(r[c.op]||'') : '';
-      return {fecha: String(r[c.fecha]).trim(), clase: mayus(String(r[c.clase]||'').trim()), cancelada: si(r[c.canc]), alumno: mayus(String(r[c.alumno]||'').trim()) + (/inmersi/i.test(op) ? ' (INMERSION)' : ''), asistida: si(r[c.asis]), valor: lqNum(r[c.valor]), inmersion: /inmersi/i.test(op)};
+      // Momoyoga exporta "2026-11-27 18:30:00": se muestra como 27/11/2026 18:30
+      let fecha = String(r[c.fecha]).trim(); const fm = fecha.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}:\d{2})/); if(fm) fecha = `${fm[3]}/${fm[2]}/${fm[1]} ${fm[4]}`;
+      const inm = /inmersi/i.test(op), valorMomo = lqNum(r[c.valor]);
+      // La Inmersión se liquida aparte (taller): en las clases va en $0
+      return {fecha, valorMomoyoga: valorMomo, clase: mayus(String(r[c.clase]||'').trim()), cancelada: si(r[c.canc]), alumno: mayus(String(r[c.alumno]||'').trim()) + (inm ? ' (INMERSION)' : ''), asistida: si(r[c.asis]), valor: inm ? 0 : valorMomo, inmersion: inm};
     }).filter(f=> !/^total/i.test(f.fecha));
     if(!out.length) throw new Error('El archivo no tiene clases.');
     lqEd.anexos.push({tipo:'clases', titulo:'DETALLE CLASES DEL MES', pct:60, filas: out, archivo: file.name});
