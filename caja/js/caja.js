@@ -713,8 +713,21 @@ function actualizarIndicaVisible(){
   const ok = movTipo==='ingreso' && esProfCremas(selProfesional.value||'');
   document.getElementById('indicaWrap').classList.toggle('col-hidden', !ok);
 }
+// "GUARDA EN CAJA GRANDE" solo con estos nombres (las chicas de recepción, Pedro y Fede)
+const GUARDA_GRANDE_NOMBRES = ['TIARA','ORIANA','STEPHANIE','STEPHI','PEDRO','FEDERICO','FEDE'];
+function nombrePuedeGuardar(nombre){
+  const n = mayus(String(nombre||'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const pila = (n.includes(',') ? n.split(',').slice(1).join(' ') : n).trim().split(/\s+/);
+  return pila.some(p=> GUARDA_GRANDE_NOMBRES.includes(p));
+}
+const esConceptoGuardaGrande = c => String(c||'').trim().toLowerCase() === 'guarda en caja grande';
 function actualizarSoloConceptos(){
   let opts = (CONCEPTOS[selProfesional.value] || []).filter(c=> tipoConcepto(selProfesional.value, c.concepto)===movTipo);
+  if(movTipo==='egreso' && !nombrePuedeGuardar(document.getElementById('inpDestinatario').value)){
+    const actual = modo==='editar' ? selConcepto.value : null;
+    opts = opts.filter(c=> !esConceptoGuardaGrande(c.concepto) || c.concepto===actual);
+    if(esConceptoGuardaGrande(selConcepto.value) && selConcepto.value!==actual) selConcepto.value = '';
+  }
   if(movTipo==='ingreso' && esProfCremas(selProfesional.value||'') && stockFormListo){
     const actual = modo==='editar' ? selConcepto.value : null;   // al editar, se mantiene el que ya tenía
     opts = opts.filter(c=> c.concepto===actual || /salda deuda/i.test(c.concepto) || (stockProducto(claveConceptoCrema(selProfesional.value, c)) || 0) > 0);
@@ -784,6 +797,7 @@ function poblarProfesionalesUI(){
 }
 attachAutocomplete(selPaciente, ()=> pacienteRegistry);
 attachAutocomplete(document.getElementById('inpDestinatario'), ()=> proveedoresRegistry);
+document.getElementById('inpDestinatario').addEventListener('input', ()=>{ if(movTipo==='egreso') actualizarSoloConceptos(); });
 
 document.getElementById('btnAddProveedor').onclick = ()=> document.getElementById('cardNuevoProveedor').classList.remove('col-hidden');
 document.getElementById('cancelProveedor').onclick = ()=> document.getElementById('cardNuevoProveedor').classList.add('col-hidden');
@@ -1063,9 +1077,12 @@ inpValor.addEventListener('input', ()=>{
 btnGuardarMov.onclick = async ()=>{
   const egreso = esEgreso(selProfesional.value, selConcepto.value);
   const pacValor = egreso ? document.getElementById('inpDestinatario').value.trim() : selPaciente.value;
-  if(!pacValor){ alert(egreso ? "Ingresá a quién se le paga." : "Elegí un paciente/alumno."); return; }
+  if(!pacValor){ alert(egreso ? "Ingresá un nombre." : "Elegí un paciente/alumno."); return; }
   if(!selProfesional.value){ alert("Elegí un profesional/área."); return; }
   if(!selConcepto.value){ alert("Elegí un concepto."); return; }
+  if(egreso && esConceptoGuardaGrande(selConcepto.value) && !nombrePuedeGuardar(pacValor) && modo!=='editar'){
+    alert("GUARDA EN CAJA GRANDE solo se puede cargar a nombre de Tiara, Oriana, Stephi, Pedro o Fede."); return;
+  }
   const conceptoCat = (CONCEPTOS[selProfesional.value]||[]).find(c=> c.concepto===selConcepto.value);
   if(conceptoCat && conceptoCat.detObligatorio && !document.getElementById('inpNotas').value.trim()){
     alert("Detalle obligatorio en este concepto.");
