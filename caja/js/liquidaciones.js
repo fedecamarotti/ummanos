@@ -108,7 +108,16 @@ function lqJornadaFila(f, pct){
   const umm = f.familia ? 0 : Math.round(base * (Number(pct)||0) / 100);
   return {base, umm, prof: base - umm};
 }
+// Mantenimiento (Agustina): se cargan solo los días; horas por día, valor hora y viático son fijos del anexo
+const LQ_MANT = {horasDia:5, valor:7370, viatico:1300};
+function lqMantAnexo(persona){
+  const ant = lqTodas.filter(l=> l.persona===persona).sort((a,b)=> b.mes.localeCompare(a.mes))
+    .map(l=> (l.anexos||[]).find(a=> a.tipo==='horas' && a.porDia)).find(Boolean);
+  const v = ant || LQ_MANT;
+  return {tipo:'horas', porDia:true, titulo:'SUELDO', horasDia: Number(v.horasDia)||LQ_MANT.horasDia, valor: Number(v.valor)||0, viatico: Number(v.viatico)||0, filas:[]};
+}
 function lqHorasFila(f, a){
+  if(a.porDia){ const ok = !!String(f.dia||'').trim(); const h = ok ? Number(a.horasDia)||0 : 0; return {horas: h, total: ok ? Math.round(h * (Number(a.valor)||0) + (Number(a.viatico)||0)) : 0}; }
   const hh = s=>{ const t = String(s||'').trim().replace(',','.'); if(t.includes(':')){ const [h,m] = t.split(':'); return (+h||0) + (+m||0)/60; } return Number(t)||0; };
   const horas = f.horas!=null && f.horas!=='' ? Number(String(f.horas).replace(',','.'))||0 : Math.max(0, hh(f.egreso) - hh(f.ingreso));
   // Feriado / domingo: la hora vale doble
@@ -287,6 +296,12 @@ function lqNueva(nombre, mes){
     liq.prof = (ant.prof||[]).filter(it=> it.fijo).map(it=> ({...it}));
     liq._copiado = ant.mes;
   }
+  // Mantenimiento: anexo por días con horas, valor hora y viático fijos
+  if(p && /MANTEN/.test(p.area) && !liq.anexos.some(a=> a.tipo==='horas')){
+    liq.anexos.push(lqMantAnexo(nombre));
+    liq.prof = liq.prof.filter(it=> !/^HORAS /.test(it.c||''));
+    liq.prof.unshift({c:'SUELDO MANTENIMIENTO · VER ANEXO', anexo: liq.anexos.length-1, cat:'sueldo'});
+  }
   // Secretarias: las horas salen de "Horas secretaría" del período
   if(lqEsSecretaria(nombre) && !liq.anexos.length){
     liq.anexos.push({tipo:'horas', titulo:'DETALLE HORAS SECRETARIA', valor: LQ_VH_SEC, viatico: 0, filas: lqHsFilasDe(nombre, liq.periodo)});
@@ -300,6 +315,15 @@ function lqNueva(nombre, mes){
 function lqAbrir(liq){
   liq.ummana = liq.ummana || []; liq.prof = liq.prof || []; liq.anexos = liq.anexos || [];
   lqEd = liq; lqEdOriginal = JSON.stringify(liq);
+  // Mantenimiento cargado con el formato viejo (horas por fila): pasa al formato por días (se guarda al tocar Guardar)
+  const pp = lqPersona(liq.persona);
+  if(pp && /MANTEN/.test(pp.area)) liq.anexos.forEach((a, ai)=>{
+    if(a.tipo!=='horas' || a.porDia) return;
+    const hs = a.filas.map(f=> String(f.horas||'').replace(',','.')).filter(Boolean);
+    a.porDia = true; a.horasDia = Number(hs[0]) || LQ_MANT.horasDia; a.titulo = 'SUELDO';
+    a.filas = a.filas.filter(f=> String(f.dia||'').trim()).map(f=> ({dia: f.dia}));
+    liq.prof.forEach(it=>{ if(it.anexo===ai) it.c = 'SUELDO MANTENIMIENTO · VER ANEXO'; });
+  });
   lqRenderEditor();
   window.scrollTo(0,0);
 }
@@ -386,7 +410,17 @@ function lqAnexoHTML(a, ai){
       </tbody></table></div><button type="button" class="lq-addb" data-ax-fila>+ Paciente</button>
       <div class="lq-atot"><span>${tot.n} paciente${tot.n===1?'':'s'}</span><span>Pago profesional <b>${lq$(tot.prof)}</b></span></div>`;
   }
-  if(a.tipo==='horas'){
+  if(a.tipo==='horas' && a.porDia){
+    const ni = (k, w)=> `<input type="text" inputmode="numeric" data-ax="${k}" value="${Number(a[k]||0).toLocaleString('es-AR')}" style="width:${w}px">`;
+    cuerpo = `<div class="lq-tw"><table class="lq-at"><thead><tr><th style="width:110px">Día</th><th>Horas</th><th>Valor</th><th>Viáticos</th><th>Total</th><th style="width:30px"></th></tr></thead><tbody>
+      ${a.filas.map((f,fi)=>{ const r = lqHorasFila(f, a), ok = r.total > 0; return `<tr>
+        <td><input type="text" class="c" data-fi="${fi}" data-k="dia" value="${escHtml(f.dia||'')}" placeholder="DD/MM"></td>
+        <td class="c">${ok ? String(a.horasDia).replace('.',',') : '—'}</td><td class="c">${ok ? lq$(a.valor) : '—'}</td><td class="c">${ok ? lq$(a.viatico) : '—'}</td><td class="c"><b>${ok ? lq$(r.total) : '—'}</b></td>
+        <td><button type="button" class="lq-x" data-fi-quitar="${fi}">✕</button></td></tr>`; }).join('')}
+      </tbody></table></div><button type="button" class="lq-addb" data-ax-fila>+ Día</button>
+      <div class="lq-atot"><label class="lq-pct">Horas por día ${ni('horasDia',50)}</label><label class="lq-pct">Valor hora ${ni('valor',80)}</label><label class="lq-pct">Viático por día ${ni('viatico',70)}</label><span>${a.filas.filter(f=> String(f.dia||'').trim()).length} días · Subtotal <b>${lq$(tot.prof)}</b></span></div>`;
+  }
+  else if(a.tipo==='horas'){
     const sec = lqEsSecretaria(lqEd.persona);
     cuerpo = `${sec ? `<div class="lq-info">Se completa con lo cargado en <b>Horas secretaría</b> de ${MESES[+lqEd.periodo.split('-')[1]-1].toLowerCase()}. <button type="button" class="btn" data-ax-traer>Traer de nuevo</button></div>` : ''}<div class="lq-tw"><table class="lq-at"><thead><tr><th>Día</th><th>Ingreso</th><th>Egreso</th><th>Horas</th><th>Feriado</th><th>Total</th><th></th></tr></thead><tbody>
       ${a.filas.map((f,fi)=>{ const r = lqHorasFila(f, a); return `<tr>
@@ -568,6 +602,7 @@ function lqAgregar(tipo){
   if(tipo==='jornada') return nuevoAnexo({tipo:'jornada', titulo:'DETALLE JORNADA DE TRATAMIENTOS', pct:30, filas:[]}, '% JORNADA DE TRATAMIENTOS (70%) · VER ANEXO');
   if(tipo==='pctPx'){ l.anexos.push({tipo:'pacientes', titulo:'DETALLE PACIENTES', pct:40, filas:[{}]}); l.ummana.push({c:'UMMANA PACIENTES · VER ANEXO', anexo: l.anexos.length-1, cat:'otro'}); lqRenderEditor(); return; }
   if(tipo==='asist')   return nuevoAnexo({tipo:'asist', titulo:'DETALLE ASISTENCIA JORNADA DE TRATAMIENTOS', fijo:35000, filas:[{}]}, 'ASISTENCIA JORNADA DE TRATAMIENTOS · VER ANEXO');
+  if(tipo==='horas' && lqPersona(l.persona) && /MANTEN/.test(lqPersona(l.persona).area)) return nuevoAnexo(lqMantAnexo(l.persona), 'SUELDO MANTENIMIENTO · VER ANEXO');
   if(tipo==='horas'){ const p = lqPersona(l.persona); const mant = p && /MANTEN/.test(p.area);
     return nuevoAnexo({tipo:'horas', titulo:'DETALLE HORAS ' + (p ? p.area : 'TRABAJADAS'), valor: mant ? 7370 : 8800, viatico: mant ? 1300 : 0, filas:[{}]}, `HORAS ${p ? p.area : ''} · VER ANEXO`.replace('  ',' ')); }
   lqRenderEditor();
@@ -774,7 +809,13 @@ async function pdfLiquidacion(liq){
         cs = {0:{cellWidth:44, halign:'center'}, 1:{cellWidth:130}, 2:{cellWidth:'auto'}, 3:{halign:'right', cellWidth:80}};
         totales = [['Pacientes', String(t.n)], ['Total asistencia', lq$(t.prof), true]];
       }
-      if(a.tipo==='horas'){
+      if(a.tipo==='horas' && a.porDia){
+        head = ['Día','Horas','Valor','Viáticos','Total'];
+        body = a.filas.filter(f=> String(f.dia||'').trim()).map(f=> [f.dia, String(a.horasDia).replace('.',','), lq$(a.valor), lq$(a.viatico), lq$(lqHorasFila(f, a).total)]);
+        cs = {}; head.forEach((_,j)=> cs[j] = {halign:'center'});
+        totales = [['Días', String(body.length)], ['Subtotal', lq$(t.prof), true]];
+      }
+      else if(a.tipo==='horas'){
         const vi = Number(a.viatico)||0, conHora = a.filas.some(f=> f.ingreso || f.egreso), conFer = a.filas.some(f=> f.feriado);
         head = ['Día', ...(conHora ? ['Ingreso','Egreso'] : []), 'Horas', 'Valor hora', ...(conFer ? ['Feriado'] : []), ...(vi ? ['Viático'] : []), 'Total'];
         body = a.filas.map(f=>{ const r = lqHorasFila(f, a); return [f.dia||'', ...(conHora ? [f.ingreso||'', f.egreso||''] : []), String(r.horas).replace('.',','), lq$(a.valor), ...(conFer ? [f.feriado ? 'DOBLE' : ''] : []), ...(vi ? [lq$(vi)] : []), lq$(r.total)]; });
