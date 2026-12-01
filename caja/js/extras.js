@@ -565,6 +565,30 @@ function renderClasesPrueba(){
       <td><button type="button" class="cp-del" title="Eliminar">✕</button></td>
     </tr>`).join('');
 }
+// Mini ventana para finalizar un seguimiento: motivo obligatorio, máx. 50 caracteres
+const CP_MOTIVO_MAX = 50;
+function cpPedirMotivo(alumno){
+  return new Promise(res=>{
+    const ov = document.createElement('div'); ov.className = 'umm-dlg';
+    ov.innerHTML = `<div class="umm-dlg-card pd-nota-card" role="dialog" aria-modal="true"><div class="umm-dlg-msg"><b>¿Por qué se finaliza este seguimiento?</b>${alumno ? `<br><span class="pd-nota-sub">${escHtml(alumno)}</span>` : ''}</div>
+      <input type="text" class="cp-motivo-txt" maxlength="${CP_MOTIVO_MAX}" placeholder="Motivo…" autocomplete="off">
+      <div class="cp-motivo-pie"><span class="pd-error pd-nota-err"></span><span class="cp-motivo-cont">0/${CP_MOTIVO_MAX}</span></div>
+      <div class="umm-dlg-acc"><button type="button" class="btn" data-v="no">Volver</button><button type="button" class="btn btn-primary" data-v="si">Finalizar</button></div></div>`;
+    document.body.appendChild(ov); requestAnimationFrame(()=> ov.classList.add('show'));
+    const inp = ov.querySelector('input'), err = ov.querySelector('.pd-nota-err'), cont = ov.querySelector('.cp-motivo-cont');
+    setTimeout(()=> inp.focus(), 30);
+    inp.addEventListener('input', ()=>{ err.textContent = ''; cont.textContent = `${inp.value.length}/${CP_MOTIVO_MAX}`; });
+    const fin = v=>{ document.removeEventListener('keydown', tec, true); ov.remove(); res(v); };
+    const ok = ()=>{ const v = mayus(inp.value.trim()).slice(0, CP_MOTIVO_MAX); if(!v){ err.textContent = 'Escribí el motivo para finalizar.'; inp.focus(); return; } fin(v); };
+    const tec = e=>{
+      if(e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); fin(null); }
+      else if(e.key === 'Enter' && e.target === inp){ e.preventDefault(); e.stopImmediatePropagation(); ok(); }
+    };
+    document.addEventListener('keydown', tec, true);
+    ov.querySelector('[data-v="no"]').onclick = ()=> fin(null);
+    ov.querySelector('[data-v="si"]').onclick = ok;
+  });
+}
 // Fechas de la planilla en formato corto dd/mm/aa (al tocarlas se abre el calendario)
 function cpFechaCorta(iso){ if(!iso) return ''; const [y,m,d] = iso.split('-'); return `${d}/${m}/${y.slice(2)}`; }
 async function cpGuardar(id, cambios){
@@ -644,12 +668,18 @@ cpBody.addEventListener('click', async e=>{
   const est = e.target.closest('.cp-sw-estado');
   if(est){
     const tr = est.closest('tr'), id = tr.dataset.id, cerrado = !est.classList.contains('cerrado');
-    const x = (cpLista||[]).find(y=> y.id===id); if(x) x.cerrado = cerrado;
+    const x = (cpLista||[]).find(y=> y.id===id);
     const cambios = {cerrado};
-    if(cerrado){ cambios.proxContacto = ''; if(x) x.proxContacto = ''; }   // negocio cerrado: no hay que volver a contactar
+    if(cerrado){
+      // para finalizar hay que dejar el motivo: reemplaza la nota que hubiera
+      const motivo = await cpPedirMotivo(x && x.alumno);
+      if(motivo == null) return;
+      cambios.notas = motivo; cambios.proxContacto = '';   // negocio cerrado: no hay que volver a contactar
+      if(x){ x.notas = motivo; x.proxContacto = ''; }
+    }
+    if(x) x.cerrado = cerrado;
     cpGuardar(id, cambios);
     renderClasesPrueba();
-    if(cerrado && !((x && x.notas) || '').trim()) setTimeout(()=> alert('Recuerde motivo en nota'), 50);
     return;
   }
   const del = e.target.closest('.cp-del');

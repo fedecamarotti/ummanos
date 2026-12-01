@@ -1928,3 +1928,8 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 .lq-hs-nueva td{background:#fbf6ea !important;border-bottom:2px solid #eadfc4;}
 .lq-hs-add{padding:6px 12px;font-size:11.5px;}
 @media (max-width:900px){ .lq-top{grid-template-columns:1fr;justify-items:center;} .lq-top > span:first-child{display:none;} .lq-hs-res{grid-template-columns:1fr 1fr;} .lq-hs-tabla{min-width:720px;} }
+
+/* Clases de prueba: motivo al finalizar */
+.cp-motivo-txt{width:100%;box-sizing:border-box;margin-top:12px;padding:10px 12px;border:1px solid var(--border,#d8d2c4);border-radius:10px;font:inherit;text-transform:uppercase}
+.cp-motivo-pie{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;min-height:16px}
+.cp-motivo-cont{font-size:11px;color:#8a8578;margin-left:auto}
