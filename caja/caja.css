@@ -1936,3 +1936,6 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 
 /* Liquidaciones: tilde Saldada */
 .lq-tabla .lq-saldada{width:18px;height:18px;accent-color:#6f7f5e;cursor:pointer;vertical-align:middle}
+
+.lq-x.lq-x-roja{color:#c0392b;font-weight:700;font-size:14px}
+.lq-x.lq-x-roja:hover{color:#fff;background:#c0392b}
