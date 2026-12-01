@@ -611,6 +611,8 @@ async function lqImportarMomoyoga(file){
 function lqAgregarInmersion(filas){
   const nombres = [...new Set(filas.filter(f=> f.inmersion).map(f=> f.alumno.replace(/ \(INMERSION\)$/,'').trim()).filter(Boolean))];
   if(!nombres.length) return;
+  // Solo quienes dan el taller de Inmersión (Pedro y Eugenia Ferreti) lo cobran; en los demás la Inmersión solo queda en $0
+  if(!(lqPersona(lqEd.persona)||{}).tallerPct) return;
   let ai = lqEd.anexos.findIndex(a=> a.tipo==='taller' && /INMERSI/i.test(a.titulo||''));
   if(ai < 0){
     lqEd.anexos.push({tipo:'taller', titulo:'DETALLE TALLER INMERSION', pct:(lqPersona(lqEd.persona)||{}).tallerPct || 40, filas:[]});
