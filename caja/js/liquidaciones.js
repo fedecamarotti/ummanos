@@ -280,7 +280,8 @@ function lqNueva(nombre, mes){
   // Copia la estructura del mes anterior (alquileres, sueldo fijo, etc.) para cargar más rápido
   const ant = nombre && lqTodas.filter(l=> l.persona===nombre && l.mes < mes).sort((a,b)=> b.mes.localeCompare(a.mes))[0];
   if(ant){
-    liq.ummana = (ant.ummana||[]).filter(it=> it.cat==='alq' && !/EXTRA/.test(it.c||'')).map(it=> ({...it}));
+    // solo los alquileres fijos por día de la semana (no las horas extra ni los días con fecha, que cambian cada mes)
+    liq.ummana = (ant.ummana||[]).filter(it=> it.cat==='alq' && !/EXTRA/.test(it.c||'') && !/\d{1,2}\/\d{1,2}/.test(it.dia||'')).map(it=> ({...it}));
     liq.prof = (ant.prof||[]).filter(it=> it.fijo).map(it=> ({...it}));
     liq._copiado = ant.mes;
   }
