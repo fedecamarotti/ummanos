@@ -1889,7 +1889,11 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
   .lq-kpis{grid-template-columns:repeat(2,1fr);} .lq-kpi:first-child{grid-column:1 / -1;}
   .lq-graficos{grid-template-columns:1fr;}
   .lq-datos{grid-template-columns:1fr 1fr;}
-  .lq-tabla col:nth-child(3), .lq-tabla col:nth-child(4), .lq-tabla th:nth-child(3), .lq-tabla th:nth-child(4), .lq-tabla td:nth-child(3), .lq-tabla td:nth-child(4), .lq-tabla th:nth-child(2), .lq-tabla td:nth-child(2){display:none;}
+  .lq-tabla col:nth-child(2), .lq-tabla col:nth-child(3), .lq-tabla col:nth-child(4), .lq-tabla th:nth-child(3), .lq-tabla th:nth-child(4), .lq-tabla td:nth-child(3), .lq-tabla td:nth-child(4), .lq-tabla th:nth-child(2), .lq-tabla td:nth-child(2){display:none;}
+  /* mismas columnas en todas las tablas (consultorios, profesores, personal) */
+  .lq-tabla{table-layout:fixed;width:100%;}
+  .lq-tabla col:nth-child(1){width:auto !important;} .lq-tabla col:nth-child(5){width:32% !important;} .lq-tabla col:nth-child(6){width:19% !important;} .lq-tabla col:nth-child(7){width:17% !important;}
+  .lq-tabla td:first-child{overflow-wrap:anywhere;}
   .lq-cab{display:none;}
   .lq-fila{grid-template-columns:1fr 1fr 1fr 26px;grid-template-areas:"c c c x" "v h val val" "i i i i";padding:8px;border:1px solid #efe6cf;border-radius:10px;}
   .lq-fila > .lq-c{grid-area:c;} .lq-fila [data-f=veces]{grid-area:v;} .lq-fila [data-f=horas]{grid-area:h;} .lq-fila [data-f=val]{grid-area:val;} .lq-fila [data-f=imp]{grid-area:i;} .lq-fila .lq-x{grid-area:x;}
