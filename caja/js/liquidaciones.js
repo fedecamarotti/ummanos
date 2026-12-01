@@ -95,12 +95,14 @@ const lqPeriodo = (p, mes)=> p && p.adelantado ? mes : lqSumMes(mes, -1);
 function lqAnexoTotales(a){
   if(a.tipo==='clases'){ const tot = a.filas.reduce((s,f)=> s + (Number(f.valor)||0), 0); return {base: tot, prof: Math.round(tot * (Number(a.pct)||0) / 100)}; }
   if(a.tipo==='taller'){ const tot = a.filas.reduce((s,f)=> s + (Number(f.pago)||0), 0); return {base: tot, prof: Math.round(tot * (Number(a.pct)||0) / 100)}; }
-  if(a.tipo==='jornada'){ let umm = 0, prof = 0; a.filas.forEach(f=>{ const r = lqJornadaFila(f, a.pct); umm += r.umm; prof += r.prof; }); return {base: umm + prof, umm, prof}; }
+  if(a.tipo==='jornada'){ let umm = 0, prof = 0; a.filas.filter(f=> !lqJorVacia(f)).forEach(f=>{ const r = lqJornadaFila(f, a.pct); umm += r.umm; prof += r.prof; }); return {base: umm + prof, umm, prof}; }
   if(a.tipo==='pacientes'){ const tot = a.filas.reduce((s,f)=> s + (Number(f.pago)||0), 0); return {base: tot, prof: Math.round(tot * (Number(a.pct)||0) / 100)}; }
   if(a.tipo==='asist'){ const tot = a.filas.reduce((s,f)=> s + (f.paciente || f.tto ? (Number(f.fijo!=null && f.fijo!=='' ? f.fijo : a.fijo)||0) : 0), 0); return {base: tot, prof: tot, n: a.filas.filter(f=> f.paciente || f.tto).length}; }
   if(a.tipo==='horas'){ let h = 0, tot = 0; a.filas.forEach(f=>{ const r = lqHorasFila(f, a); h += r.horas; tot += r.total; }); return {horas: h, prof: tot, base: tot}; }
   return {base:0, prof:0};
 }
+// Fila de jornada sin paciente, tratamiento ni pago: no cuenta (ni en totales ni en el PDF)
+const lqJorVacia = f => !String(f.paciente||'').trim() && !String(f.tto||'').trim() && !(Number(f.pagado)||0);
 function lqJornadaFila(f, pct){
   const base = (Number(f.pagado)||0) - (Number(f.costo)||0) - (Number(f.extra)||0) - (Number(f.asist)||0);
   const umm = f.familia ? 0 : Math.round(base * (Number(pct)||0) / 100);
@@ -357,7 +359,7 @@ function lqAnexoHTML(a, ai){
         <td><input type="text" data-fi="${fi}" data-k="tto" value="${escHtml(f.tto||'')}"></td>
         ${['pagado','costo','extra','asist'].map(k=> `<td><input type="text" inputmode="numeric" class="n" data-fi="${fi}" data-k="${k}" value="${f[k] ? Number(f[k]).toLocaleString('es-AR') : ''}" placeholder="0"></td>`).join('')}
         <td class="c"><input type="checkbox" data-fi="${fi}" data-k="familia" ${f.familia?'checked':''}></td>
-        <td class="n">${lq$(r.umm)}</td><td class="n"><b>${lq$(r.prof)}</b></td>
+        <td class="n">${lqJorVacia(f) ? '—' : lq$(r.umm)}</td><td class="n"><b>${lqJorVacia(f) ? '—' : lq$(r.prof)}</b></td>
         <td><button type="button" class="lq-x" data-fi-quitar="${fi}">✕</button></td></tr>`; }).join('')}
       </tbody></table></div><button type="button" class="lq-addb" data-ax-fila>+ Paciente</button>
       <div class="lq-atot"><span>Total ${a.pct}% Ummana <b>${lq$(tot.umm)}</b></span>${pctIn('Ummana')}<span>Pago profesional <b>${lq$(tot.prof)}</b></span></div>`;
@@ -563,7 +565,7 @@ function lqAgregar(tipo){
   if(tipo==='clases'){ document.getElementById('lqArchivo').click(); return; }
   if(tipo==='taller')  return nuevoAnexo({tipo:'taller', titulo:'DETALLE TALLER', pct:(lqPersona(l.persona)||{}).tallerPct || 60, filas:[{}]}, 'TALLER · VER ANEXO');
   if(tipo==='grupo')   return nuevoAnexo({tipo:'taller', titulo:'DETALLE GRUPO DE ESTUDIO', pct:60, filas:[{}]}, 'GRUPO DE ESTUDIO · VER ANEXO');
-  if(tipo==='jornada') return nuevoAnexo({tipo:'jornada', titulo:'DETALLE JORNADA DE TRATAMIENTOS', pct:30, filas:[{asist:35000}]}, '% JORNADA DE TRATAMIENTOS (70%) · VER ANEXO');
+  if(tipo==='jornada') return nuevoAnexo({tipo:'jornada', titulo:'DETALLE JORNADA DE TRATAMIENTOS', pct:30, filas:[]}, '% JORNADA DE TRATAMIENTOS (70%) · VER ANEXO');
   if(tipo==='pctPx'){ l.anexos.push({tipo:'pacientes', titulo:'DETALLE PACIENTES', pct:40, filas:[{}]}); l.ummana.push({c:'UMMANA PACIENTES · VER ANEXO', anexo: l.anexos.length-1, cat:'otro'}); lqRenderEditor(); return; }
   if(tipo==='asist')   return nuevoAnexo({tipo:'asist', titulo:'DETALLE ASISTENCIA JORNADA DE TRATAMIENTOS', fijo:35000, filas:[{}]}, 'ASISTENCIA JORNADA DE TRATAMIENTOS · VER ANEXO');
   if(tipo==='horas'){ const p = lqPersona(l.persona); const mant = p && /MANTEN/.test(p.area);
@@ -754,7 +756,7 @@ async function pdfLiquidacion(liq){
       if(a.tipo==='jornada'){
         head = ['Fecha','Paciente','Tratamiento','Pagado','Costo','Extra','Asist.',`${a.pct}% Umm.`,`${100-a.pct}% Prof.`];
         const g = v=> Number(v) ? lq$(v) : '-';
-        body = a.filas.map(f=>{ const r = lqJornadaFila(f, a.pct); return [f.fecha||'', f.paciente||'', f.tto||'', lq$(f.pagado||0), g(f.costo), g(f.extra), g(f.asist), lq$(r.umm), lq$(r.prof)]; });
+        body = a.filas.filter(f=> !lqJorVacia(f)).map(f=>{ const r = lqJornadaFila(f, a.pct); return [f.fecha||'', f.paciente||'', f.tto||'', lq$(f.pagado||0), g(f.costo), g(f.extra), g(f.asist), lq$(r.umm), lq$(r.prof)]; });
         cs = {0:{cellWidth:32}, 1:{cellWidth:78}, 2:{cellWidth:'auto'}, 3:{halign:'right',cellWidth:50}, 4:{halign:'right',cellWidth:44}, 5:{halign:'right',cellWidth:40}, 6:{halign:'right',cellWidth:40}, 7:{halign:'right',cellWidth:48}, 8:{halign:'right',cellWidth:52}};
         fs = 7.3; marcar = c=>{ if(c.column.index===8) c.cell.styles.fontStyle = 'bold'; };
         totales = [[`Total ${a.pct}% Ummana`, lq$(t.umm)], [`Total ${100-a.pct}% profesional`, lq$(t.prof), true]];
