@@ -494,6 +494,8 @@ function esAdminSueros(){ return esFede() || seccionesUsuario().includes('sueros
 function suerosLimitado(){ return !esAdminSueros() && seccionesUsuario().includes('sueros-informes'); }
 // Dra. Victoria Barbieri: secciones ["victoria"] → solo ve su botón (Pedidos secretaría, Cobros, Pacientes/alumnos)
 function esVictoria(){ return !!currentUser && currentUser.rol !== 'admin' && seccionesUsuario().includes('victoria'); }
+// Liquidaciones: Fede y Pedro
+function puedeVerLiq(){ return esFede() || (!!currentUser && currentUser.rol==='admin' && /\bpedro\b/i.test((currentUser.nombre||'').trim())); }
 function puedeVerVictoria(){ return esFede() || esVictoria(); }
 function aplicarRolUI(){
   const esAdmin = currentUser.rol === 'admin';
@@ -519,7 +521,7 @@ function aplicarRolUI(){
   document.getElementById('sBtnPacientes').classList.toggle('col-hidden', !esAdminSueros());
   // Fila de secciones arriba y los botones de cada sección debajo (cada uno ve solo lo que tiene acceso)
   const tabs = document.getElementById('fedeTabs');
-  const verTab = {movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFede(), informes:esAdmin, conta:puedeVerVictoria(), grande:esAdmin, cajas:esAdmin, liq:esFede(), backup:esAdmin};
+  const verTab = {movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFede(), informes:esAdmin, conta:puedeVerVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
   tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !verTab[b.dataset.ir]));
   tabs.classList.toggle('una-sola', Object.values(verTab).filter(Boolean).length===1);
   tabs.classList.remove('col-hidden');

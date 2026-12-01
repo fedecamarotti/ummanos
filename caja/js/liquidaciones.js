@@ -134,7 +134,7 @@ const lqCantTxt = it=>{
 
 /* ---------- Vista ---------- */
 function lqSuscribir(){
-  if(lqUnsub || !esFede()) return;
+  if(lqUnsub || !puedeVerLiq()) return;
   lqUnsub = db.collection('liquidaciones').onSnapshot(snap=>{
     lqTodas = snap.docs.filter(d=> !d.id.startsWith('_')).map(d=> ({id:d.id, ...d.data()})).filter(l=> !l.eliminado);
     if(vistaActual==='liq' && !lqEd) lqRenderResumen();
