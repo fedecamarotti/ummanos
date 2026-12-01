@@ -184,21 +184,22 @@ function lqRenderResumen(){
   // lista por grupo
   const filas = g=> LQ_PERSONAS.filter(p=> p.grupo===g).map(p=>{
     const l = delMes.find(x=> x.persona===p.n);
-    if(!l) return `<tr class="lq-vacia" data-nueva="${escHtml(p.n)}"><td><b>${escHtml(p.n)}</b><small>${escHtml(p.area)}</small></td><td><span class="lq-chip">Sin cargar</span></td><td></td><td></td><td></td><td class="lq-acc"><button class="btn lq-btn-cargar" type="button">Cargar</button></td></tr>`;
+    if(!l) return `<tr class="lq-vacia" data-nueva="${escHtml(p.n)}"><td><b>${escHtml(p.n)}</b><small>${escHtml(p.area)}</small></td><td><span class="lq-chip">Sin cargar</span></td><td></td><td></td><td></td><td></td><td class="lq-acc"><button class="btn lq-btn-cargar" type="button">Cargar</button></td></tr>`;
     const t = lqTotales(l);
     return `<tr data-abrir="${escHtml(l.id)}"><td><b>${escHtml(p.n)}</b><small>${escHtml(l.area||p.area)}</small></td>
       <td><button type="button" class="lq-chip lq-chip-btn ${l.lista ? 'ok' : 'bor'}" data-estado="${escHtml(l.id)}" title="Tocá para pasar a ${l.lista ? 'Borrador' : 'Lista'}">${l.lista ? 'Lista' : 'Borrador'}</button></td>
       <td class="n">${lq$(t.totU)}</td><td class="n">${lq$(t.totP)}</td>
       <td class="n lq-saldo ${t.saldo>=0 ? 'cob' : 'pag'}"><b>${lq$(Math.abs(t.saldo))}</b><small>${t.saldo>=0 ? 'abona a Ummana' : 'Ummana le abona'}</small></td>
+      <td class="c"><input type="checkbox" class="lq-saldada" data-saldada="${escHtml(l.id)}" ${l.saldada ? 'checked' : ''} title="${l.saldada ? `Saldada${l.saldadaPor ? ' · ' + escHtml(l.saldadaPor) : ''}` : 'Marcar como saldada'}"></td>
       <td class="lq-acc"><button class="lq-ico" type="button" data-pdf="${escHtml(l.id)}" title="Ver PDF">PDF</button></td></tr>`;
   }).join('');
   const extras = delMes.filter(l=> !lqPersona(l.persona));
   document.getElementById('lqListaTit').textContent = `Liquidaciones de ${MESES[lqMes.month-1].toLowerCase()}`;
   document.getElementById('lqLista').innerHTML = LQ_GRUPOS.map(([g, tit])=> `
     <div class="lq-grupo">${tit}</div>
-    <table class="lq-tabla"><colgroup><col><col style="width:110px"><col style="width:140px"><col style="width:140px"><col style="width:170px"><col style="width:90px"></colgroup>
-      <thead><tr><th>Profesional</th><th>Estado</th><th>Pago a Ummana</th><th>Pago a profesional</th><th>Total</th><th></th></tr></thead>
-      <tbody>${filas(g)}${g==='personal' ? extras.map(l=>{ const t = lqTotales(l); return `<tr data-abrir="${escHtml(l.id)}"><td><b>${escHtml(l.persona)}</b><small>${escHtml(l.area||'')}</small></td><td><span class="lq-chip bor">Borrador</span></td><td class="n">${lq$(t.totU)}</td><td class="n">${lq$(t.totP)}</td><td class="n lq-saldo ${t.saldo>=0?'cob':'pag'}"><b>${lq$(Math.abs(t.saldo))}</b></td><td></td></tr>`; }).join('') : ''}</tbody>
+    <table class="lq-tabla"><colgroup><col><col style="width:110px"><col style="width:140px"><col style="width:140px"><col style="width:170px"><col style="width:80px"><col style="width:90px"></colgroup>
+      <thead><tr><th>Profesional</th><th>Estado</th><th>Pago a Ummana</th><th>Pago a profesional</th><th>Total</th><th>Saldada</th><th></th></tr></thead>
+      <tbody>${filas(g)}${g==='personal' ? extras.map(l=>{ const t = lqTotales(l); return `<tr data-abrir="${escHtml(l.id)}"><td><b>${escHtml(l.persona)}</b><small>${escHtml(l.area||'')}</small></td><td><span class="lq-chip bor">Borrador</span></td><td class="n">${lq$(t.totU)}</td><td class="n">${lq$(t.totP)}</td><td class="n lq-saldo ${t.saldo>=0?'cob':'pag'}"><b>${lq$(Math.abs(t.saldo))}</b></td><td></td><td></td></tr>`; }).join('') : ''}</tbody>
     </table>`).join('');
 }
 document.getElementById('lqLista').addEventListener('click', e=>{
@@ -207,6 +208,13 @@ document.getElementById('lqLista').addEventListener('click', e=>{
     est.disabled = true;
     db.collection('liquidaciones').doc(l.id).update({lista: !l.lista, actualizadoPor: currentUser.nombre, actualizadoEn: firebase.firestore.FieldValue.serverTimestamp()})
       .catch(err=>{ est.disabled = false; ummAviso('No se pudo cambiar el estado: ' + err.message); });
+    return; }
+  const sal = e.target.closest('[data-saldada]');
+  if(sal){ e.stopPropagation(); const l = lqTodas.find(x=> x.id===sal.dataset.saldada); if(!l) return;
+    const v = sal.checked; sal.disabled = true;
+    db.collection('liquidaciones').doc(l.id).update({saldada: v, saldadaPor: v ? currentUser.nombre : firebase.firestore.FieldValue.delete(), saldadaEn: v ? firebase.firestore.FieldValue.serverTimestamp() : firebase.firestore.FieldValue.delete()})
+      .then(()=>{ sal.disabled = false; })
+      .catch(err=>{ sal.disabled = false; sal.checked = !v; ummAviso('No se pudo marcar: ' + err.message); });
     return; }
   const pdf = e.target.closest('[data-pdf]');
   if(pdf){ e.stopPropagation(); const l = lqTodas.find(x=> x.id===pdf.dataset.pdf); if(l) lqVerPDF(l); return; }
@@ -672,6 +680,10 @@ async function lqGuardar(){
   const datos = JSON.parse(JSON.stringify({...l, id: undefined, _copiado: undefined}));
   datos.persona = mayus(l.persona); datos.area = mayus(l.area||'');
   datos.totU = t.totU; datos.totP = t.totP; datos.saldo = t.saldo;
+  // "Saldada" se maneja desde la lista: se respeta lo que tenga guardado ahora
+  delete datos.saldada; delete datos.saldadaPor; delete datos.saldadaEn;
+  const viva = lqTodas.find(x=> x.id===id);
+  if(viva && viva.saldada){ datos.saldada = true; if(viva.saldadaPor) datos.saldadaPor = viva.saldadaPor; if(viva.saldadaEn) datos.saldadaEn = viva.saldadaEn; }
   datos.actualizadoPor = currentUser.nombre; datos.actualizadoEn = firebase.firestore.FieldValue.serverTimestamp();
   const btn = document.getElementById('lqGuardar'); btn.disabled = true;
   try{
