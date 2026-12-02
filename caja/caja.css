@@ -1946,3 +1946,8 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 /* Horas secretaría en ventana */
 #overlayHs .lq-hs-tabla{width:100%}
 #overlayHs .lq-hs-tabla tfoot td{border-top:1px solid var(--border);padding-top:8px}
+#overlayHs .modal{max-width:980px;width:96vw}
+#overlayHs .lq-tw{overflow-x:auto}
+#overlayHs .lq-hs-tabla select{min-width:120px}
+#overlayHs .lq-hs-tabla input[type=text]{width:80px}
+#overlayHs .lq-hs-tabla input[type=date]{min-width:140px}
