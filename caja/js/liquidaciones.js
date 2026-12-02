@@ -1030,14 +1030,15 @@ function lqSaldar(l){
   const medTxt = p=> (p.pagos||[]).map(x=> x.medio==='mp' ? 'MP' : 'Efectivo').join(' + ') || '—';
   ov.innerHTML = `<div class="umm-dlg-card lqs-card" role="dialog" aria-modal="true">
     <div class="umm-dlg-msg"><b>${escHtml(l.persona)}</b><br><span class="pd-nota-sub">${cobra ? 'Abona a Ummana' : 'Ummana le abona'} ${lq$(total0)} · ${lqMesLargo(l.mes).toLowerCase()}</span></div>
-    ${ps.length ? `<div class="lqs-pagos">${ps.map((p,i)=> `<div class="lqs-pago"><span>${fCorta(p.fechaISO)}</span><span>${medTxt(p)} · caja ${p.caja}</span><b>${lq$(p.total)}</b><button type="button" class="lq-x" data-quitar-pago="${i}" title="Anular este pago">✕</button></div>`).join('')}
+    ${ps.length ? `<div class="lqs-pagos">${ps.map((p,i)=> `<div class="lqs-pago"><span>${fCorta(p.fechaISO)}</span><span>${p.sinCaja ? 'Ya cargado en caja' : `${medTxt(p)} · caja ${p.caja}`}${p.nota ? `<small class="lqs-pnota">${escHtml(p.nota)}</small>` : ''}</span><b>${lq$(p.total)}</b><button type="button" class="lq-x" data-quitar-pago="${i}" title="Anular este pago">✕</button></div>`).join('')}
       <div class="lqs-resta">${l.saldada ? 'Saldado' : `Resta ${lq$(resta)}`}</div></div>` : (l.saldada ? `<div class="lqs-pagos"><div class="lqs-resta">Saldado sin pagos cargados en caja <button type="button" class="lqs-add" id="lqsQuitarTilde">Quitar tilde</button></div></div>` : '')}
     ${l.saldada ? '' : `
+    <label class="lqs-sincaja"><input type="checkbox" id="lqsSinCaja"><span>Ya está cargado en caja<small>Lo pagó en secretaría: no mueve la caja, nota obligatoria</small></span></label>
     <label class="lqs-l">Fecha<input type="date" id="lqsFecha" value="${hoyISO()}" max="${hoyISO()}" data-no-mayus></label>
-    <label class="lqs-l">Caja<select id="lqsCaja"><option value="grande" selected>Grande</option><option value="chica">Chica</option></select></label>
+    <label class="lqs-l lqs-concaja">Caja<select id="lqsCaja"><option value="grande" selected>Grande</option><option value="chica">Chica</option></select></label>
     <label class="lqs-l">Total${ps.length ? ' de este pago' : ''}<input type="text" id="lqsTotal" inputmode="numeric" placeholder="${lq$(resta)}" autocomplete="off" data-no-mayus></label>
     <div class="lqs-tipo col-hidden" id="lqsTipo"><label><input type="radio" name="lqsTipo" value="parcial" checked> Pago parcial (queda resto)</label><label><input type="radio" name="lqsTipo" value="saldado"> Dar por saldado</label></div>
-    <div class="lqs-l">Medio de pago<div id="lqsMedios"><div class="lqs-medio-fila">${medioSel('efectivo')}<input type="text" class="lqs-monto col-hidden" inputmode="numeric" placeholder="Monto" data-no-mayus></div></div>
+    <div class="lqs-l lqs-concaja">Medio de pago<div id="lqsMedios"><div class="lqs-medio-fila">${medioSel('efectivo')}<input type="text" class="lqs-monto col-hidden" inputmode="numeric" placeholder="Monto" data-no-mayus></div></div>
       <button type="button" class="lqs-add" id="lqsAddMedio">+ Agregar medio de pago</button></div>
     <label class="lqs-l">Notas<input type="text" id="lqsNota" maxlength="80" placeholder="Opcional"></label>`}
     <span class="pd-error lqs-err"></span>
@@ -1066,6 +1067,12 @@ function lqSaldar(l){
   if(qt) qt.onclick = async ()=>{ try{ await db.collection('liquidaciones').doc(l.id).update({saldada: false, saldadaPor: firebase.firestore.FieldValue.delete(), saldadaEn: firebase.firestore.FieldValue.delete()}); cerrar(); }catch(e){ err.textContent = 'No se pudo: ' + e.message; } };
   if(l.saldada) return;
   fmt($('#lqsTotal'));
+  // nota obligatoria si no mueve la caja o si se da por saldado con menos
+  const notaOblig = ()=> $('#lqsSinCaja').checked || (!$('#lqsTipo').classList.contains('col-hidden') && (ov.querySelector('input[name=lqsTipo]:checked')||{}).value === 'saldado');
+  const refrescarNota = ()=>{ $('#lqsNota').placeholder = notaOblig() ? 'Obligatoria: ej. 124.000 los pagó los días que atendió' : 'Opcional'; };
+  $('#lqsSinCaja').addEventListener('change', ()=>{ ov.querySelectorAll('.lqs-concaja').forEach(x=> x.classList.toggle('col-hidden', $('#lqsSinCaja').checked)); refrescarNota(); err.textContent = ''; });
+  ov.querySelectorAll('input[name=lqsTipo]').forEach(r=> r.addEventListener('change', refrescarNota));
+  $('#lqsTotal').addEventListener('input', ()=> setTimeout(refrescarNota));
   // si el total es menor a lo que resta: ¿pago parcial o se da por saldado?
   $('#lqsTotal').addEventListener('input', ()=>{ const v = num($('#lqsTotal').value); $('#lqsTipo').classList.toggle('col-hidden', !($('#lqsTotal').value.trim() && v < resta)); });
   $('#lqsAddMedio').onclick = ()=>{
@@ -1080,25 +1087,28 @@ function lqSaldar(l){
   $('[data-v="si"]').onclick = async ()=>{
     const caja = $('#lqsCaja').value, totalTxt = $('#lqsTotal').value.trim(), total = num(totalTxt), nota = mayus($('#lqsNota').value.trim());
     if(!totalTxt){ err.textContent = 'Completá el total.'; $('#lqsTotal').focus(); return; }
+    const sinCaja = $('#lqsSinCaja').checked;
+    if(notaOblig() && !nota){ err.textContent = 'Escribí la nota (es obligatoria en este caso).'; $('#lqsNota').focus(); return; }
     const filas = [...ov.querySelectorAll('.lqs-medio-fila')];
     let pagos;
-    if(filas.length === 1) pagos = total ? [{medio: filas[0].querySelector('select').value, valor: total}] : [];
+    if(sinCaja) pagos = [];
+    else if(filas.length === 1) pagos = total ? [{medio: filas[0].querySelector('select').value, valor: total}] : [];
     else {
       pagos = filas.map(f=> ({medio: f.querySelector('select').value, valor: num(f.querySelector('.lqs-monto').value)}));
       if(pagos.some(p=> !p.valor)){ err.textContent = 'Completá el monto de cada medio de pago.'; return; }
       if(pagos[0].medio === pagos[1].medio){ err.textContent = 'Elegí dos medios de pago distintos.'; return; }
       if(pagos.reduce((s,p)=> s+p.valor, 0) !== total){ err.textContent = `Los medios de pago suman ${lq$(pagos.reduce((s,p)=> s+p.valor, 0))} y el total es ${lq$(total)}.`; return; }
     }
-    if(caja==='chica' && total && !cajaActual){ err.textContent = 'La caja chica está cerrada: abrila o elegí caja grande.'; return; }
+    if(!sinCaja && caja==='chica' && total && !cajaActual){ err.textContent = 'La caja chica está cerrada: abrila o elegí caja grande.'; return; }
     const fecha = $('#lqsFecha').value;
     if(!fecha || fecha > hoyISO()){ err.textContent = 'Revisá la fecha del pago.'; return; }
-    if(caja==='chica' && total && cajaActual && fecha !== cajaActual.fechaISO){ err.textContent = 'En caja chica el pago va con la fecha de la caja abierta. Para otro día elegí caja grande.'; return; }
+    if(!sinCaja && caja==='chica' && total && cajaActual && fecha !== cajaActual.fechaISO){ err.textContent = 'En caja chica el pago va con la fecha de la caja abierta. Para otro día elegí caja grande.'; return; }
     const completo = total >= resta || (ov.querySelector('input[name=lqsTipo]:checked')||{}).value === 'saldado';
     const btn = $('[data-v="si"]'); btn.disabled = true;
     try{
       const hoy = fecha, [y,m,d] = hoy.split('-');
       let movId = null;
-      if(total){
+      if(total && !sinCaja){
         const ref = await db.collection('movimientos').add({
           fechaISO: hoy, fechaDisplay: `${+d}/${+m}`, pac: mayus(l.persona), prof: cobra ? LQ_MOV_PROF_IN : LQ_MOV_PROF_EG, concepto: LQ_MOV_CONCEPTO, codigo: '',
           notas: nota, moneda: '$', valor: total,
@@ -1109,7 +1119,7 @@ function lqSaldar(l){
         });
         movId = ref.id;
       }
-      const nuevo = {caja, total, pagos, nota, movId, fechaISO: hoy, tipo: cobra ? 'ingreso' : 'egreso', por: currentUser.nombre};
+      const nuevo = {caja: sinCaja ? '' : caja, sinCaja, total, pagos, nota, movId, fechaISO: hoy, tipo: cobra ? 'ingreso' : 'egreso', por: currentUser.nombre};
       await db.collection('liquidaciones').doc(l.id).update({pagosSaldo: [...ps, nuevo], pagoSaldado: firebase.firestore.FieldValue.delete(),
         saldada: completo, ...(completo ? {saldadaPor: currentUser.nombre, saldadaEn: firebase.firestore.FieldValue.serverTimestamp()} : {})});
       cerrar();

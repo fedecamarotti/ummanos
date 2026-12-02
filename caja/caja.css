@@ -1985,3 +1985,8 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 .lqs-resta{text-align:right;font-weight:700;padding-top:6px;color:#b0603f}
 .lqs-tipo{display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:12px}
 .lqs-tipo label{display:flex;gap:6px;align-items:center;cursor:pointer}
+
+.lqs-sincaja{display:flex;gap:6px;align-items:flex-start;margin-top:10px;font-size:12px;cursor:pointer;line-height:1.3}
+.lqs-sincaja small{display:block;color:var(--muted);font-size:10.5px}
+.lqs-sincaja input{margin-top:2px}
+.lqs-pnota{display:block;color:var(--muted);font-size:10.5px}
