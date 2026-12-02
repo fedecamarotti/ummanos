@@ -1033,6 +1033,7 @@ function lqSaldar(l){
     ${ps.length ? `<div class="lqs-pagos">${ps.map((p,i)=> `<div class="lqs-pago"><span>${fCorta(p.fechaISO)}</span><span>${medTxt(p)} · caja ${p.caja}</span><b>${lq$(p.total)}</b><button type="button" class="lq-x" data-quitar-pago="${i}" title="Anular este pago">✕</button></div>`).join('')}
       <div class="lqs-resta">${l.saldada ? 'Saldado' : `Resta ${lq$(resta)}`}</div></div>` : (l.saldada ? `<div class="lqs-pagos"><div class="lqs-resta">Saldado sin pagos cargados en caja <button type="button" class="lqs-add" id="lqsQuitarTilde">Quitar tilde</button></div></div>` : '')}
     ${l.saldada ? '' : `
+    <label class="lqs-l">Fecha<input type="date" id="lqsFecha" value="${hoyISO()}" max="${hoyISO()}" data-no-mayus></label>
     <label class="lqs-l">Caja<select id="lqsCaja"><option value="grande" selected>Grande</option><option value="chica">Chica</option></select></label>
     <label class="lqs-l">Total${ps.length ? ' de este pago' : ''}<input type="text" id="lqsTotal" inputmode="numeric" placeholder="${lq$(resta)}" autocomplete="off" data-no-mayus></label>
     <div class="lqs-tipo col-hidden" id="lqsTipo"><label><input type="radio" name="lqsTipo" value="parcial" checked> Pago parcial (queda resto)</label><label><input type="radio" name="lqsTipo" value="saldado"> Dar por saldado</label></div>
@@ -1089,10 +1090,13 @@ function lqSaldar(l){
       if(pagos.reduce((s,p)=> s+p.valor, 0) !== total){ err.textContent = `Los medios de pago suman ${lq$(pagos.reduce((s,p)=> s+p.valor, 0))} y el total es ${lq$(total)}.`; return; }
     }
     if(caja==='chica' && total && !cajaActual){ err.textContent = 'La caja chica está cerrada: abrila o elegí caja grande.'; return; }
+    const fecha = $('#lqsFecha').value;
+    if(!fecha || fecha > hoyISO()){ err.textContent = 'Revisá la fecha del pago.'; return; }
+    if(caja==='chica' && total && cajaActual && fecha !== cajaActual.fechaISO){ err.textContent = 'En caja chica el pago va con la fecha de la caja abierta. Para otro día elegí caja grande.'; return; }
     const completo = total >= resta || (ov.querySelector('input[name=lqsTipo]:checked')||{}).value === 'saldado';
     const btn = $('[data-v="si"]'); btn.disabled = true;
     try{
-      const hoy = hoyISO(), [y,m,d] = hoy.split('-');
+      const hoy = fecha, [y,m,d] = hoy.split('-');
       let movId = null;
       if(total){
         const ref = await db.collection('movimientos').add({
