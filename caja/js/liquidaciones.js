@@ -917,7 +917,7 @@ function lqHsRender(){
   document.getElementById('hsMesLabel').textContent = `${MESES[m-1]} ${y}`;
   document.getElementById('hsSub').textContent = `Valor hora ${lq$(LQ_VH_SEC)} · feriado o domingo, doble · van a la liquidación de ${MESES[(m % 12)].toLowerCase()}`;
   el.innerHTML = `
-    <div class="lq-tw"><table class="lq-at lq-hs-tabla"><thead><tr><th>Fecha</th><th>Secretaria</th><th>Ingreso</th><th>Egreso</th><th>Horas</th><th>Feriado / domingo</th><th>Importe</th><th></th></tr></thead><tbody>
+    <div class="lq-tw"><table class="lq-at lq-hs-tabla"><thead><tr><th>Fecha</th><th>Secretaria</th><th>Ing.</th><th>Eg.</th><th>Horas</th><th>Fer./Dom.</th><th>Importe</th><th></th></tr></thead><tbody>
       <tr class="lq-hs-nueva">
         <td><input type="date" id="hsFecha" value="${defFecha}" min="${mes}-01" max="${mes}-31" data-no-mayus></td>
         <td><select id="hsNombre"><option value="">Elegí…</option>${LQ_SECRETARIAS.map(n=> `<option ${lqHsFiltro===n?'selected':''}>${n}</option>`).join('')}</select></td>
@@ -940,9 +940,7 @@ function lqHsRender(){
     const h = lqHsHoras(i,e); document.getElementById('hsHoras').textContent = h ? fmtH(h) : '—'; document.getElementById('hsImp').textContent = h ? lq$(h * LQ_VH_SEC * (f?2:1)) : '—'; };
   ['hsIngreso','hsEgreso'].forEach(id=> document.getElementById(id).addEventListener('input', calc));
   document.getElementById('hsFeriado').addEventListener('change', calc);
-  // domingo: se marca feriado solo
-  const fe = document.getElementById('hsFecha'); const dom = ()=>{ const d = new Date(fe.value + 'T12:00'); if(!isNaN(d)) document.getElementById('hsFeriado').checked = d.getDay()===0; calc(); };
-  fe.addEventListener('change', dom); dom();
+  // Fer./Dom. arranca siempre destildado: se marca a mano
 }
 document.getElementById('lqHs').addEventListener('click', async e=>{
   const f = e.target.closest('[data-hs-f]'); if(f){ lqHsFiltro = f.dataset.hsF; lqHsRender(); return; }
