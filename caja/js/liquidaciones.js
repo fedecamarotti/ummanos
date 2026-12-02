@@ -147,6 +147,7 @@ function lqSuscribir(){
   lqUnsub = db.collection('liquidaciones').onSnapshot(snap=>{
     lqTodas = snap.docs.filter(d=> !d.id.startsWith('_')).map(d=> ({id:d.id, ...d.data()})).filter(l=> !l.eliminado);
     if(vistaActual==='liq' && !lqEd) lqRenderResumen();
+    lqHsSincronizar();
   }, err=>{ document.getElementById('lqLista').innerHTML = `<div class="inf-proximamente">No se pudieron leer las liquidaciones: ${escHtml(err.message)}</div>`; });
 }
 function lqMostrar(){ lqSuscribir(); lqHsSuscribir(); if(lqEd) lqRenderEditor(); else lqRenderResumen(); }
@@ -190,7 +191,7 @@ function lqRenderResumen(){
       <td><button type="button" class="lq-chip lq-chip-btn ${l.lista ? 'ok' : 'bor'}" data-estado="${escHtml(l.id)}" title="Tocá para pasar a ${l.lista ? 'Borrador' : 'Lista'}">${l.lista ? 'Lista' : 'Borrador'}</button></td>
       <td class="n">${lq$(t.totU)}</td><td class="n">${lq$(t.totP)}</td>
       <td class="n lq-saldo ${t.saldo>=0 ? 'cob' : 'pag'}"><b>${lq$(Math.abs(t.saldo))}</b><small>${t.saldo>=0 ? 'abona a Ummana' : 'Ummana le abona'}</small></td>
-      <td class="c"><input type="checkbox" class="lq-saldada" data-saldada="${escHtml(l.id)}" ${l.saldada ? 'checked' : ''} title="${l.saldada ? `Saldada${l.saldadaPor ? ' · ' + escHtml(l.saldadaPor) : ''}` : 'Marcar como saldada'}"></td>
+      <td class="c"><input type="checkbox" class="lq-saldada" data-saldada="${escHtml(l.id)}" ${l.saldada ? 'checked' : ''} title="${l.saldada ? `Saldado${l.pagoSaldado ? ' · ' + lq$(l.pagoSaldado.total) + ' · caja ' + l.pagoSaldado.caja : ''}${l.saldadaPor ? ' · ' + escHtml(l.saldadaPor) : ''}` : 'Marcar como saldado'}"></td>
       <td class="lq-acc"><button class="lq-ico" type="button" data-pdf="${escHtml(l.id)}" title="Ver PDF">PDF</button></td></tr>`;
   }).join('');
   const extras = delMes.filter(l=> !lqPersona(l.persona));
@@ -198,7 +199,7 @@ function lqRenderResumen(){
   document.getElementById('lqLista').innerHTML = LQ_GRUPOS.map(([g, tit])=> `
     <div class="lq-grupo">${tit}</div>
     <table class="lq-tabla"><colgroup><col><col style="width:110px"><col style="width:140px"><col style="width:140px"><col style="width:170px"><col style="width:80px"><col style="width:90px"></colgroup>
-      <thead><tr><th>Profesional</th><th>Estado</th><th>Pago a Ummana</th><th>Pago a profesional</th><th>Total</th><th>Saldada</th><th></th></tr></thead>
+      <thead><tr><th>Profesional</th><th>Estado</th><th>Pago a Ummana</th><th>Pago a profesional</th><th>Total</th><th>Saldado</th><th></th></tr></thead>
       <tbody>${filas(g)}${g==='personal' ? extras.map(l=>{ const t = lqTotales(l); return `<tr data-abrir="${escHtml(l.id)}"><td><b>${escHtml(l.persona)}</b><small>${escHtml(l.area||'')}</small></td><td><span class="lq-chip bor">Borrador</span></td><td class="n">${lq$(t.totU)}</td><td class="n">${lq$(t.totP)}</td><td class="n lq-saldo ${t.saldo>=0?'cob':'pag'}"><b>${lq$(Math.abs(t.saldo))}</b></td><td></td><td></td></tr>`; }).join('') : ''}</tbody>
     </table>`).join('');
 }
@@ -210,11 +211,8 @@ document.getElementById('lqLista').addEventListener('click', e=>{
       .catch(err=>{ est.disabled = false; ummAviso('No se pudo cambiar el estado: ' + err.message); });
     return; }
   const sal = e.target.closest('[data-saldada]');
-  if(sal){ e.stopPropagation(); const l = lqTodas.find(x=> x.id===sal.dataset.saldada); if(!l) return;
-    const v = sal.checked; sal.disabled = true;
-    db.collection('liquidaciones').doc(l.id).update({saldada: v, saldadaPor: v ? currentUser.nombre : firebase.firestore.FieldValue.delete(), saldadaEn: v ? firebase.firestore.FieldValue.serverTimestamp() : firebase.firestore.FieldValue.delete()})
-      .then(()=>{ sal.disabled = false; })
-      .catch(err=>{ sal.disabled = false; sal.checked = !v; ummAviso('No se pudo marcar: ' + err.message); });
+  if(sal){ e.stopPropagation(); e.preventDefault(); const l = lqTodas.find(x=> x.id===sal.dataset.saldada); if(!l) return;
+    if(l.saldada) lqDesaldar(l); else lqSaldar(l);
     return; }
   const pdf = e.target.closest('[data-pdf]');
   if(pdf){ e.stopPropagation(); const l = lqTodas.find(x=> x.id===pdf.dataset.pdf); if(l) lqVerPDF(l); return; }
@@ -681,9 +679,9 @@ async function lqGuardar(){
   datos.persona = mayus(l.persona); datos.area = mayus(l.area||'');
   datos.totU = t.totU; datos.totP = t.totP; datos.saldo = t.saldo;
   // "Saldada" se maneja desde la lista: se respeta lo que tenga guardado ahora
-  delete datos.saldada; delete datos.saldadaPor; delete datos.saldadaEn;
+  delete datos.saldada; delete datos.saldadaPor; delete datos.saldadaEn; delete datos.pagoSaldado;
   const viva = lqTodas.find(x=> x.id===id);
-  if(viva && viva.saldada){ datos.saldada = true; if(viva.saldadaPor) datos.saldadaPor = viva.saldadaPor; if(viva.saldadaEn) datos.saldadaEn = viva.saldadaEn; }
+  if(viva && viva.saldada){ datos.saldada = true; if(viva.saldadaPor) datos.saldadaPor = viva.saldadaPor; if(viva.saldadaEn) datos.saldadaEn = viva.saldadaEn; if(viva.pagoSaldado) datos.pagoSaldado = viva.pagoSaldado; }
   datos.actualizadoPor = currentUser.nombre; datos.actualizadoEn = firebase.firestore.FieldValue.serverTimestamp();
   const btn = document.getElementById('lqGuardar'); btn.disabled = true;
   try{
@@ -889,7 +887,8 @@ function lqHsFilasDe(persona, mes){
 function lqHsSuscribir(){
   if(lqHsUnsub) return;
   lqHsUnsub = db.collection('horasSecretaria').onSnapshot(snap=>{
-    lqHs = snap.docs.map(d=> ({id: d.id, ...d.data()}));
+    lqHs = snap.docs.map(d=> ({id: d.id, ...d.data()})); lqHsListo = true;
+    lqHsSincronizar();
     if(lqHsAbierto) lqHsRender();
   }, err=>{ const el = document.getElementById('lqHs'); if(el) el.innerHTML = `<div class="inf-proximamente">No se pudieron leer las horas: ${escHtml(err.message)}</div>`; });
 }
@@ -982,3 +981,106 @@ document.getElementById('lqHs').addEventListener('change', async e=>{
     upd[k] = v; upd.horas = lqHsHoras(i, eg); }
   try{ await db.collection('horasSecretaria').doc(id).update(upd); }catch(err){ ummAviso('No se pudo guardar: ' + err.message); }
 });
+
+
+/* =====================================================================
+   HORAS SECRETARÍA → LIQUIDACIÓN, automático: mientras la liquidación de una secretaria
+   esté en Borrador (no Lista ni Saldado), su anexo de horas copia lo cargado en "Horas secretaría".
+   ===================================================================== */
+let lqHsListo = false, lqHsSyncT = null;
+function lqHsSincronizar(){
+  if(!puedeVerLiq() || !lqHsListo || !lqUnsub) return;
+  clearTimeout(lqHsSyncT);
+  lqHsSyncT = setTimeout(()=>{
+    lqTodas.forEach(l=>{
+      if(l.lista || l.saldada || !lqEsSecretaria(l.persona) || (lqEd && lqEd.id===l.id)) return;
+      const ai = (l.anexos||[]).findIndex(a=> a.tipo==='horas' && !a.porDia); if(ai < 0) return;
+      const filas = lqHsFilasDe(l.persona, l.periodo);
+      if(JSON.stringify(filas) === JSON.stringify(l.anexos[ai].filas||[])) return;
+      const anexos = JSON.parse(JSON.stringify(l.anexos)); anexos[ai].filas = filas;
+      const t = lqTotales({...l, anexos});
+      db.collection('liquidaciones').doc(l.id).update({anexos, totU: t.totU, totP: t.totP, saldo: t.saldo, horasSyncEn: firebase.firestore.FieldValue.serverTimestamp()})
+        .catch(err=> console.warn('No se pudieron pasar las horas a la liquidación de ' + l.persona, err));
+    });
+  }, 800);
+}
+
+/* =====================================================================
+   SALDADO — al tildarlo se carga el cobro/pago en la caja elegida (hoy):
+   saldo ≥ 0 → el profesional abona a Ummana (ingreso); saldo < 0 → Ummana le abona (egreso).
+   Movimiento: pac = persona, área LIQUIDACIONES / LIQUIDACIONES PAGO, concepto LIQUIDACION, notas.
+   ===================================================================== */
+const LQ_MOV_PROF_IN = 'LIQUIDACIONES', LQ_MOV_PROF_EG = 'LIQUIDACIONES PAGO', LQ_MOV_CONCEPTO = 'LIQUIDACION';
+function lqSaldar(l){
+  const t = lqTotales(l), cobra = t.saldo >= 0, sug = Math.abs(t.saldo);
+  const ov = document.createElement('div'); ov.className = 'umm-dlg';
+  const medioSel = v=> `<select class="lqs-medio"><option value="efectivo" ${v==='efectivo'?'selected':''}>Efectivo</option><option value="mp" ${v==='mp'?'selected':''}>MP</option></select>`;
+  ov.innerHTML = `<div class="umm-dlg-card lqs-card" role="dialog" aria-modal="true">
+    <div class="umm-dlg-msg"><b>${escHtml(l.persona)}</b><br><span class="pd-nota-sub">${cobra ? 'Abona a Ummana' : 'Ummana le abona'} · ${lqMesLargo(l.mes).toLowerCase()}</span></div>
+    <label class="lqs-l">Caja<select id="lqsCaja"><option value="grande" selected>Grande</option><option value="chica">Chica</option></select></label>
+    <label class="lqs-l">Total<input type="text" id="lqsTotal" inputmode="numeric" placeholder="${lq$(sug)}" autocomplete="off" data-no-mayus></label>
+    <div class="lqs-l">Medio de pago<div id="lqsMedios"><div class="lqs-medio-fila">${medioSel('efectivo')}<input type="text" class="lqs-monto col-hidden" inputmode="numeric" placeholder="Monto" data-no-mayus></div></div>
+      <button type="button" class="lqs-add" id="lqsAddMedio">+ Agregar medio de pago</button></div>
+    <label class="lqs-l">Notas<input type="text" id="lqsNota" maxlength="80" placeholder="Opcional"></label>
+    <span class="pd-error lqs-err"></span>
+    <div class="umm-dlg-acc"><button type="button" class="btn" data-v="no">Cancelar</button><button type="button" class="btn btn-primary" data-v="si">Saldar</button></div></div>`;
+  document.body.appendChild(ov); requestAnimationFrame(()=> ov.classList.add('show'));
+  const $ = q=> ov.querySelector(q), err = $('.lqs-err');
+  const num = v=> Number(String(v||'').replace(/\./g,'').replace(',','.')) || 0;
+  const fmt = inp=> inp.addEventListener('input', ()=>{ const n = num(inp.value); inp.value = inp.value.trim() ? n.toLocaleString('es-AR') : ''; err.textContent = ''; });
+  fmt($('#lqsTotal'));
+  $('#lqsAddMedio').onclick = ()=>{
+    const filas = ov.querySelectorAll('.lqs-medio-fila'); if(filas.length >= 2) return;
+    const f = document.createElement('div'); f.className = 'lqs-medio-fila'; f.innerHTML = medioSel(filas[0].querySelector('select').value==='efectivo' ? 'mp' : 'efectivo') + '<input type="text" class="lqs-monto" inputmode="numeric" placeholder="Monto" data-no-mayus><button type="button" class="lq-x" title="Quitar">✕</button>';
+    $('#lqsMedios').appendChild(f); ov.querySelectorAll('.lqs-monto').forEach(i=> i.classList.remove('col-hidden'));
+    f.querySelectorAll('.lqs-monto').forEach(fmt); fmt(filas[0].querySelector('.lqs-monto'));
+    f.querySelector('.lq-x').onclick = ()=>{ f.remove(); ov.querySelectorAll('.lqs-monto').forEach(i=> i.classList.add('col-hidden')); $('#lqsAddMedio').classList.remove('col-hidden'); };
+    $('#lqsAddMedio').classList.add('col-hidden');
+  };
+  const cerrar = ()=>{ document.removeEventListener('keydown', tec, true); ov.remove(); };
+  const tec = e=>{ if(e.key==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); cerrar(); } };
+  document.addEventListener('keydown', tec, true);
+  $('[data-v="no"]').onclick = cerrar;
+  setTimeout(()=> $('#lqsTotal').focus(), 30);
+  $('[data-v="si"]').onclick = async ()=>{
+    const caja = $('#lqsCaja').value, totalTxt = $('#lqsTotal').value.trim(), total = num(totalTxt), nota = mayus($('#lqsNota').value.trim());
+    if(!totalTxt){ err.textContent = 'Completá el total.'; $('#lqsTotal').focus(); return; }
+    const filas = [...ov.querySelectorAll('.lqs-medio-fila')];
+    let pagos;
+    if(filas.length === 1) pagos = total ? [{medio: filas[0].querySelector('select').value, valor: total}] : [];
+    else {
+      pagos = filas.map(f=> ({medio: f.querySelector('select').value, valor: num(f.querySelector('.lqs-monto').value)}));
+      if(pagos.some(p=> !p.valor)){ err.textContent = 'Completá el monto de cada medio de pago.'; return; }
+      if(pagos[0].medio === pagos[1].medio){ err.textContent = 'Elegí dos medios de pago distintos.'; return; }
+      if(pagos.reduce((s,p)=> s+p.valor, 0) !== total){ err.textContent = `Los medios de pago suman ${lq$(pagos.reduce((s,p)=> s+p.valor, 0))} y el total es ${lq$(total)}.`; return; }
+    }
+    if(caja==='chica' && total && !cajaActual){ err.textContent = 'La caja chica está cerrada: abrila o elegí caja grande.'; return; }
+    const btn = $('[data-v="si"]'); btn.disabled = true;
+    try{
+      const hoy = hoyISO(), [y,m,d] = hoy.split('-');
+      let movId = null;
+      if(total){
+        const ref = await db.collection('movimientos').add({
+          fechaISO: hoy, fechaDisplay: `${+d}/${+m}`, pac: mayus(l.persona), prof: cobra ? LQ_MOV_PROF_IN : LQ_MOV_PROF_EG, concepto: LQ_MOV_CONCEPTO, codigo: '',
+          notas: nota, moneda: '$', valor: total,
+          pagos: pagos.map(p=> ({medio: p.medio, valor: p.valor, cobradoPor: 'ummana', saldada: false, fechaSaldadoISO: null, fechaSaldadoDisplay: null})),
+          tieneDeudaPendiente: false, jornada: false, caja: caja==='grande' ? 'grande' : 'chica',
+          creadoPor: currentUser.nombre, creadoEn: firebase.firestore.FieldValue.serverTimestamp(),
+          cajaId: cajaActual ? cajaActual.id : 'SIN_CAJA', liquidacionId: l.id,
+        });
+        movId = ref.id;
+      }
+      await db.collection('liquidaciones').doc(l.id).update({saldada: true, saldadaPor: currentUser.nombre, saldadaEn: firebase.firestore.FieldValue.serverTimestamp(),
+        pagoSaldado: {caja, total, pagos, nota, movId, fechaISO: hoy, tipo: cobra ? 'ingreso' : 'egreso'}});
+      cerrar();
+    }catch(e){ btn.disabled = false; err.textContent = 'No se pudo guardar: ' + e.message; }
+  };
+}
+async function lqDesaldar(l){
+  const ps = l.pagoSaldado || {};
+  if(!await ummConfirm('¿Está seguro que quiere continuar? El movimiento se borrará de la caja en que se haya cargado.', {si:'Continuar'})) return;
+  try{
+    if(ps.movId) await borrarConCopia('movimientos', ps.movId);
+    await db.collection('liquidaciones').doc(l.id).update({saldada: false, saldadaPor: firebase.firestore.FieldValue.delete(), saldadaEn: firebase.firestore.FieldValue.delete(), pagoSaldado: firebase.firestore.FieldValue.delete()});
+  }catch(e){ ummAviso('No se pudo destildar: ' + e.message); }
+}

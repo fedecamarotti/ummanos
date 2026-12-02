@@ -141,7 +141,7 @@ db.enablePersistence({ synchronizeTabs: true }).catch(err=> console.warn('Sin ca
 let CONCEPTOS = {};              // { "SUEROTERAPIA": [{concepto, codigo}, ...], ... }
 let CODIGO_POR_CONCEPTO = {};    // "SUEROTERAPIA||SUERO BASE..." -> "SUE-01", para buscar el código al guardar
 let TIPO_POR_CONCEPTO = {};      // "SUEROTERAPIA||SUERO BASE..." -> "ingreso" | "egreso" (por defecto: ingreso)
-function esEgreso(prof, concepto){ return TIPO_POR_CONCEPTO[prof+"||"+concepto] === "egreso"; }
+function esEgreso(prof, concepto){ return prof === 'LIQUIDACIONES PAGO' || TIPO_POR_CONCEPTO[prof+"||"+concepto] === "egreso"; }   // pagos de liquidaciones (Saldado)
 // Movimientos migrados de la planilla vieja: traen su propio tipo (los conceptos viejos no están en el catálogo)
 function esGastoMov(m){ return m && m.migrado ? m.tipo === 'egreso' : esEgreso(m.prof, m.concepto); }
 // pendienteAut / rechazadoAut: efectivo de días anteriores esperando que Fede lo autorice (o rechazado): no cuenta en cajas ni informes

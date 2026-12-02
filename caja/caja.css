@@ -1965,3 +1965,13 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 
 /* Horas secretaría para las chicas: sin importes */
 #overlayHs.hs-chica .hs-imp{display:none}
+
+/* Liquidaciones: ventana Saldado */
+.lqs-card{min-width:320px;max-width:380px}
+.lqs-l{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--muted)}
+.lqs-l input, .lqs-l select{font:inherit;font-size:13px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--text,#2b2b2b);padding:8px 10px;border:1px solid var(--border,#d8d2c4);border-radius:10px;background:#fff}
+.lqs-l input::placeholder{color:#b9b3a6}
+.lqs-medio-fila{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.lqs-medio-fila select{flex:0 0 110px} .lqs-medio-fila input{flex:1;min-width:0}
+.lqs-add{align-self:flex-start;border:1px dashed var(--border,#d8d2c4);background:none;border-radius:999px;padding:4px 10px;font:inherit;font-size:11px;font-weight:600;color:var(--accent-dk,#6f7f5e);cursor:pointer;text-transform:none}
+.lqs-err{display:block;min-height:14px;margin-top:6px}
