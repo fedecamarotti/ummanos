@@ -893,29 +893,30 @@ function lqHsSuscribir(){
     if(lqHsAbierto) lqHsRender();
   }, err=>{ const el = document.getElementById('lqHs'); if(el) el.innerHTML = `<div class="inf-proximamente">No se pudieron leer las horas: ${escHtml(err.message)}</div>`; });
 }
+// Se abre como ventana (igual que Cajas), con su propio mes. Arranca en el mes trabajado de la liquidación elegida
+let lqHsMesSel = null;
+const lqHsMes = ()=> lqHsMesSel || lqSumMes(lqKey(lqMes), -1);
+const overlayHs = document.getElementById('overlayHs');
 document.getElementById('lqHsBtn').onclick = ()=>{
-  lqHsAbierto = !lqHsAbierto;
-  document.getElementById('lqHsBtn').classList.toggle('on', lqHsAbierto);
-  document.getElementById('lqHs').classList.toggle('col-hidden', !lqHsAbierto);
-  if(lqHsAbierto){ lqHsSuscribir(); lqHsRender(); }
+  lqHsMesSel = lqSumMes(lqKey(lqMes), -1); lqHsAbierto = true;
+  overlayHs.classList.add('show'); lqHsSuscribir(); lqHsRender();
 };
-// El panel muestra las horas TRABAJADAS del mes anterior a la liquidación elegida (ej. liquidación diciembre → horas de noviembre)
-const lqHsMes = ()=> lqSumMes(lqKey(lqMes), -1);
+const lqHsCerrar = ()=>{ lqHsAbierto = false; overlayHs.classList.remove('show'); };
+document.getElementById('closeHs').onclick = lqHsCerrar;
+document.getElementById('cerrarHs').onclick = lqHsCerrar;
+document.getElementById('hsMesPrev').onclick = ()=>{ lqHsMesSel = lqSumMes(lqHsMes(), -1); lqHsRender(); };
+document.getElementById('hsMesNext').onclick = ()=>{ lqHsMesSel = lqSumMes(lqHsMes(), 1); lqHsRender(); };
 function lqHsRender(){
   const el = document.getElementById('lqHs'); if(!el || !lqHsAbierto) return;
   const mes = lqHsMes(), [y, m] = mes.split('-').map(Number);
   const filas = lqHs.filter(h=> !h.eliminado && h.mes===mes).sort((a,b)=> (a.fecha+a.ingreso+a.nombre).localeCompare(b.fecha+b.ingreso+b.nombre));
-  const ver = lqHsFiltro ? filas.filter(h=> h.nombre===lqHsFiltro) : filas;
+  const ver = filas;
   const imp = h=> Math.round((Number(h.horas)||0) * LQ_VH_SEC * (h.feriado ? 2 : 1));
-  const res = LQ_SECRETARIAS.map(n=>{ const fs = filas.filter(h=> h.nombre===n); return {n, h: fs.reduce((s,h)=> s + (Number(h.horas)||0), 0), v: fs.reduce((s,h)=> s + imp(h), 0), d: fs.length}; });
   const hoy = hoyISO(), defFecha = hoy.slice(0,7)===mes ? hoy : `${mes}-01`;
   const fmtH = v=> String(Math.round(v*100)/100).replace('.',',');
+  document.getElementById('hsMesLabel').textContent = `${MESES[m-1]} ${y}`;
+  document.getElementById('hsSub').textContent = `Valor hora ${lq$(LQ_VH_SEC)} · feriado o domingo, doble · van a la liquidación de ${MESES[(m % 12)].toLowerCase()}`;
   el.innerHTML = `
-    <div class="lq-hs-head"><div class="asis-tit">Horas secretaría · ${MESES[m-1].toLowerCase()} ${y}</div><span class="lq-hs-sub">Valor hora ${lq$(LQ_VH_SEC)} · feriado o domingo, doble · van a la liquidación de ${MESES[(m % 12)].toLowerCase()}</span></div>
-    <div class="lq-hs-res">
-      <button type="button" class="lq-hs-card ${!lqHsFiltro?'on':''}" data-hs-f=""><span>Todas</span><b>${fmtH(res.reduce((s,r)=> s+r.h,0))} h</b><small>${lq$(res.reduce((s,r)=> s+r.v,0))}</small></button>
-      ${res.map(r=> `<button type="button" class="lq-hs-card ${lqHsFiltro===r.n?'on':''}" data-hs-f="${r.n}"><span>${r.n}</span><b>${fmtH(r.h)} h</b><small>${r.d} día${r.d===1?'':'s'} · ${lq$(r.v)}</small></button>`).join('')}
-    </div>
     <div class="lq-tw"><table class="lq-at lq-hs-tabla"><thead><tr><th>Fecha</th><th>Secretaria</th><th>Ingreso</th><th>Egreso</th><th>Horas</th><th>Feriado / domingo</th><th>Importe</th><th></th></tr></thead><tbody>
       <tr class="lq-hs-nueva">
         <td><input type="date" id="hsFecha" value="${defFecha}" min="${mes}-01" max="${mes}-31" data-no-mayus></td>
@@ -934,7 +935,7 @@ function lqHsRender(){
         <td class="c"><input type="checkbox" data-hs-k="feriado" ${h.feriado?'checked':''}></td>
         <td class="n">${lq$(imp(h))}</td>
         <td><button type="button" class="lq-x" data-hs-del title="Eliminar">✕</button></td></tr>`).join('') || `<tr><td colspan="8" class="c lq-vacio">Todavía no hay horas cargadas en ${MESES[m-1].toLowerCase()}.</td></tr>`}
-    </tbody></table></div>`;
+    </tbody>${ver.length ? `<tfoot><tr><td colspan="4" class="c"><b>Total</b></td><td class="c"><b>${fmtH(ver.reduce((s,h)=> s+(Number(h.horas)||0),0))}</b></td><td></td><td class="n"><b>${lq$(ver.reduce((s,h)=> s+imp(h),0))}</b></td><td></td></tr></tfoot>` : ''}</table></div>`;
   const calc = ()=>{ const i = lqHora(document.getElementById('hsIngreso').value), e = lqHora(document.getElementById('hsEgreso').value), f = document.getElementById('hsFeriado').checked;
     const h = lqHsHoras(i,e); document.getElementById('hsHoras').textContent = h ? fmtH(h) : '—'; document.getElementById('hsImp').textContent = h ? lq$(h * LQ_VH_SEC * (f?2:1)) : '—'; };
   ['hsIngreso','hsEgreso'].forEach(id=> document.getElementById(id).addEventListener('input', calc));
@@ -954,7 +955,7 @@ document.getElementById('lqHs').addEventListener('click', async e=>{
     e.target.disabled = true;
     try{
       await db.collection('horasSecretaria').add({nombre, fecha, mes: fecha.slice(0,7), ingreso, egreso, horas: lqHsHoras(ingreso, egreso), feriado: document.getElementById('hsFeriado').checked, cargadoPor: currentUser.nombre, creadoEn: firebase.firestore.FieldValue.serverTimestamp()});
-      lqHsFiltro = lqHsFiltro || '';
+      lqHsFiltro = nombre;   // la próxima carga arranca con la misma secretaria
     }catch(err){ ummAviso('No se pudo guardar: ' + err.message); e.target.disabled = false; }
     return;
   }
