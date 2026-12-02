@@ -901,6 +901,13 @@ document.getElementById('lqHsBtn').onclick = ()=>{
   lqHsMesSel = lqSumMes(lqKey(lqMes), -1); lqHsAbierto = true;
   overlayHs.classList.add('show'); lqHsSuscribir(); lqHsRender();
 };
+// Las chicas: ven y cargan solo sus horas (sin valor hora ni importes); arranca en el mes actual y con su nombre
+const lqHsNombreUsuario = ()=>{ const n = mayus(String((currentUser||{}).nombre||'')).split(/[ ,]/)[0]; return n==='STEPHI' ? 'STEPHANIE' : n; };
+const lqHsEsChica = ()=> !puedeVerLiq() && LQ_SECRETARIAS.includes(lqHsNombreUsuario());
+function lqHsAbrirChica(){
+  lqHsMesSel = hoyISO().slice(0,7); lqHsFiltro = lqHsNombreUsuario(); lqHsAbierto = true;
+  overlayHs.classList.add('show'); lqHsSuscribir(); lqHsRender();
+}
 const lqHsCerrar = ()=>{ lqHsAbierto = false; overlayHs.classList.remove('show'); };
 document.getElementById('closeHs').onclick = lqHsCerrar;
 document.getElementById('cerrarHs').onclick = lqHsCerrar;
@@ -910,14 +917,16 @@ function lqHsRender(){
   const el = document.getElementById('lqHs'); if(!el || !lqHsAbierto) return;
   const mes = lqHsMes(), [y, m] = mes.split('-').map(Number);
   const filas = lqHs.filter(h=> !h.eliminado && h.mes===mes).sort((a,b)=> (a.fecha+a.ingreso+a.nombre).localeCompare(b.fecha+b.ingreso+b.nombre));
-  const ver = filas;
+  const chica = lqHsEsChica(), yo = lqHsNombreUsuario();
+  const ver = chica ? filas.filter(h=> h.nombre===yo || h.cargadoPor===currentUser.nombre) : filas;
+  document.getElementById('overlayHs').classList.toggle('hs-chica', chica);
   const imp = h=> Math.round((Number(h.horas)||0) * LQ_VH_SEC * (h.feriado ? 2 : 1));
   const hoy = hoyISO(), defFecha = hoy.slice(0,7)===mes ? hoy : `${mes}-01`;
   const fmtH = v=> String(Math.round(v*100)/100).replace('.',',');
   document.getElementById('hsMesLabel').textContent = `${MESES[m-1]} ${y}`;
-  document.getElementById('hsSub').textContent = `Valor hora ${lq$(LQ_VH_SEC)} · feriado o domingo, doble · van a la liquidación de ${MESES[(m % 12)].toLowerCase()}`;
+  document.getElementById('hsSub').textContent = chica ? 'Cargá el día, la hora de ingreso y la de egreso; las horas se calculan solas.' : `Valor hora ${lq$(LQ_VH_SEC)} · feriado o domingo, doble · van a la liquidación de ${MESES[(m % 12)].toLowerCase()}`;
   el.innerHTML = `
-    <div class="lq-tw"><table class="lq-at lq-hs-tabla"><thead><tr><th>Fecha</th><th>Secretaria</th><th>Ing.</th><th>Eg.</th><th>Horas</th><th>Fer./Dom.</th><th>Importe</th><th></th></tr></thead><tbody>
+    <div class="lq-tw"><table class="lq-at lq-hs-tabla"><thead><tr><th>Fecha</th><th>Secretaria</th><th>Ing.</th><th>Eg.</th><th>Horas</th><th>Fer./Dom.</th><th class="hs-imp">Importe</th><th></th></tr></thead><tbody>
       <tr class="lq-hs-nueva">
         <td><input type="date" id="hsFecha" value="${defFecha}" min="${mes}-01" max="${mes}-31" data-no-mayus></td>
         <td><select id="hsNombre"><option value="">Elegí…</option>${LQ_SECRETARIAS.map(n=> `<option ${lqHsFiltro===n?'selected':''}>${n}</option>`).join('')}</select></td>
@@ -925,7 +934,7 @@ function lqHsRender(){
         <td><input type="text" id="hsEgreso" placeholder="15:30" inputmode="decimal" class="c"></td>
         <td class="c" id="hsHoras">—</td>
         <td class="c"><input type="checkbox" id="hsFeriado"></td>
-        <td class="n" id="hsImp">—</td>
+        <td class="n hs-imp" id="hsImp">—</td>
         <td><button type="button" class="btn btn-primary lq-hs-add" id="hsAgregar">Agregar</button></td></tr>
       ${ver.map(h=> `<tr data-hs="${h.id}">
         <td class="c">${h.fecha.slice(8,10)}/${h.fecha.slice(5,7)}/${h.fecha.slice(0,4)}</td><td class="c">${escHtml(h.nombre)}</td>
@@ -933,9 +942,9 @@ function lqHsRender(){
         <td class="c"><input type="text" class="c" data-hs-k="egreso" value="${escHtml(h.egreso)}"></td>
         <td class="c">${fmtH(Number(h.horas)||0)}</td>
         <td class="c"><input type="checkbox" data-hs-k="feriado" ${h.feriado?'checked':''}></td>
-        <td class="n">${lq$(imp(h))}</td>
+        <td class="n hs-imp">${lq$(imp(h))}</td>
         <td><button type="button" class="lq-x" data-hs-del title="Eliminar">✕</button></td></tr>`).join('') || `<tr><td colspan="8" class="c lq-vacio">Todavía no hay horas cargadas en ${MESES[m-1].toLowerCase()}.</td></tr>`}
-    </tbody>${ver.length ? `<tfoot><tr><td colspan="4" class="c"><b>Total</b></td><td class="c"><b>${fmtH(ver.reduce((s,h)=> s+(Number(h.horas)||0),0))}</b></td><td></td><td class="n"><b>${lq$(ver.reduce((s,h)=> s+imp(h),0))}</b></td><td></td></tr></tfoot>` : ''}</table></div>`;
+    </tbody>${ver.length ? `<tfoot><tr><td colspan="4" class="c"><b>Total</b></td><td class="c"><b>${fmtH(ver.reduce((s,h)=> s+(Number(h.horas)||0),0))}</b></td><td></td><td class="n hs-imp"><b>${lq$(ver.reduce((s,h)=> s+imp(h),0))}</b></td><td></td></tr></tfoot>` : ''}</table></div>`;
   const calc = ()=>{ const i = lqHora(document.getElementById('hsIngreso').value), e = lqHora(document.getElementById('hsEgreso').value), f = document.getElementById('hsFeriado').checked;
     const h = lqHsHoras(i,e); document.getElementById('hsHoras').textContent = h ? fmtH(h) : '—'; document.getElementById('hsImp').textContent = h ? lq$(h * LQ_VH_SEC * (f?2:1)) : '—'; };
   ['hsIngreso','hsEgreso'].forEach(id=> document.getElementById(id).addEventListener('input', calc));

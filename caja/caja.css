@@ -1953,3 +1953,15 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 #overlayHs .lq-hs-tabla th, #overlayHs .lq-hs-tabla td{padding-left:4px;padding-right:4px}
 #overlayHs .lq-at{min-width:0}
 #overlayHs .lq-hs-tabla input[type=date]{min-width:128px}
+
+/* Presupuestos: Ver y límite de envío */
+.pv-tabla th.pv-th-ver{font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);text-align:center}
+.pv-tabla .pv-ver{border:1px solid var(--border,#d8d2c4);background:#fff;border-radius:999px;padding:2px 9px;font:inherit;font-size:11px;font-weight:600;color:var(--accent-dk,#6f7f5e);cursor:pointer}
+.pv-tabla .pv-ver:hover{background:#f3efe3}
+.pv-tabla td.pv-lim{text-align:center;font-weight:600}
+.pv-tabla td.pv-lim.ok{color:#b9b3a6;font-weight:400}
+.pv-tabla td.pv-lim.vencido{color:#c0392b}
+.pv-tabla td.pv-lim.vencido::after{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#c0392b;margin-left:4px;vertical-align:middle}
+
+/* Horas secretaría para las chicas: sin importes */
+#overlayHs.hs-chica .hs-imp{display:none}

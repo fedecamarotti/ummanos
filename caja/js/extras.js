@@ -835,7 +835,9 @@ function renderDerivaciones(){
       <td><div class="ac-wrap"><input type="text" class="dv-prof" data-campo="profDeriva" value="${escHtml(x.profDeriva||'')}" placeholder="—" autocomplete="off"></div></td>
       <td><div class="ac-wrap"><input type="text" class="dv-prof" data-campo="derivaA" value="${escHtml(x.derivaA||'')}" placeholder="—" autocomplete="off"></div></td>
       <td><input type="text" readonly data-campo="proxContacto" data-iso="${x.proxContacto||''}" value="${dvFechaCorta(x.proxContacto)}" placeholder="—" class="cp-fc cp-prox ${dvProxVencido(x) ? 'cp-vencido' : ''}"></td>
+      <td><button type="button" class="pv-ver" title="Ver el presupuesto">Ver</button></td>
       <td>${sw('enviado', !!x.enviado)}</td>
+      <td class="pv-lim ${x.enviado ? 'ok' : (pvSinEnviar(x) ? 'vencido' : '')}" title="${x.enviado ? 'Enviado' : 'Fecha límite para enviarlo'}">${cpFechaCorta(pvLimite(x))}</td>
       <td>${sw('agendado', !!x.agendado)}</td>
       <td><input type="text" readonly data-campo="fechaAgend" data-iso="${x.fechaAgend||''}" value="${dvFechaCorta(x.fechaAgend)}" placeholder="—" class="cp-fc cp-prox ${dvAgendVencida(x) ? 'cp-vencido' : ''}"></td>
       <td><button type="button" class="cp-sw-estado dv-sw3 ${dvEstado(x)}" title="${({ok:'Concretado', cerrado:'Cerrado'})[dvEstado(x)] || 'Abierto'} — izquierda: concretado · medio: abierto · derecha: cerrado"><i></i></button></td>
@@ -1271,6 +1273,7 @@ document.querySelectorAll('#movSubTabs [data-msub]').forEach(b=> b.onclick = ()=
   else if(sub==='deudores') document.getElementById('btnDeudores').click();
   else if(sub==='pago') document.getElementById('btnPagoProfesional').click();
   else if(sub==='reporte') document.getElementById('btnReporteDiario').click();
+  else if(sub==='horas') lqHsAbrirChica();
   else if(sub==='backup') abrirBackup();
   else if(sub==='presupuesto') abrirPresupuesto();
   else if(sub==='nuevo') document.getElementById('btnNuevo').click();
@@ -2012,7 +2015,7 @@ function suscribirPv(){
   pvMesSuscripto = clave; pvLista = null;
   unsubPv = db.collection('presupuestos').where('fechaISO','>=', mesInicioISO()).where('fechaISO','<', mesFinISO())
     .onSnapshot(snap=>{ pvLista = snap.docs.map(d=> ({id:d.id, ...d.data()})).filter(p=> !p.eliminado && pvDeProfesional(p)); renderPv(); },
-      err=>{ pvLista = []; document.getElementById('pvBody').innerHTML = `<tr><td colspan="10" class="empty-state" style="color:#a13a3a;">No se pudieron leer los presupuestos: ${escHtml(err.message)}</td></tr>`; });
+      err=>{ pvLista = []; document.getElementById('pvBody').innerHTML = `<tr><td colspan="12" class="empty-state" style="color:#a13a3a;">No se pudieron leer los presupuestos: ${escHtml(err.message)}</td></tr>`; });
 }
 // En la lista solo van los presupuestos de profesionales (nombre y apellido: "APELLIDO, NOMBRE"); los de áreas
 // (alfarería, alquileres, colágenos, cremas, suplementos, sueroterapia, etc.) no se agendan
@@ -2023,16 +2026,18 @@ function renderPv(){
   const tb = document.getElementById('pvBody');
   if(tb.contains(document.activeElement) && document.activeElement.matches('input[type=text], input[type=date]')){ pvPendiente = true; return; }
   pvPendiente = false;
-  if(pvLista==null){ tb.innerHTML = '<tr><td colspan="10" class="empty-state">Cargando…</td></tr>'; return; }
+  if(pvLista==null){ tb.innerHTML = '<tr><td colspan="12" class="empty-state">Cargando…</td></tr>'; return; }
   const ms = ts => ts && ts.toMillis ? ts.toMillis() : Date.now();
   const lista = pvLista.slice().sort((a,b)=> a.fechaISO!==b.fechaISO ? (a.fechaISO<b.fechaISO?-1:1) : ms(a.creadoEn)-ms(b.creadoEn));
-  if(!lista.length){ tb.innerHTML = '<tr><td colspan="10" class="empty-state">No hay presupuestos este mes. Armalos con el "+".</td></tr>'; return; }
+  if(!lista.length){ tb.innerHTML = '<tr><td colspan="12" class="empty-state">No hay presupuestos este mes. Armalos con el "+".</td></tr>'; return; }
   const sw = (campo, on)=> `<button type="button" class="cp-sw ${on?'on':''}" data-campo="${campo}" aria-pressed="${on?'true':'false'}" title="${on?'Sí':'No'}"><i></i></button>`;
   tb.innerHTML = lista.map(x=> `<tr data-id="${x.id}" class="${x.cerrado ? 'cp-cerrado' : (x.realizado ? 'cp-compro' : '')}">
       <td class="pv-fecha" title="Ver el PDF">${cpFechaCorta(x.fechaISO)}</td>
       <td class="left"><span class="pv-pac" title="Abrir la ficha del paciente">${escHtml(x.paciente||'')}</span></td>
       <td><div class="ac-wrap"><input type="text" class="pv-prof" data-campo="profDeriva" value="${escHtml(pvProf(x))}" placeholder="—" autocomplete="off"></div></td>
+      <td><button type="button" class="pv-ver" title="Ver el presupuesto">Ver</button></td>
       <td>${sw('enviado', !!x.enviado)}</td>
+      <td class="pv-lim ${x.enviado ? 'ok' : (pvSinEnviar(x) ? 'vencido' : '')}" title="${x.enviado ? 'Enviado' : 'Fecha límite para enviarlo'}">${cpFechaCorta(pvLimite(x))}</td>
       <td>${sw('agendado', !!x.agendado)}</td>
       <td><input type="text" readonly data-campo="fechaAgend" data-iso="${x.fechaAgend||''}" value="${cpFechaCorta(x.fechaAgend)}" placeholder="—" class="cp-fc ${pvVencido(x) ? 'cp-vencido' : ''}"></td>
       <td>${sw('realizado', !!x.realizado).replace('class="cp-sw ', pvVencido(x) ? 'class="cp-sw pv-alerta ' : 'class="cp-sw ')}</td>
@@ -2076,6 +2081,7 @@ pvBody.addEventListener('click', async e=>{
     const x = (pvLista||[]).find(y=> y.id===id); if(x) x[campo] = on;
     pvGuardar(id, {[campo]: on});
     if(campo==='realizado'){ renderPv(); pvAgendasActualizar(id, {realizado: on}); }
+    if(campo==='enviado'){ renderPv(); pvAgendasActualizar(id, {enviado: on}); }
     return;
   }
   const est = e.target.closest('.cp-sw-estado');
@@ -2107,8 +2113,8 @@ pvBody.addEventListener('click', async e=>{
     else alert('Este paciente no está en la base de pacientes.');
     return;
   }
-  // tocar la fecha abre el PDF del presupuesto
-  if(e.target.closest('.pv-fecha')){
+  // tocar la fecha o "Ver" abre el PDF del presupuesto
+  if(e.target.closest('.pv-fecha, .pv-ver')){
     const pr = (pvLista||[]).find(y=> y.id===e.target.closest('tr').dataset.id); if(!pr || !pr.items) return;
     try{ const {doc, archivo} = await pdfPresupuesto(pr); mostrarPreviewPDF(doc, archivo); }
     catch(err){ alert('No se pudo generar el PDF: ' + err.message); }
@@ -2140,18 +2146,31 @@ pvBody.addEventListener('focusout', e=>{
 
 // Turno agendado: desde el día siguiente a la fecha, si no se marcó "Realizado" (ni se cerró), globito rojo en Presupuestos
 const pvVencido = x=> !!x.fechaAgend && x.fechaAgend < hoyISO() && !x.realizado && !x.cerrado;
+// Límite de envío: el día siguiente a la fecha del presupuesto (si cae domingo, pasa al lunes).
+// Sin enviar el mismo día límite (o después) → rojo en la fila y en el globito de Presupuestos
+function pvLimite(x){
+  if(!x.fechaISO) return '';
+  const d = new Date(x.fechaISO + 'T12:00'); d.setDate(d.getDate() + 1); if(d.getDay()===0) d.setDate(d.getDate() + 1);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+const pvSinEnviar = x=> !x.enviado && !x.cerrado && !x.eliminado && !!pvLimite(x) && pvLimite(x) <= hoyISO();
+let pvNoEnviados = [], unsubPvNoEnv = null;
 let pvAgendas = [], unsubPvAgendas = null;
 function renderPvAgendasCount(){
-  const n = pvAgendas.filter(x=> !x.eliminado && pvDeProfesional(x) && pvVencido(x)).length;
+  const n = pvAgendas.filter(x=> !x.eliminado && pvDeProfesional(x) && pvVencido(x)).length
+          + pvNoEnviados.filter(x=> pvDeProfesional(x) && pvSinEnviar(x)).length;
   const b = document.getElementById('mSubPresN');
   if(b){ b.textContent = n; b.classList.toggle('col-hidden', !n); }
 }
-function pvAgendasActualizar(id, cambios){ const x = pvAgendas.find(y=> y.id===id); if(x) Object.assign(x, cambios); renderPvAgendasCount(); }
+function pvAgendasActualizar(id, cambios){ [pvAgendas, pvNoEnviados].forEach(l=>{ const x = l.find(y=> y.id===id); if(x) Object.assign(x, cambios); }); renderPvAgendasCount(); }
 function suscribirPvAgendas(){
   if(unsubPvAgendas) return;
   unsubPvAgendas = db.collection('presupuestos').where('fechaAgend','>','')
     .onSnapshot(snap=>{ pvAgendas = snap.docs.map(d=> ({id:d.id, ...d.data()})); renderPvAgendasCount(); },
       err=> console.warn('No se pudieron leer los turnos agendados de presupuestos', err));
+  unsubPvNoEnv = db.collection('presupuestos').where('enviado','==',false)
+    .onSnapshot(snap=>{ pvNoEnviados = snap.docs.map(d=> ({id:d.id, ...d.data()})); renderPvAgendasCount(); },
+      err=> console.warn('No se pudieron leer los presupuestos sin enviar', err));
   setInterval(renderPvAgendasCount, 5*60*1000);
 }
 

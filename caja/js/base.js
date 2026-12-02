@@ -538,6 +538,8 @@ function aplicarRolUI(){
   document.querySelector('#movTipo [data-tipo="egreso"]').textContent = esAdmin ? 'EGR' : 'Egreso';
   // Recepcionistas: "Calcular pago prof." como botón y sin Menú (todo lo que usan está en los botones)
   document.getElementById('mSubPago').classList.toggle('col-hidden', esAdmin);
+  // Horas secretaría: botón para las chicas (Fede y Pedro lo tienen en Liquidaciones)
+  document.getElementById('mSubHoras').classList.toggle('col-hidden', !(typeof lqHsEsChica==='function' && lqHsEsChica()));
   document.getElementById('menuWrap').classList.toggle('col-hidden', !esAdmin);
   document.getElementById('movBar').classList.add('con-tabs');
   document.getElementById('btnNuevo').classList.add('col-hidden');   // "+ Nuevo mov." ahora está debajo de Movimientos
