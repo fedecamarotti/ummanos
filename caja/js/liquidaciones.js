@@ -918,7 +918,7 @@ function lqHsRender(){
   const mes = lqHsMes(), [y, m] = mes.split('-').map(Number);
   const filas = lqHs.filter(h=> !h.eliminado && h.mes===mes).sort((a,b)=> (a.fecha+a.ingreso+a.nombre).localeCompare(b.fecha+b.ingreso+b.nombre));
   const chica = lqHsEsChica(), yo = lqHsNombreUsuario();
-  const ver = chica ? filas.filter(h=> h.nombre===yo || h.cargadoPor===currentUser.nombre) : filas;
+  const ver = filas;   // las tres ven la lista completa (sin importes)
   document.getElementById('overlayHs').classList.toggle('hs-chica', chica);
   const imp = h=> Math.round((Number(h.horas)||0) * LQ_VH_SEC * (h.feriado ? 2 : 1));
   const hoy = hoyISO(), defFecha = hoy.slice(0,7)===mes ? hoy : `${mes}-01`;
