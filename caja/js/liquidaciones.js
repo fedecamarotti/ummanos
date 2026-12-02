@@ -1033,7 +1033,6 @@ function lqSaldar(l){
     ${ps.length ? `<div class="lqs-pagos">${ps.map((p,i)=> `<div class="lqs-pago"><span>${fCorta(p.fechaISO)}</span><span>${p.sinCaja ? 'Ya cargado en caja' : `${medTxt(p)} · caja ${p.caja}`}${p.nota ? `<small class="lqs-pnota">${escHtml(p.nota)}</small>` : ''}</span><b>${lq$(p.total)}</b><button type="button" class="lq-x" data-quitar-pago="${i}" title="Anular este pago">✕</button></div>`).join('')}
       <div class="lqs-resta">${l.saldada ? 'Saldado' : `Resta ${lq$(resta)}`}</div></div>` : (l.saldada ? `<div class="lqs-pagos"><div class="lqs-resta">Saldado sin pagos cargados en caja <button type="button" class="lqs-add" id="lqsQuitarTilde">Quitar tilde</button></div></div>` : '')}
     ${l.saldada ? '' : `
-    <label class="lqs-sincaja"><input type="checkbox" id="lqsSinCaja"><span>Ya está cargado en caja<small>Lo pagó en secretaría: no mueve la caja, nota obligatoria</small></span></label>
     <label class="lqs-l">Fecha<input type="date" id="lqsFecha" value="${hoyISO()}" max="${hoyISO()}" data-no-mayus></label>
     <label class="lqs-l lqs-concaja">Caja<select id="lqsCaja"><option value="grande" selected>Grande</option><option value="chica">Chica</option></select></label>
     <label class="lqs-l">Total${ps.length ? ' de este pago' : ''}<input type="text" id="lqsTotal" inputmode="numeric" placeholder="${lq$(resta)}" autocomplete="off" data-no-mayus></label>
@@ -1068,9 +1067,8 @@ function lqSaldar(l){
   if(l.saldada) return;
   fmt($('#lqsTotal'));
   // nota obligatoria si no mueve la caja o si se da por saldado con menos
-  const notaOblig = ()=> $('#lqsSinCaja').checked || (!$('#lqsTipo').classList.contains('col-hidden') && (ov.querySelector('input[name=lqsTipo]:checked')||{}).value === 'saldado');
-  const refrescarNota = ()=>{ $('#lqsNota').placeholder = notaOblig() ? 'Obligatoria: ej. 124.000 los pagó los días que atendió' : 'Opcional'; };
-  $('#lqsSinCaja').addEventListener('change', ()=>{ ov.querySelectorAll('.lqs-concaja').forEach(x=> x.classList.toggle('col-hidden', $('#lqsSinCaja').checked)); refrescarNota(); err.textContent = ''; });
+  const notaOblig = ()=> (!$('#lqsTipo').classList.contains('col-hidden') && (ov.querySelector('input[name=lqsTipo]:checked')||{}).value === 'saldado');
+  const refrescarNota = ()=>{ $('#lqsNota').placeholder = notaOblig() ? 'Obligatoria: ej. 124.000 los pagó en secretaría los días que atendió' : 'Opcional'; };
   ov.querySelectorAll('input[name=lqsTipo]').forEach(r=> r.addEventListener('change', refrescarNota));
   $('#lqsTotal').addEventListener('input', ()=> setTimeout(refrescarNota));
   // si el total es menor a lo que resta: ¿pago parcial o se da por saldado?
@@ -1087,7 +1085,7 @@ function lqSaldar(l){
   $('[data-v="si"]').onclick = async ()=>{
     const caja = $('#lqsCaja').value, totalTxt = $('#lqsTotal').value.trim(), total = num(totalTxt), nota = mayus($('#lqsNota').value.trim());
     if(!totalTxt){ err.textContent = 'Completá el total.'; $('#lqsTotal').focus(); return; }
-    const sinCaja = $('#lqsSinCaja').checked;
+    const sinCaja = false;
     if(notaOblig() && !nota){ err.textContent = 'Escribí la nota (es obligatoria en este caso).'; $('#lqsNota').focus(); return; }
     const filas = [...ov.querySelectorAll('.lqs-medio-fila')];
     let pagos;
