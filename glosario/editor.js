@@ -32,7 +32,7 @@
   .gle-cargando span{font:500 12.5px Montserrat,system-ui,sans-serif;color:#8d8b7d}
   @keyframes gle-lat{0%,100%{transform:scale(1);opacity:.55}50%{transform:scale(1.08);opacity:1}}
   .gl-fa .gle-edit{cursor:pointer}
-  .file-actions .btn-edit{background:#a7a38f;color:#fff}
+  .file-actions .btn-gedit{background:#a7a38f;color:#fff}
   @media(max-width:700px){.gle-ov{padding:0}.gle-box{border-radius:0}}`;
   document.head.appendChild(css);
 
@@ -148,10 +148,10 @@
     const docs = (window.ummGl && window.ummGl.docs()) || {};
     // glosario en lista (ver · editar · descargar)
     document.querySelectorAll('.file-actions').forEach(f=>{
-      if(f.querySelector('.btn-edit')) return;
+      if(f.querySelector('.btn-gedit')) return;
       const a = f.querySelector('a.btn-ver[data-pdf]'); if(!a) return;
       const info = docs[a.dataset.pdf]; if(!info || !info.editable) return;
-      const b = document.createElement('a'); b.className = 'btn-edit'; b.href = '#'; b.title = 'Editar antes de enviar';
+      const b = document.createElement('a'); b.className = 'btn-gedit'; b.href = '#'; b.title = 'Editar antes de enviar';
       b.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>editar';
       b.addEventListener('click', e=>{ e.preventDefault(); abrir(info); });
       a.after(b);
