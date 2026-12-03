@@ -874,6 +874,7 @@ function abrirEdicion(id){
   montoAutoSync = pagosIniciales.length===1 ? String(pagosIniciales[0].valor) : null;
 
   inpValor.value = Number(m.valor).toLocaleString('es-AR');
+  document.getElementById('inpCotCrema').value = m.cotizacionCrema ? Number(m.cotizacionCrema).toLocaleString('es-AR') : '';
   { const sd = document.getElementById('selDescMov');
     sd.value = m.descuentoPct ? `${m.descuentoPct}|${m.descuentoLbl}` : '';
     if(m.descuentoPct && sd.value === ''){ sd.insertAdjacentHTML('beforeend', `<option value="${m.descuentoPct}|${escHtml(m.descuentoLbl||'')}">${escHtml(m.descuentoLbl||'')}</option>`); sd.value = `${m.descuentoPct}|${m.descuentoLbl}`; }
@@ -930,6 +931,7 @@ function resetModal(){
   inpValor.value = "";
   document.getElementById('selDescMov').value = "";
   inpValor.placeholder = "0"; inpValor.classList.remove('con-sugerido');
+  document.getElementById('inpCotCrema').value = ''; document.getElementById('cotCremaWrap').classList.add('col-hidden');
   document.getElementById('movDescWrap').classList.remove('col-hidden');
   document.querySelectorAll('.currency-toggle button').forEach(b=>b.classList.remove('active'));
   document.querySelector('.currency-toggle button[data-cur="$"]').classList.add('active');
@@ -1094,6 +1096,9 @@ btnGuardarMov.onclick = async ()=>{
   if(inpValor.value.trim() === "" || isNaN(valorNum)){ alert("Ingresá un total (puede ser 0)."); return; }
   const dMov = egreso ? {pct:0, lbl:''} : descMovSel();
   const cMov = conceptoCatActual();
+  const conCot = !egreso && cotCremaActiva();
+  if(conCot && !cotCremaNum() && modo!=='editar'){ alert("Poné la cotización del día para cobrar la crema en pesos."); document.getElementById('inpCotCrema').focus(); return; }
+  const datosCot = conCot && cotCremaNum() ? {cotizacionCrema: cotCremaNum(), valorListaUsd: cMov.valor} : null;
   const datosDesc = dMov.pct
     ? {descuentoPct: dMov.pct, descuentoLbl: dMov.lbl, ...(cMov && cMov.valor && (cMov.valorMoneda||'$')===monedaSel ? {valorLista: cMov.valor} : {})}
     : null;
@@ -1161,6 +1166,7 @@ btnGuardarMov.onclick = async ()=>{
       pagos, tieneDeudaPendiente: pendienteDeuda, jornada: movJornada, caja: movCaja,
       actualizadoEn: firebase.firestore.FieldValue.serverTimestamp(),
       ...(datosDesc || {descuentoPct: firebase.firestore.FieldValue.delete(), descuentoLbl: firebase.firestore.FieldValue.delete(), valorLista: firebase.firestore.FieldValue.delete()}),
+      ...(datosCot || {cotizacionCrema: firebase.firestore.FieldValue.delete(), valorListaUsd: firebase.firestore.FieldValue.delete()}),
     };
     if(!document.getElementById('indicaWrap').classList.contains('col-hidden')) cambios.indicaCrema = document.getElementById('selIndica').value || 'PARTICULAR';
     await db.collection('movimientos').doc(editingId).update(cambios);
@@ -1186,6 +1192,7 @@ btnGuardarMov.onclick = async ()=>{
       concepto: selConcepto.value, codigo, notas: document.getElementById('inpNotas').value,
       moneda: monedaSel, valor: valorNum, pagos, tieneDeudaPendiente: pendienteDeuda, jornada: movJornada, caja: movCaja,
       ...(datosDesc || {}),
+      ...(datosCot || {}),
       ...(!document.getElementById('indicaWrap').classList.contains('col-hidden') ? {indicaCrema: document.getElementById('selIndica').value || 'PARTICULAR'} : {}),
       creadoPor: currentUser.nombre, creadoEn: firebase.firestore.FieldValue.serverTimestamp(),
       cajaId: cajaActual ? cajaActual.id : 'SIN_CAJA',
@@ -1454,7 +1461,25 @@ function sugerirTotalMov(cambioConcepto){
   const egreso = movTipo==='egreso';
   document.getElementById('movDescWrap').classList.toggle('col-hidden', egreso);
   const c = egreso ? null : conceptoCatActual();
-  if(c && c.valor && cambioConcepto && !inp.value.trim() && monedaSel !== c.valorMoneda){
+  // Cremas con precio en dólares: en pesos se pide la cotización del día; en USD sigue como siempre
+  const cremaUsd = !!(c && c.valor && c.valorMoneda==='USD' && esCremaProf(selProfesional.value));
+  const wrapCot = document.getElementById('cotCremaWrap');
+  wrapCot.classList.toggle('col-hidden', !(cremaUsd && monedaSel==='$'));
+  if(cremaUsd && monedaSel==='$'){
+    document.getElementById('cotCremaUsd').textContent = `USD ${Number(c.valor).toLocaleString('es-AR')}`;
+    const cot = cotCremaNum(), eq = document.getElementById('cotCremaEq');
+    if(cot){
+      const pesos = Math.ceil(c.valor * cot / 1000) * 1000;   // redondeo para arriba de a $1.000
+      eq.innerHTML = `= <b>$${pesos.toLocaleString('es-AR')}</b>`;
+      inp.placeholder = Number(totalConDescuento(pesos, descMovSel().pct, '$')).toLocaleString('es-AR');
+      inp.classList.add('con-sugerido');
+    } else {
+      eq.textContent = 'Cargá la cotización';
+      inp.placeholder = '0'; inp.classList.remove('con-sugerido');
+    }
+    return;
+  }
+  if(c && c.valor && cambioConcepto && !inp.value.trim() && monedaSel !== c.valorMoneda && !cremaUsd){
     const b = document.querySelector(`#overlay .currency-toggle button[data-cur="${c.valorMoneda}"]`);
     if(b){ b.click(); return; }   // el click vuelve a llamar a esta función
   }
@@ -1466,6 +1491,14 @@ function sugerirTotalMov(cambioConcepto){
     inp.classList.remove('con-sugerido');
   }
 }
+function esCremaProf(prof){ return normBusqueda(prof||'').includes('crema'); }
+function cotCremaNum(){ return Number(String(document.getElementById('inpCotCrema').value||'').replace(/\./g,'').replace(',','.').replace(/[^\d.]/g,'')) || 0; }
+function cotCremaActiva(){ return !document.getElementById('cotCremaWrap').classList.contains('col-hidden'); }
+document.getElementById('inpCotCrema').addEventListener('input', e=>{
+  const v = e.target.value.replace(/[^\d,]/g,''), [ent, dec] = v.split(',');
+  e.target.value = (ent ? Number(ent).toLocaleString('es-AR') : '') + (dec!==undefined ? ',' + dec.slice(0,2) : '');
+  sugerirTotalMov(false);
+});
 function totalConDescuento(base, pct, moneda){
   base = Number(base) || 0; pct = Number(pct) || 0;
   if(!pct || !base) return base;

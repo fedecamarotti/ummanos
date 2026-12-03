@@ -951,6 +951,13 @@ select:focus, input:focus{outline:none;border-color:var(--accent);background:#ff
 .row2 > div{flex:1;}
 #selDescMov{width:100%;}
 #inpValor.con-sugerido::placeholder{color:#a9a294;}
+/* Cremas en dólares cobradas en pesos: precio USD × cotización del día */
+.cot-crema{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f3ecd9;border:1px solid #e6d8b6;border-radius:8px;padding:5px 10px;margin:-4px 0 12px;font-size:11px;color:#5c5444;}
+.cot-crema .cc-usd{font-weight:700;color:#3a2f1c;}
+.cot-crema label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:#7a705c;margin:0;}
+.cot-crema input{width:78px;padding:4px 7px;font-size:12px;border-radius:6px;}
+.cot-crema .cc-eq{margin-left:auto;}
+.cot-crema .cc-eq b{font-size:12px;color:#3a2f1c;}
 .combo{display:flex;gap:6px;}
 .combo select{flex:1;}
 .addbtn{
