@@ -224,14 +224,17 @@ document.getElementById('pdnDetalle').addEventListener('input', pdContarDetalle)
 const PD_BONO = 'BONO DE DESCUENTO', PD_VIP = 'FORMULACION SUPLEMENTACION VIP', PD_EST = 'ORDEN DE ESTUDIOS / LABORATORIO',
   PD_PRES = 'PRESUPUESTO TRATAMIENTOS', PD_BIO = 'RECETA BIOHELPER / YSONUT', PD_MED = 'RECETA MEDICACION (RCTA)';
 const PDB_MARCAS = ['Isdin','La Roche-Posay','Eucerin','Avène','Vichy'];
-const PDF_VIP_PRODS = ['Vitamina C','Vitamina D','Omega 3','Magnesio'];
+// Formulaciones VIP: cada título ya trae sus preparados (la lista completa la pasa Fede). Si se elige OTRO o algo
+// que no está en la lista, se piden cantidad y unidad.
+const PDF_VIP_PRODS = ['Vitamina C','Vitamina D','Omega 3','Magnesio','OTRO'];
+const pfmVipEnLista = v=> { const n = normBusqueda(String(v||'').trim()); return !!n && n !== 'otro' && PDF_VIP_PRODS.some(x=> normBusqueda(x) === n); };
 const PD_FORMS = {
-  [PD_BONO]: {titulo:'BONOS DE DESCUENTO', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Productos', k:'marcas'}, {t:'Notas para paciente', k:'npac'}, {t:'Notas interno', k:'nint'}]},
-  [PD_VIP]:  {titulo:'FORMULACIÓN VIP', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Producto', k:'vip'}, {t:'Notas para paciente', k:'npac'}, {t:'Notas interno', k:'nint'}]},
-  [PD_EST]:  {titulo:'ORDEN DE ESTUDIOS', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Detalle breve', k:'breve'}, {t:'Indicación de estudios', k:'texto', ph:'Estudios a pedir, ayuno, indicaciones…'}, {t:'Notas para paciente', k:'npac'}, {t:'Notas interno', k:'nint'}]},
+  [PD_BONO]: {titulo:'BONOS DE DESCUENTO', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Productos', k:'marcas'}, {t:'Notas', k:'npac'}]},
+  [PD_VIP]:  {titulo:'FORMULACIÓN VIP', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Producto', k:'vip'}, {t:'Notas', k:'npac'}]},
+  [PD_EST]:  {titulo:'ORDEN DE ESTUDIOS', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Indicación de estudios', k:'texto', ph:'Estudios a pedir, ayuno, indicaciones…'}, {t:'Notas', k:'npac'}]},
   [PD_PRES]: {titulo:'PRESUPUESTO TRATAMIENTOS', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Tratamientos', k:'trat'}, {t:'Notas para paciente', k:'npac'}, {t:'Notas interno', k:'nint'}]},
-  [PD_BIO]:  {titulo:'RECETA BIOHELPER / YSONUT', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Proveedor', k:'prov'}, {t:'Producto', k:'prods'}, {t:'Notas para paciente', k:'npac'}, {t:'Notas interno', k:'nint'}]},
-  [PD_MED]:  {titulo:'RECETA MEDICACIÓN (RCTA)', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Pedido receta', k:'texto', ph:'Medicación, dosis, presentación…'}, {t:'Notas para paciente', k:'npac'}, {t:'Notas interno', k:'nint'}]},
+  [PD_BIO]:  {titulo:'RECETA BIOHELPER / YSONUT', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Proveedor', k:'prov'}, {t:'Producto', k:'prods'}, {t:'Notas', k:'npac'}]},
+  [PD_MED]:  {titulo:'RECETA MEDICACIÓN (RCTA)', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Pedido receta', k:'texto', ph:'Medicación, dosis, presentación…'}, {t:'Notas', k:'npac'}]},
 };
 const ovPdForm = document.getElementById('overlayPdForm');
 let pfmTipo = null;
@@ -259,8 +262,8 @@ function pfmFila(k){
   if(k === 'marcas') r.innerHTML = `${combo('marca','Marca', PDB_MARCAS, {req:true})}
       <label class="dv-req"><span class="pd-lab">Producto <em class="pd-cont">0/80</em></span><input data-f="producto" maxlength="80" placeholder="Nombre completo del producto a comprar" autocomplete="off"></label>${quitar}`;
   if(k === 'vip') r.innerHTML = `${combo('producto','Producto', PDF_VIP_PRODS, {req:true})}
-      <label class="dv-req">Cantidad<input data-f="cantidad" inputmode="decimal" placeholder="Ej.: 500" data-no-mayus autocomplete="off"></label>
-      ${combo('unidad','Unidad', DV_UNIDADES, {req:true, sinMayus:true})}${quitar}`;
+      <label class="dv-req pfm-vip-cant col-hidden">Cantidad<input data-f="cantidad" inputmode="decimal" placeholder="Ej.: 500" data-no-mayus autocomplete="off"></label>
+      <span class="pfm-vip-cant col-hidden">${combo('unidad','Unidad', DV_UNIDADES, {req:true, sinMayus:true})}</span>${quitar}`;
   if(k === 'prods') r.innerHTML = `<label class="dv-req">Producto<input data-f="producto" placeholder="Nombre del producto" autocomplete="off"></label>
       <label class="dv-req">Cantidad<input data-f="cantidad" inputmode="decimal" placeholder="Ej.: 1" data-no-mayus autocomplete="off"></label>
       ${combo('unidad','Unidad', DV_UNIDADES, {req:true, sinMayus:true})}${quitar}`;
@@ -277,6 +280,11 @@ function pfmFila(k){
       pfmTotal();
     });
     val.addEventListener('input', ()=>{ formatearInputMonto(val); pfmTotal(); });
+  }
+  if(k === 'vip'){
+    const inp = r.querySelector('[data-f="producto"]');
+    const ver = ()=>{ const otro = !!inp.value.trim() && !pfmVipEnLista(inp.value); r.querySelectorAll('.pfm-vip-cant').forEach(x=> x.classList.toggle('col-hidden', !otro)); };
+    inp.addEventListener('input', ver); inp.addEventListener('change', ver); inp.addEventListener('blur', ()=> setTimeout(ver, 0));
   }
   const lista = ()=> r.parentElement;
   r.querySelector('.dv-quitar').onclick = ()=>{ const c = lista(); r.remove(); pfmPintarQuitar(c); if(k === 'trat') pfmTotal(); };
@@ -297,7 +305,7 @@ function pfmSeccion(n, sec){
   if(sec.k === 'pac') body = `<div class="pdb-g1"><label class="dv-req">Nombre del paciente<div class="ac-wrap"><input type="text" id="pfmPaciente" placeholder="Buscá en pacientes/alumnos…" autocomplete="off"></div></label><label class="dv-req">Fecha<input type="date" id="pfmFecha"></label></div>`;
   if(sec.k === 'breve') body = `<label class="pfm-lab"><span class="pd-lab">Detalle breve <em class="pd-cont" id="pfmBreveCont">0/50</em></span><input id="${id}" maxlength="50" placeholder="Ej.: LABORATORIO DE CONTROL" autocomplete="off"></label>`;
   if(sec.k === 'texto') body = `<textarea id="${id}" rows="5" placeholder="${sec.ph || ''}"></textarea>`;
-  if(sec.k === 'npac') body = `<textarea id="${id}" rows="3" placeholder="Lo que tiene que saber el paciente"></textarea>`;
+  if(sec.k === 'npac') body = `<textarea id="${id}" rows="3" placeholder="${sec.t === 'Notas' ? 'Notas' : 'Lo que tiene que saber el paciente'}"></textarea>`;
   if(sec.k === 'nint') body = `<textarea id="${id}" rows="3" placeholder="Coordinaciones y tareas para recepción (no lo ve el paciente)"></textarea>`;
   if(sec.k === 'prov') body = `<div class="pdb-g1"><label class="dv-req">Proveedor<select id="${id}">${pfmOpts(['BIOHELPER','YSONUT'])}</select></label></div>`;
   if(['marcas','vip','prods','trat'].includes(sec.k)){
@@ -357,6 +365,8 @@ function pfmLeerFilas(k){
       if(!marca) return {error:`Elegí la marca${ln}.`}; if(!producto) return {error:`Completá el producto${ln}.`};
       items.push({marca, producto});
     }
+    if(k === 'vip' && pfmVipEnLista(g('producto'))){ items.push({producto: mayus(g('producto')), cantidad: '', unidad: ''}); continue; }
+    if(k === 'vip' && normBusqueda(g('producto')) === 'otro') return {error:`Escribí el nombre de la formulación${ln} en Producto.`};
     if(k === 'vip' || k === 'prods'){
       const producto = mayus(g('producto')), cantidad = g('cantidad'), unidad = g('unidad');
       if(!producto && !cantidad && !unidad) continue;
@@ -399,7 +409,7 @@ document.getElementById('pfmGuardar').onclick = async ()=>{
   }
   if(tipo === PD_VIP){
     detalle = datos.vip.map(x=> x.producto).join(' + ');
-    lineas = datos.vip.map(x=> `${x.producto} ${x.cantidad} ${x.unidad}`);
+    lineas = datos.vip.map(x=> [x.producto, x.cantidad, x.unidad].filter(Boolean).join(' '));
   }
   if(tipo === PD_BIO){
     const prov = val('pfm-prov'); if(!prov){ err.textContent = 'Elegí el proveedor.'; return; }
@@ -408,9 +418,9 @@ document.getElementById('pfmGuardar').onclick = async ()=>{
     lineas = ['PROVEEDOR: ' + prov, ...datos.prods.map(x=> `${x.producto} ${x.cantidad} ${x.unidad}`)];
   }
   if(tipo === PD_EST){
-    detalle = mayus(val('pfm-breve')); const t = val('pfm-texto');
-    if(!detalle){ err.textContent = 'Completá el detalle breve.'; return; }
+    const t = val('pfm-texto');
     if(!t){ err.textContent = 'Escribí la indicación de estudios.'; return; }
+    detalle = mayus(t.split('\n')[0]).slice(0, 50);
     lineas = [t];
   }
   if(tipo === PD_MED){
@@ -1033,7 +1043,7 @@ async function pdfDevolucion(p){
   const habitos = DV_HABITOS.filter(([k])=> (dv.habitos && dv.habitos[k]) || (hDocs[k] && hDocs[k].length));
   if(habitos.length){ etiqueta('HÁBITOS Y CUIDADOS'); habitos.forEach(([k,l])=> bloque(mayus(l), (dv.habitos||{})[k] || '', hDocs[k] || [])); }
   if(dv.items && dv.items.length){
-    etiqueta('MEDICACIÓN, SUPLEMENTACIÓN Y PROCEDIMIENTOS');
+    etiqueta('MEDICACIÓN / SUPLEMENTOS');
     // Cada componente: droga con cantidad y unidad (negrita) y debajo cuándo · frecuencia · inicio · duración; una línea fina entre uno y otro
     const ancho = W - 2*M - 28;
     const filas = [];

@@ -1579,6 +1579,8 @@ const PR_OBSERVACIONES = [{t:'Presupuesto válido por 15 días desde el envío d
   {t:'Los descuentos y promociones no son acumulables entre sí.'}];
 const UMM_CONTACTO = [['ic-mail','info@ummana.ar'],['ic-wa','11 3920-8108'],['ic-pin','M. Castro 1125, Banfield'],['ic-ig','somos.ummana'],['ic-web','ummana.ar']];
 // Arma el PDF de un presupuesto a partir de sus datos (se usa al crearlo y al volver a abrirlo desde la ficha)
+// presupuesto-apellido-nombre-dd-mm-aaaa.pdf
+const prArchivo = pr=>{ const [y,m,d] = String(pr.fechaISO||'').split('-'); return `presupuesto-${String(pr.paciente||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()}-${d}-${m}-${y}.pdf`; };
 async function pdfPresupuesto(pr){
   if(pr.sinTotal) return pdfPresupuestoOpciones(pr);
   const tot = [{lbl:'Subtotal', val: fmtMonto(pr.subtotal, pr.moneda), tipo:'sub'}];
@@ -1596,7 +1598,7 @@ async function pdfPresupuesto(pr){
     observaciones: pr.observaciones || PR_OBSERVACIONES,
     contacto: pr.contacto,
   });
-  return {doc, archivo: `presupuesto-${pr.paciente.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()}-${pr.fechaISO}.pdf`};
+  return {doc, archivo: prArchivo(pr)};
 }
 // Variante "sin total": cada fila es una opción distinta, no se suman. Si hay descuento se muestra el valor con descuento de cada opción.
 async function pdfPresupuestoOpciones(pr){
@@ -1619,7 +1621,7 @@ async function pdfPresupuestoOpciones(pr){
     observaciones: pr.observaciones || PR_OBSERVACIONES,
     contacto: pr.contacto,
   });
-  return {doc, archivo: `presupuesto-${pr.paciente.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()}-${pr.fechaISO}.pdf`};
+  return {doc, archivo: prArchivo(pr)};
 }
 document.getElementById('descargarPresupuesto').onclick = async ()=>{
   const pac = mayus(document.getElementById('prPac').value.trim()), prof = mayus(document.getElementById('prProf').value.trim());
