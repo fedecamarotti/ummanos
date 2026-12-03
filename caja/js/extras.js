@@ -425,9 +425,30 @@ document.getElementById('trLista').addEventListener('click', e=>{
 function trRenderRealizados(){
   document.getElementById('trRealizadosBox').classList.toggle('col-hidden', !trSel.length);
   document.getElementById('trRealizadosLab').textContent = `Realizados hoy (${trSel.length})`;
-  document.getElementById('trRealizados').innerHTML = trSel.map((x,i)=> `<div class="tr-real"><div class="n">${escHtml(x.concepto)}</div><div class="v">${fmtMonto(x.valor,'$')}</div><button type="button" data-quitar="${i}" title="Quitar">✕</button></div>`).join('');
+  // el valor se puede cambiar tocándolo (solo para este cobro); si no se toca, va el de la lista
+  document.getElementById('trRealizados').innerHTML = trSel.map((x,i)=> `<div class="tr-real"><div class="n">${escHtml(x.concepto)}</div>${trValEdit===i
+      ? `<input type="text" inputmode="numeric" class="tr-real-inp" value="${x.valor.toLocaleString('es-AR')}" data-no-mayus>`
+      : `<div class="v tr-v-edit" data-editval="${i}" title="Tocá para cambiar el valor">${fmtMonto(x.valor,'$')}</div>`}<button type="button" data-quitar="${i}" title="Quitar">✕</button></div>`).join('');
+  const inp = document.querySelector('#trRealizados .tr-real-inp');
+  if(inp){
+    inp.focus(); inp.select();
+    inp.addEventListener('input', ()=> formatearInputMonto(inp));
+    const fin = guardar=>{ if(trValEdit===null) return; const i = trValEdit; trValEdit = null;
+      const v = Number(inp.value.replace(/\D/g,'')) || 0; if(guardar && v > 0 && trSel[i]) trSel[i].valor = v; trRender(); };
+    inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); fin(true); } if(e.key==='Escape') fin(false); });
+    inp.addEventListener('blur', ()=> fin(true));
+  }
 }
+let trValEdit = null;
+document.getElementById('trLimpiar').onclick = ()=>{
+  trSel = []; trValEdit = null;
+  document.getElementById('trPac').value = ''; document.getElementById('trBuscar').value = '';
+  const d = document.getElementById('trDesc'); d.selectedIndex = 0;
+  trRender(); document.getElementById('trPac').focus();
+};
 document.getElementById('trRealizados').addEventListener('click', e=>{
+  const ev = e.target.closest('[data-editval]');
+  if(ev){ trValEdit = +ev.dataset.editval; trRenderRealizados(); return; }
   const b = e.target.closest('[data-quitar]'); if(!b) return;
   trSel.splice(+b.dataset.quitar, 1); trRender();
 });

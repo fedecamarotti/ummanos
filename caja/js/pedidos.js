@@ -14,7 +14,7 @@ const PD_TIPOS = [
   'ORDEN DE ESTUDIOS / LABORATORIO',
   'PRESUPUESTO TRATAMIENTOS',
   'RECETA BIOHELPER / YSONUT',
-  'RECETA MEDICACION (OTROS)',
+  'RECETA MEDICACION (RCTA)',
   'OTRO PEDIDO'];
 const PD_ESTADOS = {pendiente:'PENDIENTE', realizado:'REALIZADO', cancelado:'CANCELADO'};
 const PD_RESPONSABLES = ['ORIANA','STEPHANIE','TIARA MEDINA'];
@@ -25,7 +25,7 @@ let pdLista = null, unsubPd = null, pdFiltro = 'pendiente', pdAbierto = null, pd
 const pdEsMedica = ()=> !!currentUser && currentUser.rol !== 'admin' && (esVictoria() || seccionesUsuario().includes('pedidos'));
 const pdPuedeCrear = ()=> !!currentUser && (currentUser.rol === 'admin' || pdEsMedica());
 // Recepción todavía no lo usa (pedido de Fede 26/11/2026): cuando esté listo, pasar a true
-const PD_RECEPCION_ACTIVO = false;
+const PD_RECEPCION_ACTIVO = true;   // 03/12/2026: recepción envía devoluciones y presupuestos por WhatsApp
 const pdPuedeVer = ()=> !!currentUser && (currentUser.rol === 'admin' || pdEsMedica() || (PD_RECEPCION_ACTIVO && USUARIOS_CAJA.includes(primerNombre())));
 // Eliminar: Fede cualquiera; la Dra. Victoria los que pidió ella
 const pdPuedeEliminar = p=> !!currentUser && !!p && (esFede() || (esVictoria() && (p.creadoPorUid ? p.creadoPorUid === currentUser.uid : pdQuienCorto(p.creadoPor) === 'VICTORIA')));
@@ -46,7 +46,8 @@ function pdIniciar(){
   if(unsubPd){ unsubPd(); unsubPd = null; }
   if(!pdPuedeVer()) return;
   unsubPd = db.collection('pedidosSecretaria').onSnapshot(snap=>{
-    pdLista = snap.docs.map(d=> ({id:d.id, ...d.data()})).filter(p=> !p.eliminado);   // los eliminados no se ven
+    pdLista = snap.docs.map(d=> ({id:d.id, ...d.data()})).filter(p=> !p.eliminado)   // los eliminados no se ven
+      .map(p=> p.tipo === 'RECETA MEDICACION (OTROS)' ? {...p, tipo: PD_MED} : p);   // nombre anterior del tipo
     pdContadores(); renderPd();
     if(pdAbierto && document.getElementById('overlayPdDet').classList.contains('show')){
       const p = pdLista.find(x=> x.id === pdAbierto);
@@ -221,7 +222,7 @@ document.getElementById('pdnDetalle').addEventListener('input', pdContarDetalle)
    Lo que ve recepción: "detalle" (título en la lista), "indicacion" (texto para copiar, con las notas para el paciente)
    y "notas" (las notas internas). Los datos quedan además estructurados en "datos". */
 const PD_BONO = 'BONO DE DESCUENTO', PD_VIP = 'FORMULACION SUPLEMENTACION VIP', PD_EST = 'ORDEN DE ESTUDIOS / LABORATORIO',
-  PD_PRES = 'PRESUPUESTO TRATAMIENTOS', PD_BIO = 'RECETA BIOHELPER / YSONUT', PD_MED = 'RECETA MEDICACION (OTROS)';
+  PD_PRES = 'PRESUPUESTO TRATAMIENTOS', PD_BIO = 'RECETA BIOHELPER / YSONUT', PD_MED = 'RECETA MEDICACION (RCTA)';
 const PDB_MARCAS = ['Isdin','La Roche-Posay','Eucerin','Avène','Vichy'];
 const PDF_VIP_PRODS = ['Vitamina C','Vitamina D','Omega 3','Magnesio'];
 const PD_FORMS = {
@@ -230,7 +231,7 @@ const PD_FORMS = {
   [PD_EST]:  {titulo:'ORDEN DE ESTUDIOS', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Detalle breve', k:'breve'}, {t:'Indicación de estudios', k:'texto', ph:'Estudios a pedir, ayuno, indicaciones…'}, {t:'Notas para paciente', k:'npac'}, {t:'Notas interno', k:'nint'}]},
   [PD_PRES]: {titulo:'PRESUPUESTO TRATAMIENTOS', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Tratamientos', k:'trat'}, {t:'Notas para paciente', k:'npac'}, {t:'Notas interno', k:'nint'}]},
   [PD_BIO]:  {titulo:'RECETA BIOHELPER / YSONUT', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Proveedor', k:'prov'}, {t:'Producto', k:'prods'}, {t:'Notas para paciente', k:'npac'}, {t:'Notas interno', k:'nint'}]},
-  [PD_MED]:  {titulo:'RECETA MEDICACIÓN (OTROS)', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Pedido receta', k:'texto', ph:'Medicación, dosis, presentación…'}, {t:'Notas para paciente', k:'npac'}, {t:'Notas interno', k:'nint'}]},
+  [PD_MED]:  {titulo:'RECETA MEDICACIÓN (RCTA)', secs:[{t:'Paciente / fecha', k:'pac'}, {t:'Pedido receta', k:'texto', ph:'Medicación, dosis, presentación…'}, {t:'Notas para paciente', k:'npac'}, {t:'Notas interno', k:'nint'}]},
 };
 const ovPdForm = document.getElementById('overlayPdForm');
 let pfmTipo = null;
@@ -559,6 +560,7 @@ function pdAbrirDetalle(id){
   document.getElementById('pddIndDe').textContent = (esDev ? 'Devolución de ' : 'Indicación de ') + (pdQuienCorto(p.creadoPor) || 'la médica');
   document.getElementById('pddPdf').classList.toggle('col-hidden', !esDev && !p.presupuesto);
   document.getElementById('pddPres').classList.toggle('col-hidden', !p.presupuesto || !gestiona);
+  document.getElementById('pddWa').classList.toggle('col-hidden', !(esDev || p.presupuesto) || !gestiona);
   document.getElementById('pddIndicacion').classList.toggle('pd-ind-corto', esDev);
   const selR = document.getElementById('pddResp');
   const resp = p.responsable || (gestiona && PD_RESPONSABLES.includes(primerNombre()) ? primerNombre() : '');
@@ -590,7 +592,51 @@ document.getElementById('pddCopiar').onclick = async ()=>{
   }
   setTimeout(()=> b.textContent = 'Copiar', 1800);
 };
-const pddCerrar = ()=>{ ovPdDet.classList.remove('show'); pdAbierto = null; };
+// Recepción: al salir de una devolución, recordatorio de DRAPP
+const pdEsRecepcion = ()=> !!currentUser && currentUser.rol !== 'admin' && !pdEsMedica();
+let pdRecordarDrapp = false;
+function pdAvisoDrapp(){ if(!pdRecordarDrapp) return; pdRecordarDrapp = false; ummAviso('No te olvides de cargar el documento en DRAPP.'); }
+const pddCerrar = ()=>{
+  const p = (pdLista || []).find(x=> x.id === pdAbierto);
+  ovPdDet.classList.remove('show'); pdAbierto = null;
+  if(p && p.devolucion && pdEsRecepcion()){ pdRecordarDrapp = true; pdAvisoDrapp(); }
+};
+// si salió por "Ver PDF", el aviso aparece al cerrar la vista previa
+new MutationObserver(()=>{ if(!document.getElementById('overlayPreviewPDF').classList.contains('show')) pdAvisoDrapp(); })
+  .observe(document.getElementById('overlayPreviewPDF'), {attributes:true, attributeFilter:['class']});
+// WhatsApp al paciente: comparte el PDF (si el equipo lo permite) o lo descarga y abre el chat del paciente
+function pdWaNumero(pacId, nombre){
+  const pac = (pacientesFullList || []).find(x=> (pacId && x.id === pacId) || mayus(x.nombreCompleto||'') === mayus(nombre||''));
+  let d = String((pac && pac.telefono) || '').replace(/\D/g,'');
+  if(!d) return '';
+  if(d.startsWith('54')) d = d.slice(2);
+  if(d.startsWith('9')) d = d.slice(1);
+  if(d.startsWith('0')) d = d.slice(1);
+  d = d.replace(/^(\d{2,4})15(\d{6,8})$/, '$1$2');   // saca el 15 de los celulares viejos
+  return d.length >= 10 ? '549' + d : '';
+}
+document.getElementById('pddWa').onclick = async ()=>{
+  const p = (pdLista || []).find(x=> x.id === pdAbierto); if(!p || (!p.devolucion && !p.presupuesto)) return;
+  const err = document.getElementById('pddError'); err.textContent = '';
+  const num = pdWaNumero(p.pacienteId, p.paciente);
+  const nom = String(p.paciente||'').split(',').slice(1).join(' ').trim() || p.paciente || '';
+  const txt = p.devolucion
+    ? `Hola ${nom}! Te enviamos las indicaciones de tu consulta del ${cpFechaCorta(p.devolucion.fechaConsulta)}. Cualquier duda nos escribís. Ummana`
+    : `Hola ${nom}! Te enviamos el presupuesto de tu tratamiento. Cualquier duda nos escribís. Ummana`;
+  try{
+    const {doc, archivo} = p.devolucion ? await pdfDevolucion(p) : await pdfPresupuesto(pdPresCompleto(p));
+    const file = new File([doc.output('blob')], archivo, {type:'application/pdf'});
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      try{ await navigator.share({files:[file], text: txt}); }catch(e){ if(e.name !== 'AbortError') throw e; }
+    } else {
+      doc.save(archivo);
+      if(!num){ err.textContent = 'Se descargó el PDF. El paciente no tiene teléfono cargado: buscá el chat en WhatsApp y adjuntalo.'; return; }
+      window.open(`https://wa.me/${num}?text=` + encodeURIComponent(txt), '_blank');
+      err.textContent = 'Se descargó el PDF y se abrió el chat del paciente: adjuntá el PDF descargado.';
+    }
+    if(p.devolucion && pdEsRecepcion()) pdRecordarDrapp = true;
+  }catch(e){ err.textContent = 'No se pudo armar el PDF: ' + e.message; }
+};
 document.getElementById('pddCerrar').onclick = pddCerrar;
 document.getElementById('pddCerrar2').onclick = pddCerrar;
 document.getElementById('pddGuardar').onclick = async ()=>{
@@ -732,7 +778,7 @@ function dvAgregarDoc(){
   document.getElementById('pdvDocs').appendChild(r);
 }
 document.getElementById('pdvAddItem').onclick = dvAgregarIndicacion;
-document.getElementById('pdvAddDoc').onclick = dvAgregarDoc;
+
 attachAutocomplete(document.getElementById('pdvPaciente'), ()=> pacienteRegistry);
 
 // Profesional: el usuario que carga (Dra. Victoria Barbieri / Dra. Gabriela Baslini)
@@ -748,7 +794,7 @@ function pdDevAbrir(){
   document.getElementById('pdvItems').innerHTML = ''; dvN = 0; dvAgregarIndicacion();
   document.getElementById('pdvDocs').innerHTML = '';
   document.getElementById('pdvError').textContent = '';
-  dvPaso('form');
+  dvPaso('form'); dvCambios = false;
   ovPdDev.classList.add('show');
   ovPdDev.querySelector('.modal').scrollTop = 0;
 }
@@ -818,9 +864,18 @@ document.getElementById('pdvRevisar').onclick = async ()=>{
   finally{ bt.disabled = false; }
 };
 document.getElementById('pdvVolver').onclick = ()=> dvPaso('form');
-const pdvCerrar = ()=> ovPdDev.classList.remove('show');
-document.getElementById('pdvCerrar').onclick = pdvCerrar;
-document.getElementById('pdvCancelar').onclick = pdvCerrar;
+const pdvCerrar = ()=>{ ovPdDev.classList.remove('show'); dvCambios = false; };
+let dvCambios = false;
+document.getElementById('pdvForm').addEventListener('input', ()=> dvCambios = true);
+document.getElementById('pdvForm').addEventListener('change', ()=> dvCambios = true);
+const pdvSalir = async ()=>{
+  if(dvCambios && !await ummConfirm('Está cerrando sin guardar los cambios de la devolución. ¿Salir igual?', {si:'Salir sin guardar', no:'Seguir editando'})) return;
+  pdvCerrar();
+};
+document.getElementById('pdvCerrar').onclick = pdvSalir;
+document.getElementById('pdvCancelar').onclick = pdvSalir;
+// "+ agregar documento" en Hábitos y cuidados: cómo se elige el archivo se define a continuación
+document.querySelectorAll('#pdvForm .dv-add-doc').forEach(b=> b.onclick = e=>{ e.preventDefault(); ummAviso('Agregar documentos: lo estamos terminando de definir. Por ahora escribilo en el cuadro.'); });
 document.getElementById('pdvEnviar').onclick = async ()=>{
   if(!dvDatos) return;
   const bt = document.getElementById('pdvEnviar'); if(bt.disabled) return; bt.disabled = true;
@@ -941,6 +996,7 @@ document.getElementById('pddPdf').onclick = async ()=>{
   const p = (pdLista || []).find(x=> x.id === pdAbierto); if(!p || (!p.devolucion && !p.presupuesto)) return;
   try{
     const {doc, archivo} = p.devolucion ? await pdfDevolucion(p) : await pdfPresupuesto(pdPresCompleto(p));
+    if(p.devolucion && pdEsRecepcion()) pdRecordarDrapp = true;
     pdAbierto = null; mostrarPreviewPDF(doc, archivo);
   }
   catch(e){ document.getElementById('pddError').textContent = 'No se pudo armar el PDF: ' + e.message; }

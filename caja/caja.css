@@ -1990,3 +1990,15 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 .lqs-sincaja small{display:block;color:var(--muted);font-size:10.5px}
 .lqs-sincaja input{margin-top:2px}
 .lqs-pnota{display:block;color:var(--muted);font-size:10.5px}
+
+/* Cobros: limpiar datos y valor editable */
+.tr-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tr-head .tr-tit{margin:0}
+.tr-limpiar{border:1px solid var(--border,#d8d2c4);background:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:12px;font-weight:600;color:#8a5a3c;cursor:pointer;white-space:nowrap}
+.tr-limpiar:hover{background:#f6efe3}
+.tr-v-edit{cursor:pointer;border-bottom:1px dashed #c9bfa9}
+.tr-real-inp{width:110px;text-align:right;font:inherit;padding:4px 8px;border:1px solid var(--border,#d8d2c4);border-radius:8px}
+/* Devolución: agregar documento (texto marrón, como "Eliminar indicación") */
+.dv-add-doc{display:inline-block;align-self:flex-start;margin-top:4px;background:none;border:0;padding:0;font:inherit;font-size:11.5px;font-weight:700;color:#a0703a;cursor:pointer;text-transform:none;letter-spacing:0}
+.dv-add-doc:hover{text-decoration:underline}
+.pd-wa-btn{color:#1f8f4d;border-color:#bfe3cc}
