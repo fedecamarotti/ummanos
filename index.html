@@ -790,6 +790,7 @@ body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
  import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteField, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+ import { getStorage, ref as sRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
  const firebaseConfig = {
  apiKey: "AIzaSyAql_waJ1I2gIeV6V3MCwVx0OhncgxCsko",
  authDomain: "ummanasistema.firebaseapp.com",
@@ -1566,13 +1567,33 @@ body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
  // Glosario: los PDFs están en Firebase Storage (ya no en el repo). Los links se completan después de entrar,
  // desde la colección glosarioDocs (archivo → link con token).
  let glosarioUrls = null;
+ const glosarioInfo = {};
+ // Para el editor del glosario (glosario/editor.js)
+ const FEDE_MAILS = ['fede@ummana.ar', 'fedecamarotti@gmail.com'];
+ window.ummGl = {
+ token: () => auth.currentUser.getIdToken(),
+ esFede: () => !!auth.currentUser && FEDE_MAILS.includes(auth.currentUser.email),
+ docs: () => glosarioInfo,
+ html: async id => { const s = await getDoc(doc(db, 'glosarioHtml', id)); return s.exists() ? s.data() : null; },
+ // reemplaza el PDF del glosario (Storage), guarda el HTML nuevo y actualiza el link
+ guardarOriginal: async (info, html, bytes) => {
+ const r = sRef(getStorage(app), 'glosario/' + info.archivo);
+ await uploadBytes(r, bytes, { contentType: 'application/pdf', contentDisposition: `inline; filename="${info.archivo}"` });
+ const url = await getDownloadURL(r);
+ await setDoc(doc(db, 'glosarioHtml', info.id), { html, archivo: info.archivo, actualizadoPor: auth.currentUser.email, actualizadoEn: new Date().toISOString() });
+ await updateDoc(doc(db, 'glosarioDocs', info.id), { url });
+ info.url = url; glosarioUrls[info.archivo] = url;
+ document.querySelectorAll(`a[data-pdf="${info.archivo}"]`).forEach(a => a.href = url);
+ }
+ };
  async function cargarLinksGlosario() {
  try {
  if (!glosarioUrls) {
  const snap = await getDocs(collection(db, 'glosarioDocs'));
  glosarioUrls = {};
- snap.forEach(d => { const x = d.data(); if (x.archivo && x.url) glosarioUrls[x.archivo] = x.url; });
+ snap.forEach(d => { const x = d.data(); if (x.archivo && x.url) { glosarioUrls[x.archivo] = x.url; glosarioInfo[x.archivo] = {id: d.id, nombre: x.nombre, archivo: x.archivo, url: x.url, editable: !!x.editable}; } });
  window.glosarioUrls = glosarioUrls;
+ if (window.ummGlEditorDecorar) window.ummGlEditorDecorar();
  }
  document.querySelectorAll('a[data-pdf]').forEach(a => { const u = glosarioUrls[a.dataset.pdf]; if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener'; } });
  } catch (e) { console.warn('No se pudieron cargar los documentos del glosario', e); }
@@ -1873,5 +1894,6 @@ body.gl-on #home-btn, body.gl-on #logout-btn{display:none !important;}
 })();
 </script>
 
+<script src="glosario/editor.js?v=2" defer></script>
 </body>
 </html>
