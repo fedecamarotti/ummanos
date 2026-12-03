@@ -1621,6 +1621,12 @@ document.getElementById('pBtnPacientes').onclick = ()=>{
 const cerrarPPac = ()=>{ overlayPPac.classList.remove('show'); cerrarFichaHC(); };
 document.getElementById('closePPac').onclick = cerrarPPac;
 document.getElementById('pBuscarPac').addEventListener('input', renderPortalPacientes);
+// Orden de la lista de pacientes (se recuerda en este navegador)
+(function(){
+  const sel = document.getElementById('pOrdenPac');
+  try{ const v = localStorage.getItem('ummOrdenPacSueros'); if(v && sel.querySelector(`option[value="${v}"]`)) sel.value = v; }catch(e){}
+  sel.addEventListener('change', ()=>{ try{ localStorage.setItem('ummOrdenPacSueros', sel.value); }catch(e){} renderPortalPacientes(); });
+})();
 document.getElementById('pPacVolver').onclick = ()=>{ cerrarFichaHC(); pacVista('lista'); };
 
 function pacVista(v){
@@ -1636,19 +1642,34 @@ function renderPortalPacientes(){
     return;
   }
   const q = document.getElementById('pBuscarPac').value;
-  const cuenta = {};
-  aplicacionesSueros().forEach(m=> cuenta[m.tercero] = (cuenta[m.tercero]||0) + 1);
-  let lista = pacientesFullList.filter(p=> !q || contiene(p.nombreCompleto, q))
-    .sort((a,b)=> (a.nombreCompleto||'').localeCompare(b.nombreCompleto||'','es'));
+  const cuenta = {}, ultima = {};
+  aplicacionesSueros().forEach(m=>{
+    cuenta[m.tercero] = (cuenta[m.tercero]||0) + 1;
+    if((m.fechaISO||'') > (ultima[m.tercero]||'')) ultima[m.tercero] = m.fechaISO;
+  });
+  const porNombre = (a,b)=> (a.nombreCompleto||'').localeCompare(b.nombreCompleto||'','es');
+  const [campo, dir] = (document.getElementById('pOrdenPac').value || 'nom-asc').split('-');
+  const sgn = dir==='desc' ? -1 : 1;
+  let lista = pacientesFullList.filter(p=> !q || contiene(p.nombreCompleto, q));
   if(!q) lista = lista.filter(p=> cuenta[p.nombreCompleto]);   // sin búsqueda: solo los que ya tienen sueros
+  lista.sort((a,b)=>{
+    if(campo==='nom') return sgn * porNombre(a,b);
+    const ca = cuenta[a.nombreCompleto]||0, cb = cuenta[b.nombreCompleto]||0;
+    if(!ca !== !cb) return ca ? -1 : 1;   // los que no tienen aplicaciones (en una búsqueda) van al final
+    let d = 0;
+    if(campo==='ult') d = (ultima[a.nombreCompleto]||'').localeCompare(ultima[b.nombreCompleto]||'');
+    else d = ca - cb;
+    return d ? sgn * d : porNombre(a,b);
+  });
   const cont = document.getElementById('pPacLista');
   if(!lista.length){
     cont.innerHTML = `<div class="empty-state">${q ? (puedeCrearPacientes() ? 'No hay pacientes con ese nombre. Si es nuevo, tocá "+ Nuevo paciente".' : 'No hay pacientes con ese nombre. Los pacientes nuevos se cargan desde la caja diaria.') : 'Escribí un nombre para buscar.'}</div>`;
     return;
   }
   cont.innerHTML = lista.map(p=>{   // sin tope: antes cortaba en 80 y la lista llegaba solo hasta la S
-    const n = cuenta[p.nombreCompleto]||0;
-    return `<button class="hc-item" data-id="${p.id}"><span>${escHtml(p.nombreCompleto||'')}</span><span class="cant">${n ? `${n} ${n===1?'aplicación':'aplicaciones'}` : ''}</span></button>`;
+    const n = cuenta[p.nombreCompleto]||0, u = ultima[p.nombreCompleto];
+    const ult = u ? `<span class="ult">Última: ${u.slice(8,10)}/${u.slice(5,7)}/${u.slice(0,4)}</span>` : '';
+    return `<button class="hc-item" data-id="${p.id}"><span>${escHtml(p.nombreCompleto||'')}</span><span class="cant">${n ? `${n} ${n===1?'aplicación':'aplicaciones'}` : ''}${ult}</span></button>`;
   }).join('');
   cont.querySelectorAll('.hc-item').forEach(b=> b.onclick = ()=> abrirFichaHC(b.dataset.id));
 }

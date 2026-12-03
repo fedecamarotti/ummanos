@@ -755,6 +755,9 @@ body.sueros-limitado .s-solo-admin{display:none !important;}
 .hc-nota-form textarea:focus{outline:none;border-color:var(--accent);}
 .hc-busca{display:flex;gap:8px;margin-bottom:12px;}
 .hc-busca input{flex:1;}
+.hc-busca select{flex:none;width:auto;max-width:48%;padding:6px 9px;font-size:12px;border:1px solid var(--border);border-radius:8px;background:#fdfbf2;font-family:inherit;color:var(--text);}
+.hc-item .cant .ult{display:block;font-weight:500;font-size:10.5px;}
+.hc-item .cant{text-align:right;}
 .hc-lista{max-height:56vh;overflow:auto;border:1px solid var(--border);border-radius:10px;}
 .hc-item{display:flex;justify-content:space-between;align-items:center;width:100%;padding:11px 14px;border:none;border-bottom:1px solid var(--border);background:#fffcf5;text-align:left;font-size:12.5px;font-weight:600;color:var(--text);}
 .hc-item:last-child{border-bottom:none;}
