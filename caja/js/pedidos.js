@@ -947,8 +947,36 @@ document.getElementById('pdvEnviar').onclick = async ()=>{
 };
 
 // PDF de la devolución: mismo encabezado, colores, letra y pie que los presupuestos
+// Los documentos del glosario adjuntos van como anexo al final del mismo PDF (pdf-lib, se carga solo cuando hace falta).
+// Si no se pueden leer (sin conexión, permisos), sale como antes: link al archivo.
+let dvPdfLibP = null;
+const dvPdfLib = ()=> dvPdfLibP || (dvPdfLibP = new Promise((ok, ko)=>{
+  if(window.PDFLib) return ok(window.PDFLib);
+  const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+  sc.onload = ()=> ok(window.PDFLib); sc.onerror = ()=>{ dvPdfLibP = null; ko(new Error('No se pudo cargar pdf-lib')); }; document.head.appendChild(sc);
+}));
+// objeto con la misma forma que un jsPDF (output / save) armado desde los bytes del PDF unido
+function dvPdfDesdeBytes(bytes){
+  const blob = new Blob([bytes], {type:'application/pdf'});
+  return {
+    output(t){ if(t==='blob') return blob; if(t==='arraybuffer') return bytes.buffer; return URL.createObjectURL(blob); },
+    save(nombre){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); }
+  };
+}
 async function pdfDevolucion(p){
   const dv = p.devolucion;
+  // documentos a anexar (en orden de los cuadros) y sus bytes
+  const anexos = [];
+  DV_HABITOS.forEach(([k])=> ((dv.habitosDocs || {})[k] || []).forEach(d=>{ if(d.url && !anexos.some(a=> a.url === d.url)) anexos.push({n: d.n, url: d.url}); }));
+  let anexar = false, PDFLib = null;
+  if(anexos.length){
+    try{
+      PDFLib = await dvPdfLib();
+      await Promise.all(anexos.map(async a=>{ const r = await fetch(a.url); if(!r.ok) throw new Error(r.status); a.bytes = await r.arrayBuffer(); }));
+      anexar = true;
+    }catch(e){ console.warn('Anexos: se dejan como link', e); }
+  }
+  const marcas = [];   // dónde quedó cada "VER ANEXO" (página, rectángulo) para ponerle el salto
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({unit:'pt', format:'a4'});
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 42;
@@ -987,14 +1015,15 @@ async function pdfDevolucion(p){
     doc.setFont(F,'normal'); doc.setFontSize(9.5); doc.setTextColor(...UMM_TXT); if(lineas.length) doc.text(lineas, M + 14, y + top);
     let dy = y + top + lineas.length * 13;
     docs.forEach(d=>{
-      // "Documento adjunto: título" en su propia línea, debajo del subtítulo (o del texto); el título es el link
-      const pre = T('Documento adjunto: '), tit = T(d.n);
+      // "VER ANEXO: título" (salta a la página del anexo) o, si no se pudo anexar, "Documento adjunto: título" con link
+      const pre = T(anexar ? 'VER ANEXO: ' : 'Documento adjunto: '), tit = T(d.n);
       doc.setFont(F,'normal'); doc.setFontSize(9.5); doc.setTextColor(...UMM_TXT);
       doc.text(pre, M + 14, dy);
       const px = M + 14 + doc.getTextWidth(pre);
       doc.setFont(F,'bold'); doc.setTextColor(...UMM_VERDE_OSC);
       const tw = doc.getTextWidth(tit);
-      doc.textWithLink(tit, px, dy, {url: d.url});
+      if(anexar){ doc.text(tit, px, dy); marcas.push({pag: doc.getCurrentPageInfo().pageNumber, x: M + 14, y: dy, w: px - M - 14 + tw, url: d.url}); }
+      else doc.textWithLink(tit, px, dy, {url: d.url});
       doc.setDrawColor(...UMM_VERDE_OSC); doc.setLineWidth(0.5); doc.line(px, dy + 1.5, px + tw, dy + 1.5);
       dy += 15;
     });
@@ -1056,8 +1085,31 @@ async function pdfDevolucion(p){
       doc.setTextColor(...UMM_VERDE_OSC); doc.text(t, x + 15, py + 0.5); x += anchos[i] + gap;
     });
   }
-  const archivo = `indicaciones-${String(p.paciente||'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()}-${dv.fechaConsulta}.pdf`;
-  return {doc, archivo};
+  // nombre: apellido-nombre-dd-mm-aaaa.pdf
+  const [fy, fm, fd] = String(dv.fechaConsulta || '').split('-');
+  const archivo = `${String(p.paciente||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()}-${fd}-${fm}-${fy}.pdf`;
+  if(!anexar) return {doc, archivo};
+  // unir: indicaciones + cada documento; los "VER ANEXO" saltan a la primera página de su documento
+  const {PDFDocument, PDFName, PDFNull} = PDFLib;
+  const out = await PDFDocument.load(doc.output('arraybuffer'));
+  const inicio = {};
+  for(const a of anexos){
+    const src = await PDFDocument.load(a.bytes, {ignoreEncryption: true});
+    const pags = await out.copyPages(src, src.getPageIndices());
+    inicio[a.url] = out.getPageCount();
+    pags.forEach(pg=> out.addPage(pg));
+  }
+  marcas.forEach(m=>{
+    const pag = out.getPage(m.pag - 1), destino = out.getPage(inicio[m.url]);
+    const alto = pag.getHeight();
+    const link = out.context.obj({Type: 'Annot', Subtype: 'Link', Rect: [m.x, alto - m.y - 3, m.x + m.w, alto - m.y + 10], Border: [0, 0, 0],
+      Dest: [destino.ref, PDFName.of('XYZ'), PDFNull, PDFNull, PDFNull]});
+    const ref = out.context.register(link);
+    let annots = pag.node.lookup(PDFName.of('Annots'));
+    if(!annots){ annots = out.context.obj([]); pag.node.set(PDFName.of('Annots'), annots); }
+    annots.push(ref);
+  });
+  return {doc: dvPdfDesdeBytes(await out.save()), archivo};
 }
 document.getElementById('pddPdf').onclick = async ()=>{
   const p = (pdLista || []).find(x=> x.id === pdAbierto); if(!p || (!p.devolucion && !p.presupuesto)) return;
