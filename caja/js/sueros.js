@@ -1646,9 +1646,9 @@ function renderPortalPacientes(){
     cont.innerHTML = `<div class="empty-state">${q ? (puedeCrearPacientes() ? 'No hay pacientes con ese nombre. Si es nuevo, tocá "+ Nuevo paciente".' : 'No hay pacientes con ese nombre. Los pacientes nuevos se cargan desde la caja diaria.') : 'Escribí un nombre para buscar.'}</div>`;
     return;
   }
-  cont.innerHTML = lista.slice(0,80).map(p=>{
+  cont.innerHTML = lista.map(p=>{   // sin tope: antes cortaba en 80 y la lista llegaba solo hasta la S
     const n = cuenta[p.nombreCompleto]||0;
-    return `<button class="hc-item" data-id="${p.id}"><span>${p.nombreCompleto}</span><span class="cant">${n ? `${n} ${n===1?'aplicación':'aplicaciones'}` : ''}</span></button>`;
+    return `<button class="hc-item" data-id="${p.id}"><span>${escHtml(p.nombreCompleto||'')}</span><span class="cant">${n ? `${n} ${n===1?'aplicación':'aplicaciones'}` : ''}</span></button>`;
   }).join('');
   cont.querySelectorAll('.hc-item').forEach(b=> b.onclick = ()=> abrirFichaHC(b.dataset.id));
 }
