@@ -882,7 +882,7 @@ let dvGlosario = null;
 async function dvCargarGlosario(){
   if(dvGlosario) return dvGlosario;
   const snap = await db.collection('glosarioDocs').get();
-  dvGlosario = snap.docs.map(d=> ({id: d.id, ...d.data()})).sort((a,b)=> a.nombre.localeCompare(b.nombre, 'es'));
+  dvGlosario = snap.docs.map(d=> ({id: d.id, ...d.data()})).filter(d=> !d.interno).sort((a,b)=> a.nombre.localeCompare(b.nombre, 'es'));
   return dvGlosario;
 }
 function dvPintarDocs(hab){
