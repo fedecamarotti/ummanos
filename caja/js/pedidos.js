@@ -979,17 +979,23 @@ async function pdfDevolucion(p){
   const bloque = (sub, txt, docs = [])=>{
     doc.setFont(F,'normal'); doc.setFontSize(9.5);
     const lineas = txt ? doc.splitTextToSize(T(txt), W - 2*M - 26) : [];
-    const bh = lineas.length * 13 + 30 + (docs.length ? docs.length * 15 + (lineas.length ? 4 : -13) : 0);
+    const top = sub ? 29 : 16;                       // sin subtítulo el texto arranca arriba
+    const bh = top + lineas.length * 13 + docs.length * 15 + 1;
     nuevaPagSi(Math.min(bh, 200));
     doc.setFillColor(247,247,242); doc.rect(M, y, W - 2*M, bh, 'F'); doc.setFillColor(...UMM_VERDE); doc.rect(M, y, 3, bh, 'F');
-    doc.setFont(F,'bold'); doc.setFontSize(8); doc.setTextColor(...UMM_VERDE_OSC); doc.text(T(sub), M + 14, y + 15);
-    doc.setFont(F,'normal'); doc.setFontSize(9.5); doc.setTextColor(...UMM_TXT); if(lineas.length) doc.text(lineas, M + 14, y + 29);
-    let dy = y + 29 + lineas.length * 13 + (lineas.length ? 4 : -13);
+    if(sub){ doc.setFont(F,'bold'); doc.setFontSize(8); doc.setTextColor(...UMM_VERDE_OSC); doc.text(T(sub), M + 14, y + 15); }
+    doc.setFont(F,'normal'); doc.setFontSize(9.5); doc.setTextColor(...UMM_TXT); if(lineas.length) doc.text(lineas, M + 14, y + top);
+    let dy = y + top + lineas.length * 13;
     docs.forEach(d=>{
-      const t = T('Ver documento: ' + d.n);
-      doc.setFont(F,'bold'); doc.setFontSize(9.5); doc.setTextColor(...UMM_VERDE_OSC);
-      doc.textWithLink(t, M + 14, dy, {url: d.url});
-      const tw = doc.getTextWidth(t); doc.setDrawColor(...UMM_VERDE_OSC); doc.setLineWidth(0.5); doc.line(M + 14, dy + 1.5, M + 14 + tw, dy + 1.5);
+      // "Documento adjunto: título" en su propia línea, debajo del subtítulo (o del texto); el título es el link
+      const pre = T('Documento adjunto: '), tit = T(d.n);
+      doc.setFont(F,'normal'); doc.setFontSize(9.5); doc.setTextColor(...UMM_TXT);
+      doc.text(pre, M + 14, dy);
+      const px = M + 14 + doc.getTextWidth(pre);
+      doc.setFont(F,'bold'); doc.setTextColor(...UMM_VERDE_OSC);
+      const tw = doc.getTextWidth(tit);
+      doc.textWithLink(tit, px, dy, {url: d.url});
+      doc.setDrawColor(...UMM_VERDE_OSC); doc.setLineWidth(0.5); doc.line(px, dy + 1.5, px + tw, dy + 1.5);
       dy += 15;
     });
     y += bh + 6;
@@ -1034,7 +1040,7 @@ async function pdfDevolucion(p){
     dv.docs.forEach(d=>{ nuevaPagSi(16); y += 6; doc.setFillColor(...UMM_TXT); doc.circle(M + 4, y - 3, 1.3, 'F');
       doc.setFont(F,'normal'); doc.setFontSize(9.5); doc.setTextColor(...UMM_TXT); doc.text(T(d.nombre), M + 12, y); y += 8; });
   }
-  if(dv.notasPaciente){ etiqueta('NOTAS'); bloque('PARA EL PACIENTE', dv.notasPaciente); }
+  if(dv.notasPaciente){ etiqueta('NOTAS'); bloque('', dv.notasPaciente); }
   // pie de contacto en todas las páginas
   const contactos = UMM_CONTACTO;
   const icons = await Promise.all(contactos.map(([ic])=> ummImg(`images/${ic}.png`)));
