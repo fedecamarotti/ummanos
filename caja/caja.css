@@ -2014,3 +2014,7 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 .dv-doc-cat{font-size:10px;font-weight:700;letter-spacing:.4px;color:var(--muted);text-transform:uppercase;padding:10px 4px 4px}
 .dv-doc-op{text-align:left;border:0;border-bottom:1px solid #f1ebdd;background:none;padding:8px 6px;font:inherit;font-size:13px;cursor:pointer;border-radius:6px}
 .dv-doc-op:hover{background:#f6f1e6}
+
+/* Detalle del pedido: PDF / WhatsApp abajo a la derecha, Copiar arriba */
+.pd-doc-acc{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pd-doc-acc:not(:has(.btn:not(.col-hidden))){display:none}
