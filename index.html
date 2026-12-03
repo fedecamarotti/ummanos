@@ -1572,6 +1572,7 @@ body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
  const snap = await getDocs(collection(db, 'glosarioDocs'));
  glosarioUrls = {};
  snap.forEach(d => { const x = d.data(); if (x.archivo && x.url) glosarioUrls[x.archivo] = x.url; });
+ window.glosarioUrls = glosarioUrls;
  }
  document.querySelectorAll('a[data-pdf]').forEach(a => { const u = glosarioUrls[a.dataset.pdf]; if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener'; } });
  } catch (e) { console.warn('No se pudieron cargar los documentos del glosario', e); }
@@ -1756,7 +1757,7 @@ body.gl-on #home-btn, body.gl-on #logout-btn{display:none !important;}
   const cats = [];
   const info = pro.querySelector('.info-section');
   if(info){
-    const docs = [...info.querySelectorAll('a.info-link')].map(a=> ({t: a.textContent.trim(), ver: a.getAttribute('href'), dl: a.getAttribute('href'), tipo:'pdf'}));
+    const docs = [...info.querySelectorAll('a.info-link')].map(a=> ({t: a.textContent.trim(), pdf: a.dataset.pdf || '', ver: a.getAttribute('href'), dl: a.getAttribute('href'), tipo:'pdf'}));
     if(docs.length) cats.push({t: 'Información importante', ic:'info', docs});
   }
   pro.querySelectorAll('.accordion-wrap .acc-item').forEach(it=>{
@@ -1765,7 +1766,7 @@ body.gl-on #home-btn, body.gl-on #logout-btn{display:none !important;}
     const docs = [...it.querySelectorAll('li')].map(li=>{
       const nom = li.querySelector('.file-name'); const t = nom ? nom.textContent.trim() : '';
       const ver = li.querySelector('a.btn-ver'), dl = li.querySelector('a.btn-dl'), ab = li.querySelector('a.btn-open');
-      return {t, ver: ver && ver.getAttribute('href'), dl: dl && dl.getAttribute('href'), abrir: ab && ab.getAttribute('href'), tipo: ab && !ver ? 'planilla' : 'pdf'};
+      return {t, pdf: (ver && ver.dataset.pdf) || '', ver: ver && ver.getAttribute('href'), dl: dl && dl.getAttribute('href'), abrir: ab && ab.getAttribute('href'), tipo: ab && !ver ? 'planilla' : 'pdf'};
     }).filter(d=> d.t);
     if(docs.length) cats.push({t: lindo(titulo), ic: iconoCat(titulo), docs});
   });
@@ -1790,7 +1791,10 @@ body.gl-on #home-btn, body.gl-on #logout-btn{display:none !important;}
     const sub = d.tipo==='planilla' ? 'Planilla de Google' : 'PDF';
     const acc = d.abrir
       ? `<a href="${esc(d.abrir)}" target="_blank" rel="noopener">${svg('open',14)} Abrir</a>`
-      : `${d.ver ? `<a href="${esc(d.ver)}" target="_blank" rel="noopener">${svg('eye',14)} Ver</a>` : ''}${d.dl ? `<a class="sol" href="${esc(d.dl)}" download title="Descargar">${svg('dl',14)}</a>` : ''}`;
+      : (()=>{ // PDFs del glosario: el link sale de Storage (glosarioUrls); mientras no cargó, data-pdf lo resuelve al tocar
+          const u = d.pdf ? ((window.glosarioUrls || {})[d.pdf] || '#') : '', dp = d.pdf ? ` data-pdf="${esc(d.pdf)}"` : '';
+          const ver = d.pdf ? u : d.ver, dl = d.pdf ? u : d.dl;
+          return `${ver ? `<a href="${esc(ver)}"${dp} target="_blank" rel="noopener">${svg('eye',14)} Ver</a>` : ''}${dl ? `<a class="sol" href="${esc(dl)}"${dp} target="_blank" rel="noopener" title="Descargar">${svg('dl',14)}</a>` : ''}`; })();
     return `<div class="gl-f" style="animation-delay:${Math.min(i,12)*35}ms"><div class="gl-fi">${svg(d.tipo==='planilla' ? 'sheet' : 'file', 18)}</div><div><div class="gl-ft">${esc(d.t)}</div><div class="gl-fs">${sub}${cat ? ' · ' + esc(cat) : ''}</div></div><div class="gl-fa">${acc}</div></div>`;
   };
   const cantTxt = n=> `${n} ${n===1 ? 'documento' : 'documentos'}`;
