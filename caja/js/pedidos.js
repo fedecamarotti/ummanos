@@ -1100,7 +1100,7 @@ async function pdfDevolucion(p){
   const archivo = `${String(p.paciente||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()}-${fd}-${fm}-${fy}.pdf`;
   if(!anexar) return {doc, archivo};
   // unir: indicaciones + cada documento; los "VER ANEXO" saltan a la primera página de su documento
-  const {PDFDocument, PDFName, PDFNull} = PDFLib;
+  const {PDFDocument, PDFName} = PDFLib;
   const out = await PDFDocument.load(doc.output('arraybuffer'));
   const inicio = {};
   for(const a of anexos){
@@ -1112,8 +1112,9 @@ async function pdfDevolucion(p){
   marcas.forEach(m=>{
     const pag = out.getPage(m.pag - 1), destino = out.getPage(inicio[m.url]);
     const alto = pag.getHeight();
-    const link = out.context.obj({Type: 'Annot', Subtype: 'Link', Rect: [m.x, alto - m.y - 3, m.x + m.w, alto - m.y + 10], Border: [0, 0, 0],
-      Dest: [destino.ref, PDFName.of('XYZ'), PDFNull, PDFNull, PDFNull]});
+    // acción GoTo + destino /Fit: es la forma que más visores respetan (Chrome, Edge, Acrobat, celulares)
+    const link = out.context.obj({Type: 'Annot', Subtype: 'Link', F: 4, Rect: [m.x - 1, alto - m.y - 4, m.x + m.w + 1, alto - m.y + 11], Border: [0, 0, 0],
+      A: {Type: 'Action', S: 'GoTo', D: [destino.ref, PDFName.of('Fit')]}});
     const ref = out.context.register(link);
     let annots = pag.node.lookup(PDFName.of('Annots'));
     if(!annots){ annots = out.context.obj([]); pag.node.set(PDFName.of('Annots'), annots); }
