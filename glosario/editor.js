@@ -8,7 +8,7 @@
    Usa window.ummGl, que arma index.html (token, docs, html, guardarOriginal, esFede).
    ===================================================================== */
 (function(){
-  const PDF_URL = 'https://ummana-pdf-SERVICIO.us-east1.run.app/pdf';   // se completa al instalar el servicio
+  const PDF_URL = 'https://ummana-pdf-370814125756.us-east1.run.app/pdf';   // se completa al instalar el servicio
   const BASE = location.origin + '/glosario/';
   const esc = s=> String(s==null?'':s).replace(/[&<>"']/g, c=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
