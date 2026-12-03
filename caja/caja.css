@@ -2002,3 +2002,15 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 .dv-add-doc{display:inline-block;align-self:flex-start;margin-top:4px;background:none;border:0;padding:0;font:inherit;font-size:11.5px;font-weight:700;color:#a0703a;cursor:pointer;text-transform:none;letter-spacing:0}
 .dv-add-doc:hover{text-decoration:underline}
 .pd-wa-btn{color:#1f8f4d;border-color:#bfe3cc}
+
+/* Devolución: documentos del glosario */
+.dv-docs-hab{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.dv-docs-hab:empty{display:none}
+.dv-doc-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;background:#f3efe3;border:1px solid #e6dcc4;border-radius:999px;padding:3px 6px 3px 10px;font-size:11.5px;font-weight:600;color:#5b4a35;text-transform:none}
+.dv-doc-chip button{border:0;background:none;color:#a0703a;cursor:pointer;font-size:11px;padding:0 2px}
+.dv-doc-pick{width:min(520px,94vw);max-width:none}
+.dv-doc-bus{width:100%;box-sizing:border-box;margin-top:10px;padding:9px 12px;border:1px solid var(--border,#d8d2c4);border-radius:10px;font:inherit}
+.dv-doc-lista{max-height:52vh;overflow:auto;margin-top:8px;display:flex;flex-direction:column}
+.dv-doc-cat{font-size:10px;font-weight:700;letter-spacing:.4px;color:var(--muted);text-transform:uppercase;padding:10px 4px 4px}
+.dv-doc-op{text-align:left;border:0;border-bottom:1px solid #f1ebdd;background:none;padding:8px 6px;font:inherit;font-size:13px;cursor:pointer;border-radius:6px}
+.dv-doc-op:hover{background:#f6f1e6}

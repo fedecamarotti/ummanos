@@ -793,6 +793,7 @@ function pdDevAbrir(){
   document.getElementById('pdvProf').value = dvProfesional();
   document.getElementById('pdvItems').innerHTML = ''; dvN = 0; dvAgregarIndicacion();
   document.getElementById('pdvDocs').innerHTML = '';
+  document.querySelectorAll('#pdvForm .dv-docs-hab').forEach(b=>{ b.dataset.docs = '[]'; b.innerHTML = ''; });
   document.getElementById('pdvError').textContent = '';
   dvPaso('form'); dvCambios = false;
   ovPdDev.classList.add('show');
@@ -832,18 +833,19 @@ function dvRecolectar(){
     items.push(it);
   }
   const habitos = Object.fromEntries(DV_HABITOS.map(([k])=> [k, v('pdv-' + k)]));
+  const habitosDocs = Object.fromEntries(DV_HABITOS.map(([k])=> [k, dvDocsHab(k)]).filter(([,l])=> l.length));
   const seguimiento = Object.fromEntries(DV_SEGUIMIENTO.map(([k])=> [k, v('pdv-' + k)]));
   const docs = [...document.querySelectorAll('#pdvDocs .dv-doc')].map(r=> ({nombre: mayus(dvLeer(r,'nombre')), estado: dvLeer(r,'estado')})).filter(d=> d.nombre);
-  if(!items.length && !Object.values(habitos).some(Boolean) && !Object.values(seguimiento).some(Boolean) && !v('pdv-notaspac'))
+  if(!items.length && !Object.values(habitos).some(Boolean) && !Object.keys(habitosDocs).length && !Object.values(seguimiento).some(Boolean) && !v('pdv-notaspac'))
     return {error: 'Completá al menos una indicación para generar la devolución.'};
-  return {pac, dv: {fechaConsulta: fecha, profesional: document.getElementById('pdvProf').value, plan: v('pdvPlan'), habitos, items, seguimiento, docs, notasPaciente: v('pdv-notaspac')},
+  return {pac, dv: {fechaConsulta: fecha, profesional: document.getElementById('pdvProf').value, plan: v('pdvPlan'), habitos, habitosDocs, items, seguimiento, docs, notasPaciente: v('pdv-notaspac')},
     interno: v('pdv-interno')};
 }
 // Texto plano de la devolución (para buscar y copiar)
 function dvResumen(dv){
   const L = [];
   if(dv.plan) L.push('DURACION DEL PLAN: ' + dv.plan);
-  DV_HABITOS.forEach(([k,l])=>{ if(dv.habitos[k]) L.push(mayus(l) + ': ' + dv.habitos[k]); });
+  DV_HABITOS.forEach(([k,l])=>{ if(dv.habitos[k]) L.push(mayus(l) + ': ' + dv.habitos[k]); ((dv.habitosDocs||{})[k]||[]).forEach(d=> L.push(mayus(l) + ' · DOCUMENTO: ' + mayus(d.n))); });
   dv.items.forEach((it,i)=> L.push(`${i+1}. ${it.momento} · ${it.componentes.map(c=> `${c.droga} ${c.cantidad} ${c.unidad}`).join(' + ')}${it.duracion ? ' · ' + it.duracion : ''}`));
   DV_SEGUIMIENTO.forEach(([k,l])=>{ if(dv.seguimiento[k]) L.push(mayus(l) + ': ' + dv.seguimiento[k]); });
   dv.docs.forEach(d=> L.push('DOCUMENTO: ' + d.nombre));
@@ -874,8 +876,57 @@ const pdvSalir = async ()=>{
 };
 document.getElementById('pdvCerrar').onclick = pdvSalir;
 document.getElementById('pdvCancelar').onclick = pdvSalir;
-// "+ agregar documento" en Hábitos y cuidados: cómo se elige el archivo se define a continuación
-document.querySelectorAll('#pdvForm .dv-add-doc').forEach(b=> b.onclick = e=>{ e.preventDefault(); ummAviso('Agregar documentos: lo estamos terminando de definir. Por ahora escribilo en el cuadro.'); });
+// "+ agregar documento" en Hábitos y cuidados: se elige un PDF del glosario (guardado en Storage, colección glosarioDocs).
+// En el PDF de la devolución sale como link: el paciente abre ese archivo y nada más.
+let dvGlosario = null;
+async function dvCargarGlosario(){
+  if(dvGlosario) return dvGlosario;
+  const snap = await db.collection('glosarioDocs').get();
+  dvGlosario = snap.docs.map(d=> ({id: d.id, ...d.data()})).sort((a,b)=> a.nombre.localeCompare(b.nombre, 'es'));
+  return dvGlosario;
+}
+function dvPintarDocs(hab){
+  const cont = document.querySelector(`#pdvForm .dv-docs-hab[data-hab="${hab}"]`); if(!cont) return;
+  const lista = JSON.parse(cont.dataset.docs || '[]');
+  cont.innerHTML = lista.map((d,i)=> `<span class="dv-doc-chip" title="${escHtml(d.n)}">📄 ${escHtml(d.n)}<button type="button" data-q="${i}" title="Quitar">✕</button></span>`).join('');
+  cont.querySelectorAll('[data-q]').forEach(b=> b.onclick = ()=>{ lista.splice(+b.dataset.q, 1); cont.dataset.docs = JSON.stringify(lista); dvCambios = true; dvPintarDocs(hab); });
+}
+async function dvElegirDoc(hab){
+  let docs;
+  try{ docs = await dvCargarGlosario(); }catch(e){ ummAviso('No se pudo leer el glosario: ' + e.message); return; }
+  const ov = document.createElement('div'); ov.className = 'umm-dlg';
+  ov.innerHTML = `<div class="umm-dlg-card dv-doc-pick" role="dialog" aria-modal="true"><div class="umm-dlg-msg"><b>Agregar documento del glosario</b></div>
+    <input type="text" class="dv-doc-bus" placeholder="Buscar documento…" autocomplete="off" data-no-mayus>
+    <div class="dv-doc-lista"></div>
+    <div class="umm-dlg-acc"><button type="button" class="btn" data-v="no">Cerrar</button></div></div>`;
+  document.body.appendChild(ov); requestAnimationFrame(()=> ov.classList.add('show'));
+  const bus = ov.querySelector('.dv-doc-bus'), cont = ov.querySelector('.dv-doc-lista');
+  const pintar = ()=>{
+    const q = bus.value.trim(), f = docs.filter(d=> !q || contiene(d.nombre, q) || contiene(d.categoria||'', q));
+    let cat = ''; cont.innerHTML = f.length ? [...f].sort((a,b)=> (a.categoria||'').localeCompare(b.categoria||'','es') || a.nombre.localeCompare(b.nombre,'es')).map(d=>{
+      const h = d.categoria !== cat ? `<div class="dv-doc-cat">${escHtml(cat = d.categoria || '')}</div>` : '';
+      return h + `<button type="button" class="dv-doc-op" data-id="${escHtml(d.id)}">${escHtml(d.nombre)}</button>`; }).join('') : '<div class="tr-vacio">No hay documentos.</div>';
+  };
+  pintar(); bus.addEventListener('input', pintar); setTimeout(()=> bus.focus(), 30);
+  const cerrar = ()=>{ document.removeEventListener('keydown', tec, true); ov.remove(); };
+  const tec = e=>{ if(e.key==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); cerrar(); } };
+  document.addEventListener('keydown', tec, true);
+  ov.querySelector('[data-v="no"]').onclick = cerrar;
+  cont.addEventListener('click', e=>{
+    const b = e.target.closest('[data-id]'); if(!b) return;
+    const d = docs.find(x=> x.id === b.dataset.id); if(!d) return;
+    const box = document.querySelector(`#pdvForm .dv-docs-hab[data-hab="${hab}"]`);
+    const lista = JSON.parse(box.dataset.docs || '[]');
+    if(!lista.some(x=> x.id === d.id)) lista.push({id: d.id, n: d.nombre, url: d.url});
+    box.dataset.docs = JSON.stringify(lista); dvCambios = true; dvPintarDocs(hab); cerrar();
+  });
+}
+document.querySelectorAll('#pdvForm .dv-add-doc').forEach(b=>{
+  const box = document.createElement('div'); box.className = 'dv-docs-hab'; box.dataset.hab = b.dataset.hab; box.dataset.docs = '[]';
+  b.before(box);
+  b.onclick = e=>{ e.preventDefault(); dvElegirDoc(b.dataset.hab); };
+});
+const dvDocsHab = hab=> { const box = document.querySelector(`#pdvForm .dv-docs-hab[data-hab="${hab}"]`); return box ? JSON.parse(box.dataset.docs || '[]').map(d=> ({n: d.n, url: d.url})) : []; };
 document.getElementById('pdvEnviar').onclick = async ()=>{
   if(!dvDatos) return;
   const bt = document.getElementById('pdvEnviar'); if(bt.disabled) return; bt.disabled = true;
@@ -924,18 +975,28 @@ async function pdfDevolucion(p){
   const nuevaPagSi = alto=>{ if(y + alto > H - 80){ doc.addPage(); y = 50; } };
   const etiqueta = txt=>{ nuevaPagSi(46); y += 14; doc.setFont(F,'bold'); doc.setFontSize(8); doc.setTextColor(...UMM_VERDE); doc.setCharSpace(1.2); doc.text(T(txt), M, y); doc.setCharSpace(0); y += 8; };
   // bloque de texto con subtítulo y barra verde (como las notas de los presupuestos)
-  const bloque = (sub, txt)=>{
+  // docs: documentos del glosario como links (se abren tocándolos en el PDF)
+  const bloque = (sub, txt, docs = [])=>{
     doc.setFont(F,'normal'); doc.setFontSize(9.5);
-    const lineas = doc.splitTextToSize(T(txt), W - 2*M - 26);
-    const bh = lineas.length * 13 + 30;
+    const lineas = txt ? doc.splitTextToSize(T(txt), W - 2*M - 26) : [];
+    const bh = lineas.length * 13 + 30 + (docs.length ? docs.length * 15 + (lineas.length ? 4 : -13) : 0);
     nuevaPagSi(Math.min(bh, 200));
     doc.setFillColor(247,247,242); doc.rect(M, y, W - 2*M, bh, 'F'); doc.setFillColor(...UMM_VERDE); doc.rect(M, y, 3, bh, 'F');
     doc.setFont(F,'bold'); doc.setFontSize(8); doc.setTextColor(...UMM_VERDE_OSC); doc.text(T(sub), M + 14, y + 15);
-    doc.setFont(F,'normal'); doc.setFontSize(9.5); doc.setTextColor(...UMM_TXT); doc.text(lineas, M + 14, y + 29);
+    doc.setFont(F,'normal'); doc.setFontSize(9.5); doc.setTextColor(...UMM_TXT); if(lineas.length) doc.text(lineas, M + 14, y + 29);
+    let dy = y + 29 + lineas.length * 13 + (lineas.length ? 4 : -13);
+    docs.forEach(d=>{
+      const t = T('Ver documento: ' + d.n);
+      doc.setFont(F,'bold'); doc.setFontSize(9.5); doc.setTextColor(...UMM_VERDE_OSC);
+      doc.textWithLink(t, M + 14, dy, {url: d.url});
+      const tw = doc.getTextWidth(t); doc.setDrawColor(...UMM_VERDE_OSC); doc.setLineWidth(0.5); doc.line(M + 14, dy + 1.5, M + 14 + tw, dy + 1.5);
+      dy += 15;
+    });
     y += bh + 6;
   };
-  const habitos = DV_HABITOS.filter(([k])=> dv.habitos && dv.habitos[k]);
-  if(habitos.length){ etiqueta('HÁBITOS Y CUIDADOS'); habitos.forEach(([k,l])=> bloque(mayus(l), dv.habitos[k])); }
+  const hDocs = dv.habitosDocs || {};
+  const habitos = DV_HABITOS.filter(([k])=> (dv.habitos && dv.habitos[k]) || (hDocs[k] && hDocs[k].length));
+  if(habitos.length){ etiqueta('HÁBITOS Y CUIDADOS'); habitos.forEach(([k,l])=> bloque(mayus(l), (dv.habitos||{})[k] || '', hDocs[k] || [])); }
   if(dv.items && dv.items.length){
     etiqueta('MEDICACIÓN, SUPLEMENTACIÓN Y PROCEDIMIENTOS');
     // Cada componente: droga con cantidad y unidad (negrita) y debajo cuándo · frecuencia · inicio · duración; una línea fina entre uno y otro
