@@ -790,7 +790,7 @@ body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
  import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteField, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
- import { getStorage, ref as sRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+ import { getStorage, ref as sRef, uploadBytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
  const firebaseConfig = {
  apiKey: "AIzaSyAql_waJ1I2gIeV6V3MCwVx0OhncgxCsko",
  authDomain: "ummanasistema.firebaseapp.com",
@@ -1564,26 +1564,31 @@ body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
  ['home-screen','admin-screen','pro-screen'].forEach(id => document.getElementById(id).style.display = 'none');
  document.getElementById('home-btn').style.display = 'none';
  }
- // Glosario: los PDFs están en Firebase Storage (ya no en el repo). Los links se completan después de entrar,
- // desde la colección glosarioDocs (archivo → link con token).
- let glosarioUrls = null;
+ // Glosario: los PDFs están en Firebase Storage. Se leen SIEMPRE con la sesión del usuario (sin links públicos con token):
+ // si alguien comparte un link, al otro no le abre nada. Para mandarlo al paciente hay que descargarlo.
+ let glosarioUrls = null;   // archivo → archivo (se mantiene el nombre por compatibilidad)
  const glosarioInfo = {};
+ const GL_BUCKET = 'ummanasistema.firebasestorage.app';
+ const glPath = s => { const m = String(s || '').match(/\/o\/([^?]+)/); return m ? decodeURIComponent(m[1]) : 'glosario/' + s; };
+ async function glBlob(archivo) {
+ const tok = await auth.currentUser.getIdToken();
+ const r = await fetch(`https://firebasestorage.googleapis.com/v0/b/${GL_BUCKET}/o/${encodeURIComponent(glPath(archivo))}?alt=media`, { headers: { Authorization: 'Firebase ' + tok } });
+ if (!r.ok) throw new Error('no se pudo leer el archivo (' + r.status + ')');
+ return new Blob([await r.blob()], { type: 'application/pdf' });
+ }
  // Para el editor del glosario (glosario/editor.js)
  const FEDE_MAILS = ['fede@ummana.ar', 'fedecamarotti@gmail.com'];
  window.ummGl = {
  token: () => auth.currentUser.getIdToken(),
  esFede: () => !!auth.currentUser && FEDE_MAILS.includes(auth.currentUser.email),
  docs: () => glosarioInfo,
+ blob: glBlob,
  html: async id => { const s = await getDoc(doc(db, 'glosarioHtml', id)); return s.exists() ? s.data() : null; },
- // reemplaza el PDF del glosario (Storage), guarda el HTML nuevo y actualiza el link
+ // reemplaza el PDF del glosario (Storage) y guarda el HTML nuevo (no se genera link público)
  guardarOriginal: async (info, html, bytes) => {
  const r = sRef(getStorage(app), 'glosario/' + info.archivo);
  await uploadBytes(r, bytes, { contentType: 'application/pdf', contentDisposition: `inline; filename="${info.archivo}"` });
- const url = await getDownloadURL(r);
  await setDoc(doc(db, 'glosarioHtml', info.id), { html, archivo: info.archivo, actualizadoPor: auth.currentUser.email, actualizadoEn: new Date().toISOString() });
- await updateDoc(doc(db, 'glosarioDocs', info.id), { url });
- info.url = url; glosarioUrls[info.archivo] = url;
- document.querySelectorAll(`a[data-pdf="${info.archivo}"]`).forEach(a => a.href = url);
  }
  };
  async function cargarLinksGlosario() {
@@ -1591,30 +1596,34 @@ body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
  if (!glosarioUrls) {
  const snap = await getDocs(collection(db, 'glosarioDocs'));
  glosarioUrls = {};
- snap.forEach(d => { const x = d.data(); if (x.archivo && x.url) { glosarioUrls[x.archivo] = x.url; glosarioInfo[x.archivo] = {id: d.id, nombre: x.nombre, archivo: x.archivo, url: x.url, editable: !!x.editable}; } });
+ snap.forEach(d => { const x = d.data(); if (x.archivo) { glosarioUrls[x.archivo] = x.archivo; glosarioInfo[x.archivo] = {id: d.id, nombre: x.nombre, archivo: x.archivo, editable: !!x.editable}; } });
  window.glosarioUrls = glosarioUrls;
  if (window.ummGlEditorDecorar) window.ummGlEditorDecorar();
  }
- document.querySelectorAll('a[data-pdf]').forEach(a => { const u = glosarioUrls[a.dataset.pdf]; if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener'; } });
  } catch (e) { console.warn('No se pudieron cargar los documentos del glosario', e); }
  }
- // Descargar: baja el archivo al celular / compu (no lo abre en el visor). El link de Storage es de otro dominio,
- // así que el atributo "download" no alcanza: se trae el PDF y se guarda con su nombre.
+ // Descargar: baja el archivo al celular / compu con su nombre
  async function descargarGlosario(a) {
- if (a.getAttribute('href') === '#') await cargarLinksGlosario();
- const url = glosarioUrls[a.dataset.pdf] || a.href; if (!url || url.endsWith('#')) return;
  try {
- const r = await fetch(url); if (!r.ok) throw new Error(r.status);
- const blob = new Blob([await r.blob()], { type: 'application/pdf' });
- const u = URL.createObjectURL(blob), l = document.createElement('a');
+ const u = URL.createObjectURL(await glBlob(a.dataset.pdf)), l = document.createElement('a');
  l.href = u; l.download = a.dataset.pdf; document.body.appendChild(l); l.click(); l.remove();
  setTimeout(() => URL.revokeObjectURL(u), 60000);
- } catch (err) { window.open(url, '_blank', 'noopener'); }
+ } catch (err) { alert('No se pudo descargar: ' + err.message); }
+ }
+ // Ver: se abre una pestaña al instante (así el celular no la bloquea) y se carga el PDF ahí
+ async function verGlosario(a) {
+ const w = window.open('', '_blank');
+ if (w) w.document.write('<title>ummana</title><p style="font:15px Montserrat,sans-serif;color:#8d8b7d;text-align:center;margin-top:40vh">Abriendo documento…</p>');
+ try {
+ const u = URL.createObjectURL(await glBlob(a.dataset.pdf));
+ if (w) w.location.href = u; else location.href = u;
+ setTimeout(() => URL.revokeObjectURL(u), 300000);
+ } catch (err) { if (w) w.close(); alert('No se pudo abrir: ' + err.message); }
  }
  document.addEventListener('click', e => {
  const a = e.target.closest('a[data-pdf]'); if (!a) return;
- if (a.matches('[data-dl], .btn-dl')) { e.preventDefault(); descargarGlosario(a); return; }
- if (a.getAttribute('href') === '#') { e.preventDefault(); cargarLinksGlosario().then(() => { if (a.getAttribute('href') !== '#') window.open(a.href, '_blank', 'noopener'); }); }
+ e.preventDefault();
+ if (a.matches('[data-dl], .btn-dl')) descargarGlosario(a); else verGlosario(a);
  });
  function showScreen(role) {
  cargarLinksGlosario();
@@ -1827,7 +1836,7 @@ body.gl-on #home-btn, body.gl-on #logout-btn{display:none !important;}
     const acc = d.abrir
       ? `<a href="${esc(d.abrir)}" target="_blank" rel="noopener">${svg('open',14)} Abrir</a>`
       : (()=>{ // PDFs del glosario: el link sale de Storage (glosarioUrls); mientras no cargó, data-pdf lo resuelve al tocar
-          const u = d.pdf ? ((window.glosarioUrls || {})[d.pdf] || '#') : '', dp = d.pdf ? ` data-pdf="${esc(d.pdf)}"` : '';
+          const u = d.pdf ? '#' : '', dp = d.pdf ? ` data-pdf="${esc(d.pdf)}"` : '';
           const ver = d.pdf ? u : d.ver, dl = d.pdf ? u : d.dl;
           return `${ver ? `<a href="${esc(ver)}"${dp} target="_blank" rel="noopener">${svg('eye',14)} Ver</a>` : ''}${dl ? `<a class="sol" href="${esc(dl)}"${dp}${d.pdf ? ' data-dl' : ''} target="_blank" rel="noopener" title="Descargar">${svg('dl',14)}</a>` : ''}`; })();
     return `<div class="gl-f" style="animation-delay:${Math.min(i,12)*35}ms"><div class="gl-fi">${svg(d.tipo==='planilla' ? 'sheet' : 'file', 18)}</div><div><div class="gl-ft">${esc(d.t)}</div><div class="gl-fs">${sub}${cat ? ' · ' + esc(cat) : ''}</div></div><div class="gl-fa">${acc}</div></div>`;
@@ -1908,6 +1917,6 @@ body.gl-on #home-btn, body.gl-on #logout-btn{display:none !important;}
 })();
 </script>
 
-<script src="glosario/editor.js?v=6" defer></script>
+<script src="glosario/editor.js?v=7" defer></script>
 </body>
 </html>

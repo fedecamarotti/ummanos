@@ -122,8 +122,8 @@
       if(a === 'reset'){ if(!cambios || confirm('¿Volver al texto original? Se pierden los cambios.')) cargar(original); return; }
       if(a === 'pdf'){
         if(!cambios){   // sin cambios: se baja el PDF del glosario tal cual
-          try{ const r = await fetch(info.url); if(!r.ok) throw 0; bajar(new Uint8Array(await r.arrayBuffer()), info.archivo); }
-          catch(_){ window.open(info.url, '_blank', 'noopener'); }
+          try{ bajar(new Uint8Array(await (await window.ummGl.blob(info.archivo)).arrayBuffer()), info.archivo); }
+          catch(err){ alert('No se pudo descargar: ' + err.message); }
           return;
         }
         cargando(true);

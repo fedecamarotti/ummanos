@@ -887,7 +887,7 @@ const pdvSalir = async ()=>{
 document.getElementById('pdvCerrar').onclick = pdvSalir;
 document.getElementById('pdvCancelar').onclick = pdvSalir;
 // "+ agregar documento" en Hábitos y cuidados: se elige un PDF del glosario (guardado en Storage, colección glosarioDocs).
-// En el PDF de la devolución sale como link: el paciente abre ese archivo y nada más.
+// En el PDF de la devolución va como anexo (se lee con la sesión; los archivos no tienen link público).
 let dvGlosario = null;
 async function dvCargarGlosario(){
   if(dvGlosario) return dvGlosario;
@@ -927,7 +927,7 @@ async function dvElegirDoc(hab){
     const d = docs.find(x=> x.id === b.dataset.id); if(!d) return;
     const box = document.querySelector(`#pdvForm .dv-docs-hab[data-hab="${hab}"]`);
     const lista = JSON.parse(box.dataset.docs || '[]');
-    if(!lista.some(x=> x.id === d.id)) lista.push({id: d.id, n: d.nombre, url: d.url});
+    if(!lista.some(x=> x.id === d.id)) lista.push({id: d.id, n: d.nombre, url: 'glosario/' + d.archivo});
     box.dataset.docs = JSON.stringify(lista); dvCambios = true; dvPintarDocs(hab); cerrar();
   });
 }
@@ -982,7 +982,12 @@ async function pdfDevolucion(p){
   if(anexos.length){
     try{
       PDFLib = await dvPdfLib();
-      await Promise.all(anexos.map(async a=>{ const r = await fetch(a.url); if(!r.ok) throw new Error(r.status); a.bytes = await r.arrayBuffer(); }));
+      // se leen con la sesión del usuario (los PDFs del glosario no tienen link público)
+      const tok = await firebase.auth().currentUser.getIdToken();
+      await Promise.all(anexos.map(async a=>{
+        const m = String(a.url).match(/\/o\/([^?]+)/), path = m ? decodeURIComponent(m[1]) : a.url;
+        const r = await fetch(`https://firebasestorage.googleapis.com/v0/b/ummanasistema.firebasestorage.app/o/${encodeURIComponent(path)}?alt=media`, {headers: {Authorization: 'Firebase ' + tok}});
+        if(!r.ok) throw new Error(r.status); a.bytes = await r.arrayBuffer(); }));
       anexar = true;
     }catch(e){ console.warn('Anexos: se dejan como link', e); }
   }
@@ -1033,7 +1038,7 @@ async function pdfDevolucion(p){
       doc.setFont(F,'bold'); doc.setTextColor(...UMM_VERDE_OSC);
       const tw = doc.getTextWidth(tit);
       if(anexar){ doc.text(tit, px, dy); marcas.push({pag: doc.getCurrentPageInfo().pageNumber, x: M + 14, y: dy, w: px - M - 14 + tw, url: d.url}); }
-      else doc.textWithLink(tit, px, dy, {url: d.url});
+      else doc.text(tit, px, dy);   // sin link: los documentos no se comparten por link
       doc.setDrawColor(...UMM_VERDE_OSC); doc.setLineWidth(0.5); doc.line(px, dy + 1.5, px + tw, dy + 1.5);
       dy += 15;
     });
