@@ -299,11 +299,46 @@ function activarInputsFalta(tb){
   tb.querySelectorAll('.falta-input').forEach(inp=>{
     inp.addEventListener('input', ()=> formatearInputMonto(inp));
     inp.addEventListener('keydown', e=>{
-      if(e.key==='Enter'){ e.preventDefault(); inp.blur(); }
+      if(e.key==='Enter'){ e.preventDefault(); if(inp.value.trim()==='' && inp.dataset.sug) inp.value = Number(inp.dataset.sug).toLocaleString('es-AR'); inp.blur(); }
       if(e.key==='Escape'){ e.preventDefault(); inp.value=''; inp.blur(); }
     });
     inp.addEventListener('blur', ()=>{ if(inp.value.trim()!=='') guardarTotalInline(inp.dataset.falta, inp.value); });
   });
+}
+/* ---- Pago sugerido: lo que recepción cobró ese día en la caja (SUEROTERAPIA) a ese mismo paciente.
+   Aparece en gris en el "FALTA" solo cuando ya está cargado; Enter con el campo vacío lo toma. ---- */
+let sSugeridos = {}, sSugClave = '', sSugHora = 0, sSugCargando = false;
+const sNomPac = v => normBusqueda(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9ñ]/g,'');
+function sugeridoSuero(m){
+  const k = sNomPac(m.tercero); if(!k) return null;
+  const delDia = sSugeridos[m.fechaISO] || {};
+  if(delDia[k]) return delDia[k];
+  // mismo paciente escrito un poco distinto (ej.: con o sin segundo nombre)
+  const otro = Object.keys(delDia).find(x=> x.length > 4 && (x.startsWith(k) || k.startsWith(x)));
+  return otro ? delDia[otro] : null;
+}
+async function cargarSugeridosSueros(){
+  if(sSugCargando || !esAdminSueros()) return;
+  const fechas = [...new Set(suerosDelMes().filter(m=> m.tipo!=='egreso' && m.pagoPendiente).map(m=> m.fechaISO))].sort();
+  const clave = fechas.join(',');
+  if(!fechas.length || (clave===sSugClave && Date.now() - sSugHora < 120000)) return;
+  sSugCargando = true;
+  try{
+    const nuevos = {};
+    for(let i=0; i<fechas.length; i+=10){
+      const snap = await db.collection('movimientos').where('fechaISO','in', fechas.slice(i, i+10)).get();
+      snap.forEach(d=>{
+        const x = d.data();
+        if(x.migrado || !normBusqueda(x.prof||'').includes('suero') || esGastoMov(x)) return;
+        const v = Number(x.valor)||0, k = sNomPac(x.pac); if(!v || !k) return;
+        (nuevos[x.fechaISO] = nuevos[x.fechaISO] || {})[k] = ((nuevos[x.fechaISO]||{})[k]||0) + v;
+      });
+    }
+    sSugeridos = nuevos; sSugClave = clave; sSugHora = Date.now();
+  }catch(e){ console.warn('No se pudieron leer los pagos de sueroterapia', e); }
+  sSugCargando = false;
+  const ae = document.activeElement;
+  if(!(ae && ae.classList && ae.classList.contains('falta-input'))) renderSuerosTabla();
 }
 function renderSuerosTabla(){
   const tb = document.getElementById('sTbody');
@@ -348,7 +383,7 @@ function renderSuerosTabla(){
         ${esEg ? `<td class="concepto cortable" data-full="${detalleSuero(m).replace(/"/g,'&quot;')}">${detalleSuero(m)}</td>`
                : `<td class="concepto cortable" data-full="${insumosTxt(m).replace(/"/g,'&quot;')}">${insumosHTML(m) || '<span class="pend">—</span>'}</td>`}
         ${celdaTurno(m, i)}
-        <td class="monto total ${esEg?'egreso':'ingreso'}">${m.pagoPendiente ? `<input class="falta-input" data-falta="${m.id}" inputmode="numeric" placeholder="FALTA" title="Escribí el pago y tocá Enter">` : esEg ? fmtPesos(-m.total) : `<span class="total-edit" data-total="${m.id}" title="Tocá para modificar el pago">${fmtPesos(m.total||0)}</span>`}</td>
+        <td class="monto total ${esEg?'egreso':'ingreso'}">${m.pagoPendiente ? (()=>{ const sg = sugeridoSuero(m); return sg ? `<input class="falta-input sug" data-falta="${m.id}" data-sug="${sg}" inputmode="numeric" placeholder="${Number(sg).toLocaleString('es-AR')}" title="Sugerido: lo cobrado en la caja ese día. Enter lo toma, o escribí otro valor">` : `<input class="falta-input" data-falta="${m.id}" inputmode="numeric" placeholder="FALTA" title="Escribí el pago y tocá Enter">`; })() : esEg ? fmtPesos(-m.total) : `<span class="total-edit" data-total="${m.id}" title="Tocá para modificar el pago">${fmtPesos(m.total||0)}</span>`}</td>
         <td class="monto">${celdaReparto(r.insumos)}</td>
         <td class="monto">${celdaReparto(r.sabrina)}</td>
         <td class="monto">${celdaReparto(r.gabriela)}</td>
@@ -369,6 +404,7 @@ function renderSuerosTabla(){
     ${c(t.total)}${c(t.insumos)}${c(t.sabrina)}${c(t.gabriela)}${c(t.ummana)}
   </tr>`;
   activarInputsFalta(tb);
+  cargarSugeridosSueros();
   tb.querySelectorAll('[data-turno-dia]').forEach(b=> b.onclick = e=>{
     const f = b.dataset.turnoDia, delDia = sueros.filter(x=> x.tipo!=='egreso' && x.fechaISO===f);
     if(!delDia.length) return;

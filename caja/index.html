@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612041710">
+<link rel="manifest" href="/manifest.webmanifest?v=202612042016">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612041710">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612042016">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +37,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612041710">
+<link rel="stylesheet" href="caja.css?v=202612042016">
 </head>
 <body>
 <div id="ummLoader" aria-hidden="true"><div class="ul-logo"><img class="ul-base" src="images/logo.png" alt=""><img class="ul-fill" src="images/logo.png" alt=""></div></div>
@@ -331,6 +331,28 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
     <div class="modal-actions">
       <button class="btn" id="caCancelar">Cancelar</button>
       <button class="btn btn-primary" id="caGuardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: COMPRA DE SUPLEMENTOS (SUP. BIOHELPER / SUP. YSONUT) ============ -->
+<div class="overlay" id="overlayCCompra">
+  <div class="modal" style="max-width:620px;">
+    <button class="close-x" id="closeCCompra">✕</button>
+    <h2 id="ccoTitulo">Compra</h2>
+    <div class="modal-sub">Suma al stock de Productos. Si el producto es nuevo, escribí el nombre: se agrega a la lista de precios y la próxima vez aparece para elegir.</div>
+    <div class="row2">
+      <div class="field"><label>Fecha</label><input type="date" id="ccoFecha"></div>
+      <div class="field"><label>Proveedor <span class="opt">(opcional)</span></label><input type="text" id="ccoProv" autocomplete="off"></div>
+    </div>
+    <div class="cco-cab"><span>Producto</span><span>Cant.</span><span>Precio unit. $</span><span>Total</span><span></span></div>
+    <div id="ccoLineas"></div>
+    <datalist id="ccoProductos"></datalist>
+    <button type="button" class="btn s-cfg-btn" id="ccoAgregar" style="margin-top:6px;">＋ Agregar producto</button>
+    <div class="cco-total">Total de la compra: <b id="ccoTotal">$0</b></div>
+    <div class="modal-actions">
+      <button class="btn" id="ccoCancelar">Cancelar</button>
+      <button class="btn btn-primary" id="ccoGuardar">Guardar compra</button>
     </div>
   </div>
 </div>
@@ -956,13 +978,17 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
         <button class="s-tab c-tab active" data-ctab="crema" role="tab">Cremas</button>
         <button class="s-tab c-tab" data-ctab="colageno" role="tab">Colágenos</button>
         <button class="s-tab c-tab" data-ctab="gel" role="tab">Geles</button>
+        <button class="s-tab c-tab" data-ctab="biohelper" role="tab">Sup. Biohelper</button>
+        <button class="s-tab c-tab" data-ctab="ysonut" role="tab">Sup. Ysonut</button>
         <button class="s-tab c-tab" data-ctab="stock" role="tab">Stock</button>
+        <button class="s-tab c-tab" data-ctab="informes" role="tab">Informes</button>
       </div>
       <div style="justify-self:end;display:flex;gap:8px;">
         <button class="btn s-cfg-btn col-hidden" id="cBtnPagados" title="Mostrar u ocultar lo que ya está pagado"></button>
+        <button class="btn s-cfg-btn c-ojo-btn col-hidden" id="cBtnOcultos" title="Mostrar los productos ocultos"></button>
         <button class="btn s-cfg-btn" id="cBtnAjuste" title="Stock que trae o se lleva el proveedor">⇅ Ingreso/retiro</button>
         <button class="btn s-cfg-btn col-hidden" id="cBtnLinea" title="Cierra las ventas pendientes con una fecha de pago">＋ Línea de pago</button>
-        <button class="btn s-cfg-btn" id="cBtnStockIni" title="Cargar el conteo inicial de cada producto"><i data-ico="paquete"></i> Stock inicial</button>
+        <button class="btn s-cfg-btn col-hidden" id="cBtnStockIni" title="Cargar el conteo inicial de cada producto"><i data-ico="paquete"></i> Stock inicial</button>
       </div>
     </div>
 
@@ -994,23 +1020,47 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
     </div>
 
     <div class="s-panel col-hidden" id="cPanelStock">
-      <div class="s-caption">Cremas: venta y costo en dólares. Colágenos y geles: costo en pesos.</div>
-      <div class="sheet-wrap" style="flex:0 1 auto;width:calc(100% - 56px);max-width:900px;margin:6px auto 20px;">
+      <div class="sheet-wrap" style="flex:0 1 auto;width:calc(100% - 56px);max-width:1180px;margin:14px auto 20px;">
         <table class="tabla-stock">
-          <colgroup><col><col style="width:120px"><col style="width:120px"><col style="width:120px"><col style="width:80px"><col style="width:44px"></colgroup>
+          <colgroup><col><col style="width:130px"><col style="width:112px"><col style="width:104px"><col style="width:112px"><col style="width:104px"><col style="width:70px"><col style="width:40px"><col style="width:40px"></colgroup>
           <thead>
             <tr>
               <th><input type="text" class="th-search th-search-left" id="cfStock" placeholder="Producto" autocomplete="off" style="padding-left:14px;"></th>
               <th><input type="text" class="th-search" id="cfsArea" placeholder="Área" autocomplete="off"></th>
-              <th><input type="text" class="th-search" id="cfsVenta" placeholder="Venta USD" autocomplete="off"></th>
-              <th><input type="text" class="th-search" id="cfsCosto" placeholder="Costo" autocomplete="off"></th>
+              <th><div class="th-search">Costo $</div></th>
+              <th><div class="th-search">Costo USD</div></th>
+              <th><div class="th-search">Valor $</div></th>
+              <th><div class="th-search">Valor USD</div></th>
               <th><input type="text" class="th-search" id="cfsStock" placeholder="Stock" autocomplete="off"></th>
+              <th class="editcol"></th>
               <th class="editcol"></th>
             </tr>
           </thead>
           <tbody id="cStockBody"></tbody>
           <tfoot id="cStockFoot"></tfoot>
         </table>
+      </div>
+    </div>
+    <div class="s-panel col-hidden" id="cPanelInf">
+      <div class="s-resumen">
+        <div class="inf-bar">
+          <select id="cInfTipo">
+            <option value="crema">Cremas</option>
+            <option value="colageno">Colágenos</option>
+            <option value="gel">Geles</option>
+            <option value="biohelper">Sup. Biohelper</option>
+            <option value="ysonut">Sup. Ysonut</option>
+            <option value="recupero">Recuperación de compras</option>
+          </select>
+          <button type="button" class="btn s-cfg-btn col-hidden" id="cInfVolver">← Volver</button>
+          <div class="s-res-rango">
+            <label>Desde <input type="date" id="cInfDesde"></label>
+            <label>Hasta <input type="date" id="cInfHasta"></label>
+            <button type="button" class="btn s-cfg-btn" id="cInfMes">Mes completo</button>
+            <button type="button" class="btn s-cfg-btn" id="cInfTodo" title="Desde el 20/8/2026 hasta hoy">Todo</button>
+          </div>
+        </div>
+        <div id="cInfRes"></div>
       </div>
     </div>
    </div><!-- /#vistaCremas -->
@@ -2121,13 +2171,13 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612041710"></script>
-<script src="js/caja.js?v=202612041710"></script>
-<script src="js/sueros.js?v=202612041710"></script>
-<script src="js/cremas.js?v=202612041710"></script>
-<script src="js/paneles.js?v=202612041710"></script>
-<script src="js/pedidos.js?v=202612041710"></script>
-<script src="js/liquidaciones.js?v=202612041710"></script>
-<script src="js/extras.js?v=202612041710"></script>
+<script src="js/base.js?v=202612042016"></script>
+<script src="js/caja.js?v=202612042016"></script>
+<script src="js/sueros.js?v=202612042016"></script>
+<script src="js/cremas.js?v=202612042016"></script>
+<script src="js/paneles.js?v=202612042016"></script>
+<script src="js/pedidos.js?v=202612042016"></script>
+<script src="js/liquidaciones.js?v=202612042016"></script>
+<script src="js/extras.js?v=202612042016"></script>
 </body>
 </html>

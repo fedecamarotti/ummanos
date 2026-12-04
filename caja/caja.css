@@ -649,6 +649,8 @@ body.fede-nav-on #vistaInformes .sueros-bar .s-tabs{padding:2px;border-radius:9p
 .falta-input::placeholder{color:#9a5b00;font-weight:700;letter-spacing:0.4px;}
 .total-edit{cursor:pointer;border-bottom:1px dashed transparent;}
 .total-edit:hover{border-bottom-color:currentColor;}
+.falta-input.sug{background:#f6f5f0 !important;border-color:#d9d8d0 !important;}
+.falta-input.sug::placeholder{color:#a3a196;font-weight:600;}
 .falta-input:focus{outline:none;border-color:#c98a2e !important;background:#fffcf5 !important;}
 .falta{display:inline-block;padding:2px 8px;border-radius:20px;background:#fff1dc;border:1px solid #f0c98a;color:#9a5b00;font-size:9.5px;font-weight:700;letter-spacing:0.4px;}
 .s-textarea{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;font-family:inherit;color:var(--text);background:#fdfbf2;resize:vertical;}
@@ -1275,7 +1277,7 @@ body.fede-nav-on #vistaConta > .sueros-bar{margin-top:8px;}
   .sheet-wrap, #panelContent > .sheet-wrap, .s-panel > .sheet-wrap{margin:8px 10px 12px;-webkit-overflow-scrolling:touch;}
   .tabla-stock{min-width:720px;}
   .tabla-vc{min-width:640px;}
-  #cPanelStock .tabla-stock{min-width:780px;}
+  #cPanelStock .tabla-stock{min-width:960px;}
   /* Stock de sueros en celular: el insumo con ancho fijo (si no, la columna Proveedor lo dejaba sin lugar) */
   #sPanelStock .tabla-stock{min-width:820px;}
   #sStockCols col:first-child{width:150px;}
@@ -2028,3 +2030,27 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 /* Detalle del pedido: PDF / WhatsApp abajo a la derecha, Copiar arriba */
 .pd-doc-acc{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:12px}
 .pd-doc-acc:not(:has(.btn:not(.col-hidden))){display:none}
+
+/* ---- Productos: ojito para ocultar, compras de suplementos ---- */
+.tabla-stock .c-ojo{border:none;background:none;cursor:pointer;color:#8d8b7d;opacity:.55;padding:2px;display:inline-flex;}
+.tabla-stock .c-ojo:hover{opacity:1;color:var(--text);}
+.tabla-stock .c-ojo.oculto{opacity:1;color:#b26a00;}
+.tabla-stock tr.c-oculto td{background:#f2efe6 !important;color:#9a978b;}
+.tabla-stock tr.c-oculto input.c-precio{color:#9a978b;}
+#cBtnOcultos{display:inline-flex;align-items:center;justify-content:center;padding:6px 10px;min-width:38px;}
+#cBtnOcultos.col-hidden{display:none;}
+#cBtnOcultos.activo{background:#fdf3dc;border-color:#ecd9a8;color:#b26a00;}
+.cco-cab, .cco-fila{display:grid;grid-template-columns:1fr 70px 120px 110px 28px;gap:8px;align-items:center;}
+.cco-cab{font-size:10px;font-weight:700;letter-spacing:.4px;color:var(--muted);text-transform:uppercase;margin:6px 0 4px;}
+.cco-fila{margin-bottom:6px;}
+.cco-fila input{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:#fff;font:inherit;font-size:12px;}
+.cco-fila .cco-cant, .cco-fila .cco-unit{text-align:right;}
+.cco-fila .cco-sub{text-align:right;font-weight:700;font-size:12px;}
+.cco-fila .cco-quitar{border:none;background:none;color:#c62828;opacity:.5;cursor:pointer;}
+.cco-fila .cco-quitar:hover{opacity:1;}
+.cco-total{text-align:right;margin-top:10px;font-size:13px;}
+@media (max-width:640px){
+  .cco-cab{display:none;}
+  .cco-fila{grid-template-columns:1fr 60px 90px 24px;}
+  .cco-fila .cco-sub{display:none;}
+}

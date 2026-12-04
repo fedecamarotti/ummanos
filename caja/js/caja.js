@@ -702,6 +702,8 @@ async function cargarStockCremasForm(){
       const [si, aj] = await Promise.all([db.collection('cremas').doc('_stockInicial').get(), db.collection('cremas').doc('_ajustes').get()]);
       cremasInicial = {fecha:'', cantidades:{}, ...(si.exists ? si.data() : {})};
       cremasAjustes = aj.exists ? (aj.data().items || []) : [];
+      try{ const co = await db.collection('cremas').doc('_compras').get(); cremasCompras = co.exists ? (co.data().items || []) : []; }
+      catch(e){ cremasCompras = []; }   // compras de suplementos (stock de Sup. Biohelper y Sup. Ysonut)
     }
     cremasVentas = null; cargandoVentasCremas = false;
     await cargarVentasCremas();
@@ -722,7 +724,8 @@ function nombrePuedeGuardar(nombre){
 }
 const esConceptoGuardaGrande = c => String(c||'').trim().toLowerCase() === 'guarda en caja grande';
 function actualizarSoloConceptos(){
-  let opts = (CONCEPTOS[selProfesional.value] || []).filter(c=> tipoConcepto(selProfesional.value, c.concepto)===movTipo);
+  const actualConc = modo==='editar' ? selConcepto.value : null;   // productos ocultos (ya no los tenemos): no se ofrecen, salvo el que ya tenía
+  let opts = (CONCEPTOS[selProfesional.value] || []).filter(c=> tipoConcepto(selProfesional.value, c.concepto)===movTipo && (!c.oculto || c.concepto===actualConc));
   if(movTipo==='egreso' && !nombrePuedeGuardar(document.getElementById('inpDestinatario').value)){
     const actual = modo==='editar' ? selConcepto.value : null;
     opts = opts.filter(c=> !esConceptoGuardaGrande(c.concepto) || c.concepto===actual);
@@ -1517,7 +1520,7 @@ const PR_FUERA = 'TRATAMIENTO FUERA DE LISTA';
 function prConceptosProf(){
   const prof = mayus(document.getElementById('prProf').value.trim());
   const vistos = new Set();
-  return (CONCEPTOS[prof] || []).filter(c=> (c.tipo||'ingreso')!=='egreso' && !vistos.has(c.concepto) && vistos.add(c.concepto))
+  return (CONCEPTOS[prof] || []).filter(c=> (c.tipo||'ingreso')!=='egreso' && !c.oculto && !vistos.has(c.concepto) && vistos.add(c.concepto))
     .sort((a,b)=> a.concepto.localeCompare(b.concepto,'es',{numeric:true}));
 }
 function prAgregarFila(){

@@ -18,11 +18,26 @@ const PARTICULAR = 'PARTICULAR';
 const fmtUsd = v => 'US$ ' + Number(v).toLocaleString('es-AR', {maximumFractionDigits: 2});
 const parseDecimal = v => { const n = Number(String(v||'').replace(/\./g,'').replace(',','.')); return isNaN(n) ? 0 : n; };
 
-// Tipo de producto según el área: crema (USD), colágeno o gel (costo en pesos)
+// Tipo de producto según el área: crema (USD); colágeno, gel, Sup. Biohelper y Sup. Ysonut (en pesos)
 function esGel(prof){ return /(^|[^a-z])gel(es)?([^a-z]|$)/.test(normBusqueda(prof)); }
-function tipoProductoCrema(prof){ const n = normBusqueda(prof); return n.includes('colag') ? 'colageno' : (esGel(prof) ? 'gel' : 'crema'); }
-function esColageno(prof){ return normBusqueda(prof).includes('colag') || esGel(prof); }   // "en pesos": colágenos y geles
-function esProfCremas(prof){ const n = normBusqueda(prof); return n.includes('crema') || n.includes('colag') || esGel(prof); }
+function tipoProductoCrema(prof){
+  const n = normBusqueda(prof);
+  if(n.includes('biohelper')) return 'biohelper';
+  if(n.includes('ysonut')) return 'ysonut';
+  return n.includes('colag') ? 'colageno' : (esGel(prof) ? 'gel' : 'crema');
+}
+function esColageno(prof){ const n = normBusqueda(prof); return n.includes('colag') || esGel(prof) || n.includes('biohelper') || n.includes('ysonut'); }   // "en pesos"
+function esProfCremas(prof){ const n = normBusqueda(prof); return n.includes('crema') || n.includes('colag') || esGel(prof) || n.includes('biohelper') || n.includes('ysonut'); }
+// Sup. Biohelper y Sup. Ysonut se compran por adelantado: el stock entra con las compras (cremas/_compras)
+const esPrepago = t => t==='biohelper' || t==='ysonut';
+const PROF_DE_TIPO = {biohelper:'SUP. BIOHELPER', ysonut:'SUP. YSONUT'};
+const NOMBRE_TIPO = {crema:'cremas', colageno:'colágenos', gel:'geles', biohelper:'Sup. Biohelper', ysonut:'Sup. Ysonut'};
+let cremasCompras = [];   // cremas/_compras → items: [{id, fechaISO, tipo, proveedor, lineas:[{clave, nombre, cant, unit}], total, creadoMs}]
+function lineasCompras(){
+  const res = [];
+  (cremasCompras||[]).forEach(c=> (c.lineas||[]).forEach((l, i)=> res.push({...l, id: c.id + ':' + i, compraId: c.id, idx: i, fechaISO: c.fechaISO, tipo: c.tipo, proveedor: c.proveedor||'', creadoMs: c.creadoMs||0})));
+  return res;
+}
 // Lo que no es una venta: saldar deudas (marcadas o con concepto "SALDA DEUDA")
 const esSaldaDeudaCrema = m => !!m.saldaDeuda || (m.saldaDeudas||[]).length > 0 || normBusqueda(m.concepto||'').includes('salda deuda');
 function cMesInicio(){ return `${mesCremas.year}-${String(mesCremas.month).padStart(2,'0')}-01`; }
@@ -35,10 +50,11 @@ function suscribirCremas(){
   unsubCremas = db.collection('cremas').onSnapshot(snap=>{
     cremasExtra = {}; cremasStock = {}; cremasInicial = {fecha:'', cantidades:{}};
     snap.docs.forEach(d=>{
-      if(d.id==='_stock'){ cremasStock = d.data().productos || {}; cremasOcultos = d.data().ocultos || []; }
+      if(d.id==='_stock'){ cremasStock = d.data().productos || {}; cremasOcultos = d.data().ocultos || []; cremasOcultosVista = d.data().ocultosVista || []; }
       else if(d.id==='_stockInicial') cremasInicial = {fecha:'', cantidades:{}, ...d.data()};
       else if(d.id==='_pagos') cremasPagos = d.data().lineas || [];
       else if(d.id==='_ajustes') cremasAjustes = d.data().items || [];
+      else if(d.id==='_compras') cremasCompras = d.data().items || [];
       else cremasExtra[d.id] = d.data();
     });
     renderCremas();
@@ -119,22 +135,35 @@ document.getElementById('cMesPrev').onclick = ()=>{ mesCremas.month--; if(mesCre
 document.getElementById('cMesNext').onclick = ()=>{ mesCremas.month++; if(mesCremas.month>12){ mesCremas.month=1; mesCremas.year++; } renderCremas(); };
 document.querySelectorAll('.c-tab[data-ctab]').forEach(b=> b.onclick = ()=>{ cTab = b.dataset.ctab; renderCremas(); });
 ['cfFecha','cfPaciente','cfConcepto','cfIndica'].forEach(id=> document.getElementById(id).addEventListener('input', renderCremas));
-['cfStock','cfsArea','cfsVenta','cfsCosto','cfsStock'].forEach(id=> document.getElementById(id).addEventListener('input', renderCremasStock));
+['cfStock','cfsArea','cfsStock'].forEach(id=> document.getElementById(id).addEventListener('input', renderCremasStock));
 
 function renderCremas(){
   if(vistaActual!=='cremas') return;
   document.getElementById('cMesLabel').textContent = `${MESES[mesCremas.month-1]} ${mesCremas.year}`;
   document.getElementById('cMesNext').disabled = mesCremas.year===hoyRef.getFullYear() && mesCremas.month===(hoyRef.getMonth()+1);
   document.getElementById('cMesPrev').disabled = cMesInicio() <= CREMAS_DESDE.slice(0,8) + '01';   // arranca en agosto 2026
-  document.getElementById('cMesSel').style.visibility = cTab==='stock' ? 'hidden' : '';   // Stock no va por mes
+  const esMovs = cTab!=='stock' && cTab!=='informes';
+  document.getElementById('cMesSel').style.visibility = esMovs ? '' : 'hidden';   // Stock e Informes no van por mes
   document.querySelectorAll('.c-tab[data-ctab]').forEach(b=> b.classList.toggle('active', b.dataset.ctab===cTab));
-  document.getElementById('cPanelMovs').classList.toggle('col-hidden', cTab==='stock');
+  document.getElementById('cPanelMovs').classList.toggle('col-hidden', !esMovs);
   document.getElementById('cPanelStock').classList.toggle('col-hidden', cTab!=='stock');
+  document.getElementById('cPanelInf').classList.toggle('col-hidden', cTab!=='informes');
   document.getElementById('cBtnLinea').classList.add('col-hidden');   // reemplazado por el + (Cargar pago)
-  document.getElementById('cBtnPagoNuevo').classList.toggle('col-hidden', cTab==='stock');
+  document.getElementById('cBtnStockIni').classList.add('col-hidden');   // ya no se usa
+  const fab = document.getElementById('cBtnPagoNuevo');
+  fab.classList.toggle('col-hidden', !esMovs);
+  fab.title = esPrepago(cTab) ? 'Cargar compra' : 'Cargar pago'; fab.setAttribute('aria-label', fab.title);
+  document.getElementById('cBtnAjuste').classList.toggle('col-hidden', cTab==='informes');
+  const ojo = document.getElementById('cBtnOcultos');
+  ojo.classList.toggle('col-hidden', cTab!=='stock');
+  ojo.classList.toggle('activo', cVerOcultos);
+  ojo.innerHTML = cVerOcultos ? OJO_TACHADO : OJO;
+  ojo.title = cVerOcultos ? 'Dejar de mostrar los ocultos' : 'Mostrar los productos ocultos';
   document.getElementById('cBtnPagados').classList.add('col-hidden');   // ya no se usa: la tabla va por mes
   if(cremasVentas==null) cargarVentasCremas();
-  if(cTab!=='stock') renderCremasMovs(); else { if(cremasVentas==null) cargarVentasCremas(); renderCremasStock(); }
+  if(esMovs) renderCremasMovs();
+  else if(cTab==='stock'){ renderCremasStock(); sincronizarPreciosConceptos(); }
+  else renderInformeProductos();
 }
 
 /* ---- Pestaña: movimientos cremas/colágenos ---- */
@@ -155,16 +184,21 @@ function ventasCremasTodas(){
 let cremasAjustes = [];   // cremas/_ajustes → items: [{id, fechaISO, clave, tipo:'ingreso'|'retiro', cant, detalle, creadoMs}]
 function ajustesCremas(){ return (cremasAjustes||[]).filter(a=> a.fechaISO >= CREMAS_DESDE); }
 // Stock de cada producto después de cada venta / ingreso / retiro (a partir del stock inicial)
+// Productos sin conteo inicial: arrancan en 0 si tienen algún ingreso o compra (los suplementos)
+const tieneIngresos = k => (cremasAjustes||[]).some(a=> a.clave===k && a.tipo!=='retiro') || lineasCompras().some(l=> l.clave===k);
 function stockDespuesDeVenta(ventas){
-  const ini = cremasInicial.cantidades || {}, fIni = cremasInicial.fecha || '0000-00-00';
+  const ini = cremasInicial.cantidades || {};
   const res = {};
   const eventos = {};
   ventas.forEach(m=> (eventos[claveProducto(m)] = eventos[claveProducto(m)] || []).push({id:m.id, fecha:m.fechaISO, orden:msCreado(m), delta:-1}));
   ajustesCremas().forEach(a=> (eventos[a.clave] = eventos[a.clave] || []).push({id:a.id, fecha:a.fechaISO, orden:a.creadoMs||0, delta: a.tipo==='retiro' ? -Number(a.cant) : Number(a.cant)}));
+  lineasCompras().forEach(l=> (eventos[l.clave] = eventos[l.clave] || []).push({id:l.id, fecha:l.fechaISO, orden:l.creadoMs||0, delta: Number(l.cant)||0}));
   Object.entries(eventos).forEach(([k, lista])=>{
-    if(ini[k]==null || ini[k]==='') return;
+    const conConteo = ini[k]!=null && ini[k]!=='';
+    if(!conConteo && !tieneIngresos(k)) return;
+    const fIni = conConteo ? (cremasInicial.fecha || '0000-00-00') : '0000-00-00';
     lista.sort((a,b)=> a.fecha===b.fecha ? a.orden-b.orden : (a.fecha < b.fecha ? -1 : 1));
-    const base = Number(ini[k]);
+    const base = conConteo ? Number(ini[k]) : 0;
     let acum = base;
     lista.filter(e=> e.fecha >= fIni).forEach(e=>{ acum += e.delta; res[e.id] = acum; });
     // antes del conteo: se reconstruye hacia atrás
@@ -174,7 +208,7 @@ function stockDespuesDeVenta(ventas){
   });
   return res;
 }
-const C_ANCHOS = {fecha:'58px', pac:'15%', conc:'', cant:'44px', stock:'52px', indica:'150px', usd:'84px', pago:'100px', costo:'104px', cot:'80px', pagado:'74px', prof:'96px', umm:'110px'};
+const C_ANCHOS = {fecha:'58px', pac:'180px', conc:'250px', cant:'44px', stock:'52px', indica:'150px', usd:'84px', pago:'100px', costo:'104px', cot:'80px', pagado:'74px', prof:'96px', umm:'110px'};
 function renderCremasMovs(){
   const tb = document.getElementById('cTbody'), tf = document.getElementById('cTfoot');
   const ae = document.activeElement;
@@ -185,6 +219,9 @@ function renderCremasMovs(){
   const nCols = COLS.length;
   tb.closest('table').classList.toggle('c-pesos', !usd);
   document.getElementById('cCols').innerHTML = COLS.map(k=> C_ANCHOS[k] ? `<col style="width:${C_ANCHOS[k]}">` : '<col>').join('');
+  // ancho mínimo = suma de las columnas: si la ventana es más chica, la tabla se desplaza en vez de aplastarse
+  tb.closest('table').style.minWidth = COLS.reduce((a,k)=> a + (parseInt(C_ANCHOS[k])||0), 0) + 'px';
+  const prepago = esPrepago(cTab);
   // arma una fila con las columnas de la pestaña; span = {desde, hasta, html} une celdas (título de pago / totales)
   const fila = (cls, cells, span)=>{
     const i0 = span ? COLS.indexOf(span.desde) : -1, i1 = span ? COLS.indexOf(span.hasta) : -1;
@@ -219,14 +256,14 @@ function renderCremasMovs(){
   };
   const filtrando = ['cfFecha','cfPaciente','cfConcepto','cfIndica'].some(id=> f(id));
   const delMes = x=> x >= cMesInicio() && x < cMesFin();   // la tabla va por mes, como Sueros y Movimientos
-  const nombreTipo = ({crema:'cremas', colageno:'colágenos', gel:'geles'})[cTab];
+  const nombreTipo = NOMBRE_TIPO[cTab] || '';
   const profs = [PARTICULAR, ...todosLosNombresDeProfesionales().filter(n=> !esProfCremas(n))];
   const celdaStock = id=>{ const st = stockTras[id]; return `<td class="${st!=null && st<0 ? 'neg' : ''}" style="font-weight:700;">${st==null ? '<span class="pend">—</span>' : st}</td>`; };
   const filaVenta = m=>{
     const c = calcularCrema(m);
     const opts = profs.map(n=> `<option ${n===c.indica?'selected':''}>${n}</option>`).join('');
     const sinStock = c.colageno ? c.costo==null : (c.venta==null && c.costo==null);
-    const l = pagos[m.id];   // sin pago al proveedor: costo, cot., 50% prof y Ummana quedan con guión
+    const l = pagos[m.id] || (prepago ? {prepago:true} : null);   // sin pago al proveedor: costo, cot., 50% prof y Ummana quedan con guión (los suplementos ya están pagos: se compran antes)
     const guion = '<td><span class="pend">—</span></td>';
     return fila('', {
       fecha: `<td>${isoToDisplay(m.fechaISO)}</td>`,
@@ -242,7 +279,7 @@ function renderCremasMovs(){
       costo: !l ? guion : `<td><input class="c-costo ${c.costoEditado ? 'editado' : ''}" data-id="${m.id}" inputmode="numeric" value="${c.aPagar!=null ? fmtPesos(c.aPagar) : ''}" placeholder="—" ${c.bon ? 'disabled' : ''}
         title="${c.bon ? 'Bonificada: no se le paga al proveedor' : (c.colageno ? 'Costo pagado (sugerido de Stock); lo podés cambiar' : (c.costo!=null ? `Costo ${fmtUsd(c.costo)} × cotización; lo podés cambiar` : 'Sin costo en Stock'))}"></td>`,
       cot: !l ? guion : `<td><input class="c-cot" data-id="${m.id}" inputmode="numeric" value="${c.cot ? c.cot.toLocaleString('es-AR') : ''}" placeholder="—"></td>`,
-      pagado: `<td>${l ? `<button type="button" class="c-pag-fecha" data-pago="${l.id}" title="Pagado el ${isoToDisplay(l.fechaPago)}${l.proveedor ? ' a ' + l.proveedor : ''} — tocá para ver el detalle">${c.bon ? 'BON' : isoToDisplay(l.fechaPago)}</button>` : '<span class="pend">—</span>'}</td>`,
+      pagado: l && l.prepago ? `<td><span class="pend" title="Comprado por adelantado (ver Recuperación de compras en Informes)">compra</span></td>` : `<td>${l ? `<button type="button" class="c-pag-fecha" data-pago="${l.id}" title="Pagado el ${isoToDisplay(l.fechaPago)}${l.proveedor ? ' a ' + l.proveedor : ''} — tocá para ver el detalle">${c.bon ? 'BON' : isoToDisplay(l.fechaPago)}</button>` : '<span class="pend">—</span>'}</td>`,
       prof: l ? `<td class="monto">${celdaMonto(c.prof)}</td>` : guion,
       umm: l ? `<td class="monto ${c.ummana!=null && c.ummana<0 ? 'neg' : ''}">${celdaMonto(c.ummana)}</td>` : guion,
     });
@@ -259,6 +296,15 @@ function renderCremasMovs(){
       umm: `<td><button class="c-linea-quitar" data-quitar-ajuste="${a.id}" title="Eliminar este ${ing ? 'ingreso' : 'retiro'}">✕</button></td>`,
     });
   };
+  const filaCompra = l=> fila('c-ajuste ing', {
+      fecha: `<td>${isoToDisplay(l.fechaISO)}</td>`,
+      pac: `<td class="left">COMPRA${l.proveedor ? ' · ' + l.proveedor : ''}</td>`,
+      conc: `<td class="concepto">${l.nombre || l.clave}</td>`,
+      cant: `<td class="c-cant">+${Number(l.cant).toLocaleString('es-AR')}</td>`,
+      stock: celdaStock(l.id),
+      costo: `<td class="monto" title="${Number(l.cant).toLocaleString('es-AR')} × ${fmtPesos(l.unit||0)}">${fmtPesos((Number(l.cant)||0) * (Number(l.unit)||0))}</td>`,
+      umm: `<td><button class="c-linea-quitar" data-quitar-compra="${l.id}" title="Eliminar este producto de la compra">✕</button></td>`,
+    });
   const sumas = vs=> vs.reduce((a,m)=>{ const c = calcularCrema(m); a.pago += c.pago; a.pagar += c.aPagar||0; a.prof += c.prof||0; a.umm += c.ummana||0; return a; }, {pago:0, pagar:0, prof:0, umm:0});
   const filaPago = l=>{
     const vs = delTipo.filter(m=> pagos[m.id]===l);
@@ -279,13 +325,16 @@ function renderCremasMovs(){
   const items = [
     ...ventasVis.map(m=> ({f:m.fechaISO, o:msCreado(m), html:()=> filaVenta(m)})),
     ...ajTipo.filter(a=> delMes(a.fechaISO)).filter(pasaAj).map(a=> ({f:a.fechaISO, o:a.creadoMs||0, html:()=> filaAjuste(a)})),
+    ...(prepago ? lineasCompras().filter(l=> l.tipo===cTab && delMes(l.fechaISO))
+        .filter(l=> (!f('cfFecha') || contiene(isoToDisplay(l.fechaISO), f('cfFecha'))) && (!f('cfPaciente') || contiene('COMPRA ' + l.proveedor, f('cfPaciente'))) && (!f('cfConcepto') || contiene(l.nombre||'', f('cfConcepto'))) && !f('cfIndica'))
+        .map(l=> ({f:l.fechaISO, o:l.creadoMs||0, html:()=> filaCompra(l)})) : []),
   ].sort((a,b)=> a.f===b.f ? a.o-b.o : (a.f < b.f ? -1 : 1));
   let html = items.map(x=> x.html()).join('');
   if(!items.length) html = `<tr><td colspan="${nCols}" class="empty-state">${filtrando ? 'No hay ventas con ese filtro en este mes.' : `No hay ventas de ${nombreTipo} en este mes.`}</td></tr>`;
   tb.innerHTML = html;
   // Totales de las ventas a la vista (línea fija abajo, como en Sueros)
   const s = sumas(ventasVis);
-  const pagadasVis = ventasVis.filter(m=> pagos[m.id]);
+  const pagadasVis = ventasVis.filter(m=> pagos[m.id] || prepago);
   const sp = sumas(pagadasVis);   // costo, 50% prof y Ummana: solo lo ya pagado
   s.pagar = sp.pagar; s.prof = sp.prof; s.umm = sp.umm;
   const totM = v=> pagadasVis.length ? fmtPesos(v) : '<span class="pend">—</span>';
@@ -342,6 +391,7 @@ function renderCremasMovs(){
   tb.querySelectorAll('[data-quitar-linea]').forEach(b=> b.onclick = ()=> quitarLineaPago(b.dataset.quitarLinea));
   tb.querySelectorAll('[data-pago]').forEach(b=> b.onclick = e=>{ e.stopPropagation(); abrirDetallePago(b.dataset.pago, b); });
   tb.querySelectorAll('[data-quitar-ajuste]').forEach(b=> b.onclick = ()=> quitarAjusteCrema(b.dataset.quitarAjuste));
+  tb.querySelectorAll('[data-quitar-compra]').forEach(b=> b.onclick = ()=> quitarLineaCompra(b.dataset.quitarCompra));
   // al entrar, se ve el final (lo más nuevo)
   const wrap = tb.closest('.sheet-wrap');
   const clave = cTab + cMesInicio();
@@ -360,7 +410,7 @@ function setCaTipo(t){
 }
 document.querySelectorAll('#caTipo button').forEach(b=> b.onclick = ()=> setCaTipo(b.dataset.tipo));
 function productosParaAjuste(){
-  return productosCremas().filter(p=> cTab==='stock' || tipoProductoCrema(p.prof)===cTab);
+  return productosCremas().filter(p=> cTab==='stock' || cTab==='informes' || tipoProductoCrema(p.prof)===cTab);
 }
 document.getElementById('cBtnAjuste').onclick = ()=>{
   if(!esFede()) return;
@@ -531,6 +581,7 @@ function cpgRender(){
 }
 document.getElementById('cBtnPagoNuevo').onclick = ()=>{
   if(!esFede()) return;
+  if(esPrepago(cTab)) return abrirCompraSup(cTab);
   document.getElementById('cpgFecha').value = hoyISO();
   document.getElementById('cpgProv').value = PROV_CREMAS[cTab] || 'GISE';
   const ultCot = cremasPagos.filter(l=> lineaNueva(l) && l.cot).sort((a,b)=> a.fechaPago < b.fechaPago ? -1 : 1).pop();
@@ -652,11 +703,13 @@ async function cargarVentasCremas(){
 }
 function stockProducto(clave){
   const c = cremasInicial.cantidades || {};
-  if(c[clave]==null || c[clave]==='') return null;
-  const desde = cremasInicial.fecha || '0000-00-00';
+  const conConteo = c[clave]!=null && c[clave]!=='';
+  if(!conConteo && !tieneIngresos(clave)) return null;
+  const desde = conConteo ? (cremasInicial.fecha || '0000-00-00') : '0000-00-00';
   const vendidos = (cremasVentas||[]).filter(m=> claveProducto(m)===clave && m.fechaISO>=desde && !esSaldaDeudaCrema(m) && !esGastoMov(m)).length;
   const ajuste = (cremasAjustes||[]).filter(a=> a.clave===clave && a.fechaISO>=desde).reduce((t,a)=> t + (a.tipo==='retiro' ? -Number(a.cant) : Number(a.cant)), 0);
-  return Number(c[clave]) - vendidos + ajuste;
+  const compras = lineasCompras().filter(l=> l.clave===clave && l.fechaISO>=desde).reduce((t,l)=> t + (Number(l.cant)||0), 0);
+  return (conConteo ? Number(c[clave]) : 0) - vendidos + ajuste + compras;
 }
 function stockTxt(clave){
   const n = stockProducto(clave);
@@ -725,54 +778,128 @@ async function eliminarProductoCrema(clave){
     renderCremasStock();
   }catch(e){ alert("No se pudo eliminar: " + e.message); }
 }
+// Ocultos con el ojito (los que ya no tenemos): no se ven en Stock ni en la caja; se pueden volver a mostrar
+let cremasOcultosVista = [];
+let cVerOcultos = false;
+const OJO = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+const OJO_TACHADO = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.2 3.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.9 0 3.6-.6 5-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m3 3 18 18"/></svg>';
+document.getElementById('cBtnOcultos').onclick = ()=>{ cVerOcultos = !cVerOcultos; renderCremas(); };
+const conceptosDeProducto = p => (CONCEPTOS[p.prof] || []).filter(c=> claveConceptoCrema(p.prof, c)===p.clave);
+async function toggleOcultoProducto(clave){
+  if(!esFede()) return;
+  const p = productosCremas().find(x=> x.clave===clave); if(!p) return;
+  const ocultar = !cremasOcultosVista.includes(clave);
+  try{
+    const lote = db.batch();
+    lote.set(db.collection('cremas').doc('_stock'), {ocultosVista: ocultar ? firebase.firestore.FieldValue.arrayUnion(clave) : firebase.firestore.FieldValue.arrayRemove(clave)}, {merge:true});
+    // en la caja diaria tampoco aparece para vender
+    conceptosDeProducto(p).forEach(c=> lote.update(db.collection('conceptos').doc(c.id), {oculto: ocultar}));
+    await lote.commit();
+    cremasOcultosVista = ocultar ? [...cremasOcultosVista, clave] : cremasOcultosVista.filter(k=> k!==clave);
+    renderCremasStock();
+  }catch(e){ alert("No se pudo " + (ocultar ? 'ocultar' : 'mostrar') + ": " + e.message); }
+}
+// El valor de venta del Stock es el precio del concepto (lista de precios de la caja):
+// cremas en dólares (Valor USD); colágenos, geles y suplementos en pesos (Valor $)
+async function sincronizarConceptoProducto(p, v){
+  const valorMoneda = esColageno(p.prof) ? '$' : 'USD';
+  const ops = conceptosDeProducto(p).filter(c=> (c.valor ?? null) !== (v==='' || v==null ? null : Number(v)) || (v!=='' && v!=null && c.valorMoneda!==valorMoneda));
+  if(!ops.length) return;
+  const lote = db.batch();
+  ops.forEach(c=> lote.update(db.collection('conceptos').doc(c.id), v==='' || v==null ? {valor: firebase.firestore.FieldValue.delete()} : {valor: Number(v), valorMoneda}));
+  await lote.commit();
+}
+// Una vez por sesión, al abrir Stock: lo que falte de un lado se completa con el otro
+//  · colágenos/geles/suplementos sin Valor $ en Stock: se toma el valor que ya tenía el concepto
+//  · todo lo que tiene valor en Stock: el concepto queda igual a Stock
+let preciosSincronizados = false;
+async function sincronizarPreciosConceptos(){
+  if(preciosSincronizados || !esFede() || !Object.keys(CONCEPTOS).length) return;
+  preciosSincronizados = true;
+  try{
+    const prods = productosCremas().filter(p=> p.prof);
+    const semillas = {};
+    prods.forEach(p=>{
+      const st = cremasStock[p.clave] || {};
+      if(esColageno(p.prof) && (st.venta==null || st.venta==='')){
+        const c = conceptosDeProducto(p).find(x=> x.valor!=null && x.valorMoneda==='$');
+        if(c) semillas[p.clave] = c.valor;
+      }
+    });
+    for(const [k, v] of Object.entries(semillas)) await guardarPrecioProducto(k, 'venta', v, hoyISO());
+    for(const p of prods){
+      const st = cremasStock[p.clave] || {};
+      if(st.venta!=null && st.venta!=='') await sincronizarConceptoProducto(p, st.venta);
+    }
+    if(Object.keys(semillas).length) renderCremasStock();
+  }catch(e){ console.warn('No se pudieron sincronizar los precios con Conceptos', e); preciosSincronizados = false; }
+}
+// Guarda un precio (venta o costo) con historial: lo vendido antes de "desde" mantiene el precio que tenía
+async function guardarPrecioProducto(k, campo, v, desde){
+  const prev = cremasStock[k] || {};
+  let hist = Array.isArray(prev.hist) ? prev.hist.slice() : [];
+  if(!hist.length && (prev.venta!=null || prev.costo!=null)) hist.push({desde:'0000-00-00', venta: prev.venta ?? '', costo: prev.costo ?? ''});
+  const nuevo = {...prev, [campo]: v};
+  if(hist.length && hist[hist.length-1].desde===desde) hist[hist.length-1] = {desde, venta: nuevo.venta ?? '', costo: nuevo.costo ?? ''};
+  else hist.push({desde: hist.length ? desde : '0000-00-00', venta: nuevo.venta ?? '', costo: nuevo.costo ?? ''});
+  nuevo.hist = hist;
+  cremasStock[k] = nuevo;
+  await db.collection('cremas').doc('_stock').set({productos: {[k]: {[campo]: v, hist}}}, {merge:true});
+}
 function renderCremasStock(){
   const tb = document.getElementById('cStockBody');
   if(document.activeElement && tb.contains(document.activeElement)) return;
   const q = document.getElementById('cfStock').value;
   const fv = id => document.getElementById(id).value;
+  const ocultos = new Set(cremasOcultosVista);
   const lista = productosCremas().filter(p=>{
-    const s = cremasStock[p.clave] || {};
-    const pesos = esColageno(p.prof);
+    if(ocultos.has(p.clave) && !cVerOcultos) return false;
     const stockPlano = (stockTxt(p.clave).txt || '').replace(/<[^>]*>/g,'');
     return (!q || contiene(p.codigo+' '+p.nombre, q))
       && (!fv('cfsArea') || contiene(p.prof, fv('cfsArea')))
-      && (!fv('cfsVenta') || contiene(pesos ? '' : precioTxt(s.venta,'usd'), fv('cfsVenta')))
-      && (!fv('cfsCosto') || contiene(precioTxt(s.costo, pesos ? 'ars' : 'usd'), fv('cfsCosto')))
       && (!fv('cfsStock') || contiene(stockPlano, fv('cfsStock')));
   });
-  if(!lista.length){ tb.innerHTML = `<tr><td colspan="5" class="empty-state">No hay productos de cremas, colágenos o geles en Conceptos.</td></tr>`; document.getElementById('cStockFoot').innerHTML = ''; return; }
+  // ordenado por área (cremas, colágenos, geles, suplementos) y nombre
+  const ordenTipo = {crema:0, colageno:1, gel:2, biohelper:3, ysonut:4};
+  lista.sort((a,b)=> (ordenTipo[tipoProductoCrema(a.prof)] - ordenTipo[tipoProductoCrema(b.prof)]) || (a.nombre||a.codigo).localeCompare(b.nombre||b.codigo, 'es', {numeric:true}));
+  if(!lista.length){ tb.innerHTML = `<tr><td colspan="9" class="empty-state">${ocultos.size && !cVerOcultos ? 'No hay productos a la vista (hay ocultos: tocá el ojito de arriba para verlos).' : 'No hay productos en Conceptos.'}</td></tr>`; document.getElementById('cStockFoot').innerHTML = ''; return; }
+  const guion = '<td><span class="pend">—</span></td>';
+  const inp = (p, campo, mon, s)=> `<td><input class="c-precio" data-k="${escAttr(p.clave)}" data-campo="${campo}" data-mon="${mon}" inputmode="decimal" value="${precioTxt(s[campo], mon)}"></td>`;
   tb.innerHTML = lista.map(p=>{
     const s = cremasStock[p.clave] || {};
-    return `<tr>
+    const pesos = esColageno(p.prof), oc = ocultos.has(p.clave);
+    return `<tr class="${oc ? 'c-oculto' : ''}">
       <td class="left">${p.nombre || p.codigo}</td>
       <td class="codigo">${p.prof}</td>
-      <td>${esColageno(p.prof) ? '<span class="pend">—</span>' : `<input class="c-precio" data-k="${p.clave.replace(/"/g,'&quot;')}" data-campo="venta" data-mon="usd" inputmode="decimal" value="${precioTxt(s.venta,'usd')}">`}</td>
-      <td><input class="c-precio" data-k="${p.clave.replace(/"/g,'&quot;')}" data-campo="costo" data-mon="${esColageno(p.prof)?'ars':'usd'}" inputmode="decimal" value="${precioTxt(s.costo, esColageno(p.prof)?'ars':'usd')}"></td>
+      ${pesos ? inp(p,'costo','ars',s) : guion}
+      ${pesos ? guion : inp(p,'costo','usd',s)}
+      ${pesos ? inp(p,'venta','ars',s) : guion}
+      ${pesos ? guion : inp(p,'venta','usd',s)}
       <td class="${stockTxt(p.clave).neg ? 'neg' : ''}" style="font-weight:700;">${stockTxt(p.clave).txt}</td>
-      <td class="editcol"><button class="c-quitar" title="Eliminar producto" data-quitar="${p.clave.replace(/"/g,'&quot;')}">✕</button></td>
+      <td class="editcol"><button class="c-ojo ${oc ? 'oculto' : ''}" data-ojo="${escAttr(p.clave)}" title="${oc ? 'Volver a mostrar (en Stock y en la caja)' : 'Ocultar: no lo tenemos más (deja de aparecer en Stock y en la caja)'}">${oc ? OJO_TACHADO : OJO}</button></td>
+      <td class="editcol"><button class="c-quitar" title="Eliminar producto" data-quitar="${escAttr(p.clave)}">✕</button></td>
     </tr>`;
   }).join('');
-  // Totales de lo que está a la vista: unidades, y valor del stock (venta y costo) en dólares y en pesos
-  let tUnid = 0, tVentaUsd = 0, tCostoUsd = 0, tCostoArs = 0;
+  // Totales de lo que está a la vista: costo del stock en pesos y en dólares, y unidades
+  let tUnid = 0, tCostoUsd = 0, tCostoArs = 0;
   lista.forEach(p=>{
     const n = stockProducto(p.clave);
     if(n==null || cremasVentas==null) return;
     tUnid += n;
     const st = cremasStock[p.clave] || {}, u = Math.max(0, n);   // el valor se calcula sobre lo que hay (sin negativos)
-    if(esColageno(p.prof)){ if(st.costo!=null && st.costo!=='') tCostoArs += u * Number(st.costo); }
-    else {
-      if(st.venta!=null && st.venta!=='') tVentaUsd += u * Number(st.venta);
-      if(st.costo!=null && st.costo!=='') tCostoUsd += u * Number(st.costo);
-    }
+    if(st.costo==null || st.costo==='') return;
+    if(esColageno(p.prof)) tCostoArs += u * Number(st.costo); else tCostoUsd += u * Number(st.costo);
   });
   const usd = v => 'USD ' + Math.round(v).toLocaleString('es-AR');
   document.getElementById('cStockFoot').innerHTML = `<tr>
     <td colspan="2" class="left">TOTALES <span class="tot-cant">(${lista.length} ${lista.length===1?'producto':'productos'})</span></td>
-    <td>${tVentaUsd ? usd(tVentaUsd) : '<span class="pend">—</span>'}</td>
-    <td>${[tCostoUsd ? usd(tCostoUsd) : '', tCostoArs ? fmtPesos(tCostoArs) : ''].filter(Boolean).join('<br>') || '<span class="pend">—</span>'}</td>
+    <td title="Costo de lo que hay en stock (unidades × costo)">${tCostoArs ? fmtPesos(tCostoArs) : '<span class="pend">—</span>'}</td>
+    <td title="Costo de lo que hay en stock (unidades × costo)">${tCostoUsd ? usd(tCostoUsd) : '<span class="pend">—</span>'}</td>
+    <td></td><td></td>
     <td class="${tUnid<0?'neg':''}">${tUnid.toLocaleString('es-AR')}</td>
-    <td></td></tr>`;
+    <td></td><td></td></tr>`;
   tb.querySelectorAll('[data-quitar]').forEach(b=> b.onclick = ()=> eliminarProductoCrema(b.dataset.quitar));
+  tb.querySelectorAll('[data-ojo]').forEach(b=> b.onclick = ()=> toggleOcultoProducto(b.dataset.ojo));
   tb.querySelectorAll('.c-precio').forEach(inp=>{
     inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.blur(); } });
     inp.addEventListener('focus', ()=>{   // al editar se ve solo el número
@@ -786,19 +913,248 @@ function renderCremasStock(){
       const v = limpio==='' ? '' : parseDecimal(limpio);
       inp.value = precioTxt(v, inp.dataset.mon);
       if(String((cremasStock[k]||{})[campo] ?? '') === String(v)) return;
-      // historial: lo vendido antes de hoy mantiene el precio que tenía
-      const prev = cremasStock[k] || {};
-      const hoy = hoyISO();
-      let hist = Array.isArray(prev.hist) ? prev.hist.slice() : [];
-      if(!hist.length && (prev.venta!=null || prev.costo!=null)) hist.push({desde:'0000-00-00', venta: prev.venta ?? '', costo: prev.costo ?? ''});
-      const nuevo = {...prev, [campo]: v};
-      if(hist.length && hist[hist.length-1].desde===hoy) hist[hist.length-1] = {desde: hoy, venta: nuevo.venta ?? '', costo: nuevo.costo ?? ''};
-      else hist.push({desde: hist.length ? hoy : '0000-00-00', venta: nuevo.venta ?? '', costo: nuevo.costo ?? ''});
-      nuevo.hist = hist;
-      cremasStock[k] = nuevo;
-      try{ await db.collection('cremas').doc('_stock').set({productos: {[k]: {[campo]: v, hist}}}, {merge:true}); }
-      catch(e){ alert("No se pudo guardar el precio: " + e.message); }
+      try{
+        await guardarPrecioProducto(k, campo, v, hoyISO());
+        // el valor de venta pasa al concepto (es el precio que ven las chicas en la caja)
+        if(campo==='venta'){ const p = productosCremas().find(x=> x.clave===k); if(p && p.prof) await sincronizarConceptoProducto(p, v); }
+      }catch(e){ alert("No se pudo guardar el precio: " + e.message); }
     });
   });
 }
 
+/* ---- Compras de Sup. Biohelper / Sup. Ysonut (se compran por adelantado) ----
+   Cada compra suma al stock, deja el costo por unidad en Stock (desde la fecha de la compra)
+   y, si el producto es nuevo, lo agrega a Conceptos (lista de precios) para la próxima. */
+const overlayCCompra = document.getElementById('overlayCCompra');
+let ccoTipo = 'biohelper';
+function productosDeTipo(tipo){ return productosCremas().filter(p=> tipoProductoCrema(p.prof)===tipo && !/salda deuda/i.test(p.nombre||'')); }
+function ccoLinea(){
+  const d = document.createElement('div'); d.className = 'cco-fila';
+  d.innerHTML = `<input type="text" class="cco-prod" list="ccoProductos" placeholder="Elegí o escribí el producto" autocomplete="off">
+    <input type="text" class="cco-cant" inputmode="numeric" placeholder="0">
+    <input type="text" class="cco-unit" inputmode="numeric" placeholder="$0">
+    <span class="cco-sub">$0</span>
+    <button type="button" class="cco-quitar" title="Quitar">✕</button>`;
+  d.querySelector('.cco-cant').addEventListener('input', e=>{ e.target.value = e.target.value.replace(/\D/g,''); ccoTotales(); });
+  d.querySelector('.cco-unit').addEventListener('input', e=>{ formatearInputMonto(e.target); ccoTotales(); });
+  d.querySelector('.cco-prod').addEventListener('change', e=>{
+    // producto conocido: se sugiere el último precio de compra
+    const p = productosDeTipo(ccoTipo).find(x=> mayus(x.nombre||x.clave)===mayus(e.target.value.trim()));
+    const u = d.querySelector('.cco-unit');
+    if(p && !u.value){ const c = (cremasStock[p.clave]||{}).costo; if(c) { u.value = Number(c).toLocaleString('es-AR'); ccoTotales(); } }
+  });
+  d.querySelector('.cco-quitar').onclick = ()=>{ d.remove(); if(!document.querySelector('#ccoLineas .cco-fila')) document.getElementById('ccoLineas').appendChild(ccoLinea()); ccoTotales(); };
+  return d;
+}
+function ccoLeer(){
+  return [...document.querySelectorAll('#ccoLineas .cco-fila')].map(f=> ({
+    nombre: mayus(f.querySelector('.cco-prod').value.trim()),
+    cant: Number(f.querySelector('.cco-cant').value)||0,
+    unit: parseMonto(f.querySelector('.cco-unit').value||'0'),
+    fila: f,
+  }));
+}
+function ccoTotales(){
+  let tot = 0;
+  ccoLeer().forEach(l=>{ const sub = l.cant * l.unit; tot += sub; l.fila.querySelector('.cco-sub').textContent = fmtPesos(sub); });
+  document.getElementById('ccoTotal').textContent = fmtPesos(tot);
+}
+function abrirCompraSup(tipo){
+  ccoTipo = tipo;
+  document.getElementById('ccoTitulo').textContent = 'Compra · ' + NOMBRE_TIPO[tipo];
+  document.getElementById('ccoFecha').value = hoyISO();
+  const ult = (cremasCompras||[]).filter(c=> c.tipo===tipo && c.proveedor).sort((a,b)=> (a.creadoMs||0)-(b.creadoMs||0)).pop();
+  document.getElementById('ccoProv').value = ult ? ult.proveedor : '';
+  document.getElementById('ccoProductos').innerHTML = productosDeTipo(tipo).map(p=> `<option value="${escAttr(p.nombre||p.clave)}">`).join('');
+  const cont = document.getElementById('ccoLineas'); cont.innerHTML = ''; cont.appendChild(ccoLinea());
+  ccoTotales();
+  overlayCCompra.classList.add('show');
+  setTimeout(()=> cont.querySelector('.cco-prod').focus(), 50);
+}
+const cerrarCCompra = ()=> overlayCCompra.classList.remove('show');
+document.getElementById('closeCCompra').onclick = cerrarCCompra;
+document.getElementById('ccoCancelar').onclick = cerrarCCompra;
+document.getElementById('ccoAgregar').onclick = ()=>{ const f = ccoLinea(); document.getElementById('ccoLineas').appendChild(f); f.querySelector('.cco-prod').focus(); };
+document.getElementById('ccoGuardar').onclick = async ()=>{
+  if(!esFede()) return;
+  const fechaISO = document.getElementById('ccoFecha').value;
+  const proveedor = mayus(document.getElementById('ccoProv').value.trim());
+  const leidas = ccoLeer().filter(l=> l.nombre || l.cant || l.unit);
+  if(!fechaISO){ alert("Elegí la fecha de la compra."); return; }
+  if(!leidas.length){ alert("Cargá al menos un producto."); return; }
+  if(leidas.some(l=> !l.nombre)){ alert("Falta el nombre de algún producto."); return; }
+  if(leidas.some(l=> !l.cant)){ alert("Falta la cantidad de algún producto."); return; }
+  if(leidas.some(l=> !l.unit)){ alert("Falta el precio por unidad de algún producto."); return; }
+  const prof = PROF_DE_TIPO[ccoTipo];
+  const btn = document.getElementById('ccoGuardar'); btn.disabled = true; btn.textContent = 'Guardando…';
+  try{
+    // el área tiene que existir en Prof./Área para poder vender en la caja
+    if(!todosLosNombresDeProfesionales().includes(prof)) await db.collection('profesionales').add({nombre: prof});
+    const existentes = productosDeTipo(ccoTipo);
+    const lineas = [];
+    for(const l of leidas){
+      const ya = existentes.find(p=> mayus(p.nombre||'')===l.nombre || p.clave===l.nombre);
+      const clave = ya ? ya.clave : l.nombre;
+      if(!ya && !lineas.some(x=> x.clave===clave)){
+        await db.collection('conceptos').add({profesional: prof, concepto: l.nombre, codigo: '', tipo: 'ingreso', detObligatorio: false});
+      }
+      lineas.push({clave, nombre: ya ? (ya.nombre || l.nombre) : l.nombre, cant: l.cant, unit: l.unit});
+    }
+    const total = lineas.reduce((a,l)=> a + l.cant * l.unit, 0);
+    const compra = {id: 'co' + Date.now().toString(36), fechaISO, tipo: ccoTipo, proveedor, lineas, total, creadoMs: Date.now(), creadoPor: currentUser ? currentUser.nombre : ''};
+    const nuevas = [...(cremasCompras||[]), compra];
+    await db.collection('cremas').doc('_compras').set({items: nuevas});
+    cremasCompras = nuevas;
+    // costo en Stock = precio por unidad de la última compra (si esta es la más nueva de ese producto)
+    for(const l of lineas){
+      const ultima = lineasCompras().filter(x=> x.clave===l.clave).sort((a,b)=> a.fechaISO===b.fechaISO ? a.creadoMs-b.creadoMs : (a.fechaISO < b.fechaISO ? -1 : 1)).pop();
+      if(ultima && ultima.compraId===compra.id) await guardarPrecioProducto(l.clave, 'costo', l.unit, fechaISO);
+    }
+    cerrarCCompra(); renderCremas();
+  }catch(e){ alert("No se pudo guardar la compra: " + e.message); }
+  btn.disabled = false; btn.textContent = 'Guardar compra';
+};
+async function quitarLineaCompra(id){
+  if(!esFede()) return;
+  const l = lineasCompras().find(x=> x.id===id); if(!l) return;
+  if(!await ummConfirm(`¿Eliminar de la compra del ${isoToDisplay(l.fechaISO)} ${Number(l.cant).toLocaleString('es-AR')} × ${l.nombre}?\n\nSe resta del stock. El costo que quedó en Stock no se toca.`)) return;
+  const nuevas = (cremasCompras||[]).map(c=> c.id!==l.compraId ? c : {...c, lineas: c.lineas.filter((_, i)=> i!==l.idx)})
+    .map(c=> c.id!==l.compraId ? c : {...c, total: c.lineas.reduce((a,x)=> a + x.cant * x.unit, 0)})
+    .filter(c=> (c.lineas||[]).length);
+  try{ await db.collection('cremas').doc('_compras').set({items: nuevas}); cremasCompras = nuevas; renderCremas(); }
+  catch(e){ alert("No se pudo eliminar: " + e.message); }
+}
+
+/* ---- Informes de Productos: por área (ingreso, insumos, 50% prof, Ummana) y Recuperación de compras ---- */
+let cInfTipo = 'crema', cInfDesde = '', cInfHasta = '', cInfCompra = null;
+const cInfMesActual = ()=>{ const h = hoyISO(); cInfDesde = h.slice(0,8) + '01'; cInfHasta = h; };
+document.getElementById('cInfTipo').onchange = e=>{ cInfTipo = e.target.value; cInfCompra = null; renderInformeProductos(); };
+document.getElementById('cInfDesde').onchange = e=>{ if(e.target.value){ cInfDesde = e.target.value; renderInformeProductos(); } };
+document.getElementById('cInfHasta').onchange = e=>{ if(e.target.value){ cInfHasta = e.target.value; renderInformeProductos(); } };
+document.getElementById('cInfMes').onclick = ()=>{ cInfMesActual(); renderInformeProductos(); };
+document.getElementById('cInfTodo').onclick = ()=>{ cInfDesde = CREMAS_DESDE; cInfHasta = hoyISO(); renderInformeProductos(); };
+document.getElementById('cInfVolver').onclick = ()=>{ cInfCompra = null; renderInformeProductos(); };
+document.getElementById('cInfRes').addEventListener('click', e=>{
+  const tr = e.target.closest('[data-compra]'); if(!tr) return;
+  cInfCompra = tr.dataset.compra; renderInformeProductos();
+});
+// Recuperación: cada compra se va "usando" con las ventas en orden de fecha (primero la más vieja);
+// cada venta aporta lo que le queda a Ummana antes de pagar el insumo: pago − 50% prof
+function recuperoComprasSup(){
+  const ventas = ventasCremasTodas().filter(m=> esPrepago(tipoProductoCrema(m.prof)));
+  const compras = (cremasCompras||[]).map(c=> ({...c, items: (c.lineas||[]).map(l=> ({...l, inversion: l.cant*l.unit, usadas:0, rec:0, fechaRec:null, aportes:[]}))}));
+  const lotes = {};
+  compras.slice().sort((a,b)=> a.fechaISO===b.fechaISO ? (a.creadoMs||0)-(b.creadoMs||0) : (a.fechaISO < b.fechaISO ? -1 : 1))
+    .forEach(c=> c.items.forEach(i=> (lotes[i.clave] = lotes[i.clave] || []).push(i)));
+  ventas.forEach(m=>{
+    const lista = lotes[claveProducto(m)] || [];
+    const lote = lista.find(i=> i.usadas < i.cant) || null;
+    if(!lote) return;
+    const c = calcularCrema(m);
+    const aporte = c.pago - (c.prof||0);
+    lote.usadas++; lote.rec += aporte; lote.aportes.push({fecha: m.fechaISO, monto: aporte});
+  });
+  const fechaRecDe = (inv, aportes)=>{ let acc = 0, f = null; aportes.slice().sort((a,b)=> a.fecha < b.fecha ? -1 : 1).some(a=>{ acc += a.monto; if(inv > 0 && acc >= inv - 0.5){ f = a.fecha; return true; } return false; }); return f; };
+  return compras.map(c=>{
+    c.items.forEach(i=> i.fechaRec = fechaRecDe(i.inversion, i.aportes));
+    c.inversion = c.items.reduce((a,i)=> a+i.inversion, 0);
+    c.rec = c.items.reduce((a,i)=> a+i.rec, 0);
+    c.cant = c.items.reduce((a,i)=> a+i.cant, 0);
+    c.usadas = c.items.reduce((a,i)=> a+i.usadas, 0);
+    c.fechaRec = fechaRecDe(c.inversion, c.items.flatMap(i=> i.aportes));
+    return c;
+  }).sort((a,b)=> a.fechaISO < b.fechaISO ? 1 : -1);
+}
+function renderInformeProductos(){
+  if(!cInfDesde || !cInfHasta) cInfMesActual();
+  if(cInfDesde > cInfHasta){ const t = cInfDesde; cInfDesde = cInfHasta; cInfHasta = t; }
+  document.getElementById('cInfTipo').value = cInfTipo;
+  document.getElementById('cInfDesde').value = cInfDesde;
+  document.getElementById('cInfHasta').value = cInfHasta;
+  document.getElementById('cInfVolver').classList.toggle('col-hidden', !(cInfTipo==='recupero' && cInfCompra));
+  const cont = document.getElementById('cInfRes');
+  if(cremasVentas==null){ cont.innerHTML = '<div class="empty-state">Cargando ventas…</div>'; return; }
+  const rangoTxt = cInfDesde===cInfHasta ? `del ${fechaLarga(cInfDesde)}` : `del ${fechaLarga(cInfDesde)} al ${fechaLarga(cInfHasta)}`;
+  const guion = '<span class="pend">—</span>';
+  const kpi = (lbl, v, cls='') => `<div class="s-kpi ${cls}"><div class="lbl">${lbl}</div><div class="val" ${v!=null && v<0 ? 'style="color:#a13a3a;"' : ''}>${v==null ? guion : fmtPesos(v)}</div></div>`;
+  const enRango = f => f >= cInfDesde && f <= cInfHasta;
+
+  if(cInfTipo==='recupero'){
+    const todas = recuperoComprasSup();
+    const c = cInfCompra ? todas.find(x=> x.id===cInfCompra) : null;
+    const leyenda = `<div class="rec-leyenda"><span><i style="background:var(--rec-celeste)"></i>Recuperando la inversión (hasta 100%)</span><span><i style="background:var(--rec-verde)"></i>Ganancia (más del 100%)</span><span>La línea marca el 100%</span></div>`;
+    const explica = `<div class="sub">Recuperado = lo que deja cada venta (pago − 50% prof), usando primero las unidades de la compra más vieja de cada producto. Solo Sup. Biohelper y Sup. Ysonut (los que se compran por adelantado).</div>`;
+    if(c){
+      const pct = c.inversion ? c.rec/c.inversion*100 : 0;
+      cont.innerHTML = `<h3>Compra del ${fechaLarga(c.fechaISO)} · ${NOMBRE_TIPO[c.tipo]}${c.proveedor ? ' · ' + c.proveedor : ''}</h3>${explica}
+        <div class="s-kpis rec-kpis">
+          <div class="s-kpi principal"><div class="lbl">Inversión</div><div class="val">${fmtPesos(c.inversion)}</div></div>
+          <div class="s-kpi"><div class="lbl">Recuperado</div><div class="val">${fmtPesos(c.rec)}</div></div>
+          <div class="s-kpi"><div class="lbl">Vendidas</div><div class="val">${c.usadas.toLocaleString('es-AR')} / ${c.cant.toLocaleString('es-AR')}</div></div>
+          <div class="s-kpi"><div class="lbl">${c.rec >= c.inversion ? 'Ganancia' : 'Falta recuperar'}</div><div class="val" style="color:${c.rec >= c.inversion ? '#2f7a2f' : '#a13a3a'}">${fmtPesos(Math.abs(c.rec - c.inversion))}</div></div>
+        </div>
+        <div class="rec-general"><div class="lbl"><span>Recuperación de la compra</span><span></span></div>${barraRec(pct, REC_ESCALA)}</div>
+        <div class="inf-wrap"><table class="inf-tabla">
+          <colgroup><col><col style="width:84px"><col style="width:96px"><col style="width:104px"><col style="width:104px"><col style="width:220px"><col style="width:100px"></colgroup>
+          <thead><tr><th class="left">Producto</th><th>Compradas</th><th>Vendidas</th><th>Inversión</th><th>Recuperado</th><th>Recuperación</th><th>Recuperado el</th></tr></thead>
+          <tbody>${c.items.map(i=> `<tr><td class="left">${i.nombre||i.clave}</td><td>${i.cant.toLocaleString('es-AR')}</td><td>${i.usadas.toLocaleString('es-AR')}</td>
+            <td class="monto">${fmtPesos(i.inversion)}</td><td class="monto">${fmtPesos(i.rec)}</td><td>${barraRec(i.inversion ? i.rec/i.inversion*100 : 0, REC_ESCALA)}</td>
+            <td>${i.fechaRec ? fechaLarga(i.fechaRec) : guion}</td></tr>`).join('')}</tbody>
+          <tfoot><tr><td class="left">TOTALES</td><td>${c.cant.toLocaleString('es-AR')}</td><td>${c.usadas.toLocaleString('es-AR')}</td><td class="monto">${fmtPesos(c.inversion)}</td><td class="monto">${fmtPesos(c.rec)}</td><td>${barraRec(pct, REC_ESCALA)}</td><td>${c.fechaRec ? fechaLarga(c.fechaRec) : guion}</td></tr></tfoot>
+        </table></div>${leyenda}`;
+      return;
+    }
+    const lista = todas.filter(x=> enRango(x.fechaISO));
+    cont.innerHTML = `<h3>Recuperación de compras</h3>
+      <div class="sub">Compras de Sup. Biohelper y Sup. Ysonut ${rangoTxt}. Tocá una compra para ver el detalle por producto.</div>
+      <div class="inf-wrap"><table class="inf-tabla">
+        <colgroup><col style="width:96px"><col style="width:130px"><col><col style="width:110px"><col style="width:96px"><col style="width:110px"><col style="width:220px"><col style="width:100px"></colgroup>
+        <thead><tr><th>Compra</th><th>Área</th><th class="left">Proveedor</th><th>Inversión</th><th>Vendidas</th><th>Recuperado</th><th>Recuperación</th><th>Recuperado el</th></tr></thead>
+        <tbody>${lista.length ? lista.map(x=> `<tr class="rec-fila" data-compra="${x.id}">
+          <td>${fechaLarga(x.fechaISO)}</td><td>${NOMBRE_TIPO[x.tipo]}</td><td class="left">${x.proveedor || guion}</td><td class="monto">${fmtPesos(x.inversion)}</td>
+          <td>${x.usadas.toLocaleString('es-AR')} / ${x.cant.toLocaleString('es-AR')}</td><td class="monto">${fmtPesos(x.rec)}</td>
+          <td>${barraRec(x.inversion ? x.rec/x.inversion*100 : 0, REC_ESCALA)}</td><td>${x.fechaRec ? fechaLarga(x.fechaRec) : guion}</td></tr>`).join('')
+          : '<tr><td colspan="8" class="empty-state">No hay compras en estas fechas. Se cargan con el + en Sup. Biohelper o Sup. Ysonut.</td></tr>'}</tbody>
+      </table></div>${lista.length ? leyenda : ''}`;
+    return;
+  }
+
+  // Por área: todas las ventas del período
+  const prepago = esPrepago(cInfTipo);
+  const pagos = pagosPorVenta(ventasCremasTodas());
+  const ventas = ventasCremasTodas().filter(m=> tipoProductoCrema(m.prof)===cInfTipo && enRango(m.fechaISO));
+  const porProd = {};
+  let tPago = 0, tIns = 0, tProf = 0, tUmm = 0, sinPagar = 0, conCosto = 0;
+  ventas.forEach(m=>{
+    const c = calcularCrema(m);
+    const costoListo = (prepago || pagos[m.id]) && c.aPagar!=null;   // cremas/colágenos/geles: el costo se sabe al pagarle al proveedor
+    const k = claveProducto(m);
+    const r = porProd[k] = porProd[k] || {nombre: m.concepto || k, n:0, pago:0, ins:0, prof:0, umm:0, pend:0};
+    r.n++; r.pago += c.pago; tPago += c.pago;
+    if(costoListo){ conCosto++; r.ins += c.aPagar; r.prof += c.prof||0; r.umm += c.ummana||0; tIns += c.aPagar; tProf += c.prof||0; tUmm += c.ummana||0; }
+    else { r.pend++; sinPagar++; }
+  });
+  const filas = Object.values(porProd).sort((a,b)=> b.pago - a.pago);
+  const nota = !prepago && sinPagar ? `<div class="sub" style="color:#b26a00;">${sinPagar} ${sinPagar===1 ? 'venta todavía no tiene' : 'ventas todavía no tienen'} pago al proveedor: su costo, 50% prof y Ummana no se suman hasta que se cargue el pago.</div>` : '';
+  const comprasTipo = prepago ? (cremasCompras||[]).filter(c=> c.tipo===cInfTipo && enRango(c.fechaISO)) : [];
+  cont.innerHTML = `<h3>${NOMBRE_TIPO[cInfTipo].charAt(0).toUpperCase() + NOMBRE_TIPO[cInfTipo].slice(1)} ${rangoTxt}</h3>
+    <div class="sub">Ventas cargadas en la caja diaria. Insumos = costo del producto${prepago ? ' (precio de compra)' : ' (pago al proveedor)'}.</div>${nota}
+    <div class="s-kpis">
+      ${kpi('Ingreso total', tPago, 'principal')}
+      ${kpi('Pago de insumos', conCosto ? tIns : null)}
+      ${kpi('50% prof', conCosto ? tProf : null)}
+      ${kpi('Renta Ummana', conCosto ? tUmm : null)}
+    </div>
+    <div class="s-kpis-sec">
+      <div class="s-kpi"><div class="lbl">Ventas</div><div class="val">${ventas.length}</div></div>
+      ${prepago ? `<div class="s-kpi"><div class="lbl">Compras en el período</div><div class="val" style="color:#a13a3a;">${fmtPesos(comprasTipo.reduce((a,c)=> a + (Number(c.total)||0), 0))}</div></div>` : `<div class="s-kpi"><div class="lbl">Sin pago al proveedor</div><div class="val" style="${sinPagar ? 'color:#b26a00;' : ''}">${sinPagar}</div></div>`}
+    </div>
+    <div class="inf-wrap"><table class="inf-tabla">
+      <colgroup><col><col style="width:80px"><col style="width:120px"><col style="width:120px"><col style="width:110px"><col style="width:120px"></colgroup>
+      <thead><tr><th class="left">Producto</th><th>Ventas</th><th>Ingreso</th><th>Insumos</th><th>50% prof</th><th>Ummana</th></tr></thead>
+      <tbody>${filas.length ? filas.map(r=> `<tr><td class="left">${r.nombre}${r.pend ? ` <span class="pend">(${r.pend} ${prepago ? 'sin costo en Stock' : 'sin pago al prov.'})</span>` : ''}</td><td>${r.n}</td>
+        <td class="monto">${fmtPesos(r.pago)}</td><td class="monto">${r.n > r.pend ? fmtPesos(r.ins) : guion}</td><td class="monto">${r.n > r.pend ? fmtPesos(r.prof) : guion}</td>
+        <td class="monto ${r.umm<0?'neg':''}">${r.n > r.pend ? fmtPesos(r.umm) : guion}</td></tr>`).join('') : '<tr><td colspan="6" class="empty-state">No hay ventas en estas fechas.</td></tr>'}</tbody>
+      ${filas.length ? `<tfoot><tr><td class="left">TOTALES</td><td>${ventas.length}</td><td class="monto">${fmtPesos(tPago)}</td><td class="monto">${conCosto ? fmtPesos(tIns) : guion}</td><td class="monto">${conCosto ? fmtPesos(tProf) : guion}</td><td class="monto">${conCosto ? fmtPesos(tUmm) : guion}</td></tr></tfoot>` : ''}
+    </table></div>`;
+}
