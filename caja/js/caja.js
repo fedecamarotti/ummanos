@@ -1595,7 +1595,11 @@ function prRecalc(){
     ? `Subtotal ${fmtMonto(d.sub, prMon)}${d.adm ? ` · Costo administrativo: ${fmtMonto(d.adm, prMon)}` : ''}${d.desc ? ` · ${escHtml(d.descLbl)}: −${fmtMonto(d.desc, prMon)}` : ''}` : '';
   document.getElementById('prTotalInp').placeholder = d.items.length ? Number(d.sugerido).toLocaleString('es-AR') : '0';
 }
+let prEditandoId = null;   // si se abrió desde "Ver / editar", al guardar se actualiza ese presupuesto (no se crea otro)
 function abrirPresupuesto(){
+  prEditandoId = null;
+  document.getElementById('prTitulo').textContent = 'Nuevo presupuesto';
+  document.getElementById('prBtnTxt').textContent = 'Descargar PDF';
   document.getElementById('prFecha').value = hoyISO();
   ['prPac','prProf','prNotas'].forEach(id=> document.getElementById(id).value = '');
   document.getElementById('prDesc').value = '';
@@ -1603,6 +1607,45 @@ function abrirPresupuesto(){
   prAdmQuitado = false; try{ suscribirSuConfig(); }catch(_){}
   document.getElementById('prItems').innerHTML = ''; prAgregarFila(); prSetTotModo(true); prSetMon('$');
   overlayPresupuesto.classList.add('show');
+}
+// Presupuestos: "Ver / editar" abre el armado con todos los datos del presupuesto guardado
+function abrirPresupuestoEditar(pr){
+  abrirPresupuesto();
+  prEditandoId = pr.id;
+  document.getElementById('prTitulo').textContent = 'Presupuesto de ' + (pr.paciente || '');
+  document.getElementById('prBtnTxt').textContent = 'Guardar cambios y descargar PDF';
+  document.getElementById('prPac').value = pr.paciente || '';
+  document.getElementById('prProf').value = pr.profesional || '';
+  document.getElementById('prFecha').value = pr.fechaISO || hoyISO();
+  document.getElementById('prNotas').value = pr.notas || '';
+  prSetMon(pr.moneda || '$');
+  prSetTotModo(!pr.sinTotal);
+  document.getElementById('prItems').innerHTML = '';
+  (pr.items || []).forEach(it=>{
+    prAgregarFila();
+    const f = document.querySelector('#prItems .pr-fila:last-child');
+    const enLista = prConceptosProf().some(c=> c.concepto===mayus(it.det||''));
+    if(!enLista && it.det){   // tratamiento fuera de lista: la fila queda como texto libre
+      const det = f.querySelector('.pr-det'); f.classList.add('libre');
+      det.dataset.acSiempreBak = det.dataset.acSiempre || ''; delete det.dataset.acSiempre; det.setAttribute('data-ac-libre','');
+    }
+    f.querySelector('.pr-det').value = it.det || ''; f.querySelector('.pr-cant').value = it.cant || 1;
+    f.querySelector('.pr-val').value = Number(it.val||0).toLocaleString('es-AR');
+  });
+  if(!(pr.items || []).length) prAgregarFila();
+  // descuento: se busca la opción por porcentaje (sin total) o por nombre
+  const sd = document.getElementById('prDesc');
+  const op = [...sd.options].find(o=>{ const [p, l] = (o.value||'').split('|'); return o.value && ((pr.descuentoPct && Number(p)===Number(pr.descuentoPct)) || (pr.descuentoLbl && l===pr.descuentoLbl)); });
+  if(op) sd.value = op.value;
+  else if(pr.descuentoLbl || pr.descuentoPct){
+    const v = `${pr.descuentoPct||0}|${pr.descuentoLbl||'Descuento'}`;
+    sd.insertAdjacentHTML('beforeend', `<option value="${escHtml(v)}">${escHtml(pr.descuentoLbl||'Descuento')}</option>`); sd.value = v;
+  }
+  prAdmQuitado = prEsSuplementos() && !pr.costoAdm;
+  prRecalc();
+  // si el total se había escrito a mano, se respeta
+  if(!pr.sinTotal && prDatos().sugerido !== pr.total) document.getElementById('prTotalInp').value = Number(pr.total||0).toLocaleString('es-AR');
+  prRecalc();
 }
 ['closePresupuesto','cancelPresupuesto'].forEach(id=> document.getElementById(id).onclick = ()=> overlayPresupuesto.classList.remove('show'));
 // Textos que quedan "congelados" en cada presupuesto guardado: si mañana cambian, los viejos se siguen viendo como se enviaron
@@ -1676,7 +1719,8 @@ document.getElementById('descargarPresupuesto').onclick = async ()=>{
       observaciones: PR_OBSERVACIONES, contacto: UMM_CONTACTO.map(([ic, t])=> ({ic, t}))};
     const {doc, archivo} = await pdfPresupuesto(pr);
     try{
-      await db.collection('presupuestos').add({...pr, creadoPor: currentUser ? currentUser.nombre : '', creadoEn: firebase.firestore.FieldValue.serverTimestamp()});
+      if(prEditandoId) await db.collection('presupuestos').doc(prEditandoId).update({...pr, editadoPor: currentUser ? currentUser.nombre : '', actualizadoEn: firebase.firestore.FieldValue.serverTimestamp()});
+      else await db.collection('presupuestos').add({...pr, creadoPor: currentUser ? currentUser.nombre : '', creadoEn: firebase.firestore.FieldValue.serverTimestamp()});
     }catch(e){ alert('El PDF se generó, pero el presupuesto no se pudo guardar en la ficha del paciente: ' + e.message); }
     mostrarPreviewPDF(doc, archivo);
     overlayPresupuesto.classList.remove('show');

@@ -856,9 +856,7 @@ function renderDerivaciones(){
       <td><div class="ac-wrap"><input type="text" class="dv-prof" data-campo="profDeriva" value="${escHtml(x.profDeriva||'')}" placeholder="—" autocomplete="off"></div></td>
       <td><div class="ac-wrap"><input type="text" class="dv-prof" data-campo="derivaA" value="${escHtml(x.derivaA||'')}" placeholder="—" autocomplete="off"></div></td>
       <td><input type="text" readonly data-campo="proxContacto" data-iso="${x.proxContacto||''}" value="${dvFechaCorta(x.proxContacto)}" placeholder="—" class="cp-fc cp-prox ${dvProxVencido(x) ? 'cp-vencido' : ''}"></td>
-      <td><button type="button" class="pv-ver" title="Ver el presupuesto">Ver</button></td>
       <td>${sw('enviado', !!x.enviado)}</td>
-      <td class="pv-lim ${x.enviado ? 'ok' : (pvSinEnviar(x) ? 'vencido' : '')}" title="${x.enviado ? 'Enviado' : 'Fecha límite para enviarlo'}">${cpFechaCorta(pvLimite(x))}</td>
       <td>${sw('agendado', !!x.agendado)}</td>
       <td><input type="text" readonly data-campo="fechaAgend" data-iso="${x.fechaAgend||''}" value="${dvFechaCorta(x.fechaAgend)}" placeholder="—" class="cp-fc cp-prox ${dvAgendVencida(x) ? 'cp-vencido' : ''}"></td>
       <td><button type="button" class="cp-sw-estado dv-sw3 ${dvEstado(x)}" title="${({ok:'Concretado', cerrado:'Cerrado'})[dvEstado(x)] || 'Abierto'} — izquierda: concretado · medio: abierto · derecha: cerrado"><i></i></button></td>
@@ -2056,7 +2054,6 @@ function renderPv(){
       <td class="pv-fecha" title="Ver el PDF">${cpFechaCorta(x.fechaISO)}</td>
       <td class="left"><span class="pv-pac" title="Abrir la ficha del paciente">${escHtml(x.paciente||'')}</span></td>
       <td><div class="ac-wrap"><input type="text" class="pv-prof" data-campo="profDeriva" value="${escHtml(pvProf(x))}" placeholder="—" autocomplete="off"></div></td>
-      <td><button type="button" class="pv-ver" title="Ver el presupuesto">Ver</button></td>
       <td>${sw('enviado', !!x.enviado)}</td>
       <td class="pv-lim ${x.enviado ? 'ok' : (pvSinEnviar(x) ? 'vencido' : '')}" title="${x.enviado ? 'Enviado' : 'Fecha límite para enviarlo'}">${cpFechaCorta(pvLimite(x))}</td>
       <td>${sw('agendado', !!x.agendado)}</td>
@@ -2064,6 +2061,7 @@ function renderPv(){
       <td>${sw('realizado', !!x.realizado).replace('class="cp-sw ', pvVencido(x) ? 'class="cp-sw pv-alerta ' : 'class="cp-sw ')}</td>
       <td><button type="button" class="cp-sw-estado ${x.cerrado?'cerrado':''}" title="${x.cerrado?'Cerrado':'Abierto'} (tocá para cambiar)" aria-pressed="${x.cerrado?'true':'false'}"><i></i></button></td>
       <td class="left"><input type="text" class="cp-notas" data-campo="seguimiento" maxlength="120" value="${escHtml(x.seguimiento||'')}"></td>
+      <td><button type="button" class="pv-ver" title="Abrir el presupuesto para verlo, editarlo y descargarlo">Ver / editar</button></td>
       <td><button type="button" class="cp-del" title="Eliminar presupuesto">✕</button></td>
     </tr>`).join('');
 }
@@ -2134,8 +2132,15 @@ pvBody.addEventListener('click', async e=>{
     else alert('Este paciente no está en la base de pacientes.');
     return;
   }
-  // tocar la fecha o "Ver" abre el PDF del presupuesto
-  if(e.target.closest('.pv-fecha, .pv-ver')){
+  // "Ver / editar" abre el armado del presupuesto con todos sus datos
+  const ver = e.target.closest('.pv-ver');
+  if(ver){
+    const pr = (pvLista||[]).find(y=> y.id===ver.closest('tr').dataset.id); if(!pr || !pr.items) return;
+    abrirPresupuestoEditar(pr);
+    return;
+  }
+  // tocar la fecha abre el PDF del presupuesto
+  if(e.target.closest('.pv-fecha')){
     const pr = (pvLista||[]).find(y=> y.id===e.target.closest('tr').dataset.id); if(!pr || !pr.items) return;
     try{ const {doc, archivo} = await pdfPresupuesto(pr); mostrarPreviewPDF(doc, archivo); }
     catch(err){ alert('No se pudo generar el PDF: ' + err.message); }
