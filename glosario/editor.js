@@ -121,7 +121,11 @@
       if(a === 'cerrar') return salir();
       if(a === 'reset'){ if(!cambios || confirm('¿Volver al texto original? Se pierden los cambios.')) cargar(original); return; }
       if(a === 'pdf'){
-        if(!cambios){ window.open(info.url, '_blank', 'noopener'); return; }   // sin cambios: el PDF del glosario
+        if(!cambios){   // sin cambios: se baja el PDF del glosario tal cual
+          try{ const r = await fetch(info.url); if(!r.ok) throw 0; bajar(new Uint8Array(await r.arrayBuffer()), info.archivo); }
+          catch(_){ window.open(info.url, '_blank', 'noopener'); }
+          return;
+        }
         cargando(true);
         try{ bajar(await generarPdf(editado()), info.archivo); }
         catch(err){ alert('No se pudo generar el PDF: ' + err.message); }

@@ -1598,9 +1598,23 @@ body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
  document.querySelectorAll('a[data-pdf]').forEach(a => { const u = glosarioUrls[a.dataset.pdf]; if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener'; } });
  } catch (e) { console.warn('No se pudieron cargar los documentos del glosario', e); }
  }
+ // Descargar: baja el archivo al celular / compu (no lo abre en el visor). El link de Storage es de otro dominio,
+ // así que el atributo "download" no alcanza: se trae el PDF y se guarda con su nombre.
+ async function descargarGlosario(a) {
+ if (a.getAttribute('href') === '#') await cargarLinksGlosario();
+ const url = glosarioUrls[a.dataset.pdf] || a.href; if (!url || url.endsWith('#')) return;
+ try {
+ const r = await fetch(url); if (!r.ok) throw new Error(r.status);
+ const blob = new Blob([await r.blob()], { type: 'application/pdf' });
+ const u = URL.createObjectURL(blob), l = document.createElement('a');
+ l.href = u; l.download = a.dataset.pdf; document.body.appendChild(l); l.click(); l.remove();
+ setTimeout(() => URL.revokeObjectURL(u), 60000);
+ } catch (err) { window.open(url, '_blank', 'noopener'); }
+ }
  document.addEventListener('click', e => {
- const a = e.target.closest('a[data-pdf]');
- if (a && a.getAttribute('href') === '#') { e.preventDefault(); cargarLinksGlosario().then(() => { if (a.getAttribute('href') !== '#') window.open(a.href, '_blank', 'noopener'); }); }
+ const a = e.target.closest('a[data-pdf]'); if (!a) return;
+ if (a.matches('[data-dl], .btn-dl')) { e.preventDefault(); descargarGlosario(a); return; }
+ if (a.getAttribute('href') === '#') { e.preventDefault(); cargarLinksGlosario().then(() => { if (a.getAttribute('href') !== '#') window.open(a.href, '_blank', 'noopener'); }); }
  });
  function showScreen(role) {
  cargarLinksGlosario();
@@ -1815,7 +1829,7 @@ body.gl-on #home-btn, body.gl-on #logout-btn{display:none !important;}
       : (()=>{ // PDFs del glosario: el link sale de Storage (glosarioUrls); mientras no cargó, data-pdf lo resuelve al tocar
           const u = d.pdf ? ((window.glosarioUrls || {})[d.pdf] || '#') : '', dp = d.pdf ? ` data-pdf="${esc(d.pdf)}"` : '';
           const ver = d.pdf ? u : d.ver, dl = d.pdf ? u : d.dl;
-          return `${ver ? `<a href="${esc(ver)}"${dp} target="_blank" rel="noopener">${svg('eye',14)} Ver</a>` : ''}${dl ? `<a class="sol" href="${esc(dl)}"${dp} target="_blank" rel="noopener" title="Descargar">${svg('dl',14)}</a>` : ''}`; })();
+          return `${ver ? `<a href="${esc(ver)}"${dp} target="_blank" rel="noopener">${svg('eye',14)} Ver</a>` : ''}${dl ? `<a class="sol" href="${esc(dl)}"${dp}${d.pdf ? ' data-dl' : ''} target="_blank" rel="noopener" title="Descargar">${svg('dl',14)}</a>` : ''}`; })();
     return `<div class="gl-f" style="animation-delay:${Math.min(i,12)*35}ms"><div class="gl-fi">${svg(d.tipo==='planilla' ? 'sheet' : 'file', 18)}</div><div><div class="gl-ft">${esc(d.t)}</div><div class="gl-fs">${sub}${cat ? ' · ' + esc(cat) : ''}</div></div><div class="gl-fa">${acc}</div></div>`;
   };
   const cantTxt = n=> `${n} ${n===1 ? 'documento' : 'documentos'}`;
@@ -1894,6 +1908,6 @@ body.gl-on #home-btn, body.gl-on #logout-btn{display:none !important;}
 })();
 </script>
 
-<script src="glosario/editor.js?v=5" defer></script>
+<script src="glosario/editor.js?v=6" defer></script>
 </body>
 </html>
