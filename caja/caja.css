@@ -2054,3 +2054,6 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
   .cco-fila{grid-template-columns:1fr 60px 90px 24px;}
   .cco-fila .cco-sub{display:none;}
 }
+/* Stock de Productos: nunca más angosta que sus columnas (si no entra, se desplaza de costado) */
+#cPanelStock .tabla-stock{min-width:960px;}
+#cPanelStock .tabla-stock td.left{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
