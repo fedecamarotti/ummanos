@@ -1266,8 +1266,8 @@ async function crearConceptoFila(btn){
   btn.disabled = true; btn.textContent = "Creando…";
   try{
     const vv = valorConceptoFila(fila);
-    const ords = (CONCEPTOS[profesional]||[]).map(c=> c.orden).filter(o=> o!=null && o < 900);
-    const orden = ords.length ? Math.max(...ords) + 1 : null;   // si el área ya está ordenada, va al final (antes de Salda deuda / Otros)
+    const ords = (CONCEPTOS[profesional]||[]).filter(c=> !/^(salda deuda|otros)$/i.test(c.concepto.trim())).map(c=> c.orden).filter(o=> o!=null && o < 900);
+    const orden = ords.length ? Math.max(...ords) + 0.5 : null;   // si el área ya está ordenada, va al final (antes de Salda deuda / Otros)
     await db.collection('conceptos').add({profesional, concepto: mayus(concepto), codigo, tipo, detObligatorio, ...(orden!=null ? {orden} : {}), ...(vv.valor && !lpEsProducto(profesional) ? vv : {})});
     mostrarNuevoConcepto = false;
   }catch(e){
