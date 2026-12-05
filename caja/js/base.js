@@ -193,7 +193,9 @@ function formatearMiles(input){
 
 // Orden de la Lista de precios: el que puso Fede con las flechas; lo que no tiene orden va después, alfabético
 function ordenListaPrecios(a, b){
-  const oa = a.orden==null ? 1e9 : a.orden, ob = b.orden==null ? 1e9 : b.orden;
+  // sin orden manual: alfabético, y SALDA DEUDA y OTROS siempre al final
+  const def = c => /^salda deuda$/i.test((c.concepto||'').trim()) ? 900 : (/^otros$/i.test((c.concepto||'').trim()) ? 901 : 500);
+  const oa = a.orden==null ? def(a) : a.orden, ob = b.orden==null ? def(b) : b.orden;
   return oa - ob || a.concepto.localeCompare(b.concepto, 'es', {numeric:true, sensitivity:'base'});
 }
 function todosLosNombresDeProfesionales(){
