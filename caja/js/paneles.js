@@ -1157,11 +1157,20 @@ let mostrarNuevoConcepto = false;
 document.getElementById('btnConceptosPanel').onclick = ()=>{
   buscarConceptoInput.value = "";
   mostrarNuevoConcepto = false;
+  lpCambios = {}; lpNuevos = [];
   renderConceptosBusqueda();
   overlayConceptos.classList.add('show');
 };
-document.getElementById('closeConceptos').onclick = ()=> overlayConceptos.classList.remove('show');
-document.getElementById('cerrarConceptos').onclick = ()=> overlayConceptos.classList.remove('show');
+// Salir: si hay cambios sin guardar, se avisa
+async function cerrarListaPrecios(){
+  const n = lpCantCambios();
+  if(n && !await ummConfirm(`Tenés ${n} ${n===1 ? 'cambio' : 'cambios'} sin guardar en la Lista de precios.\n\n¿Salir igual? Se pierden.`, {no:'Volver', si:'Salir sin guardar'})) return;
+  lpCambios = {}; lpNuevos = []; mostrarNuevoConcepto = false;
+  overlayConceptos.classList.remove('show');
+}
+document.getElementById('closeConceptos').onclick = cerrarListaPrecios;
+document.getElementById('cerrarConceptos').onclick = cerrarListaPrecios;
+window.addEventListener('beforeunload', e=>{ if(overlayConceptos.classList.contains('show') && lpCantCambios()){ e.preventDefault(); e.returnValue = ''; } });
 document.getElementById('btnNuevoConcepto').onclick = ()=>{
   mostrarNuevoConcepto = !mostrarNuevoConcepto;
   renderConceptosBusqueda();
@@ -1178,11 +1187,16 @@ function todosLosConceptos(){
 
 // ---- Lista de precios: áreas a la izquierda, sus tratamientos a la derecha (orden manual con flechas) ----
 let lpArea = null;
+let lpCambios = {};   // ediciones sin guardar: { idConcepto: {concepto, tipo, detObligatorio, valorMoneda, valor} }
+let lpNuevos = [];    // ítems nuevos sin guardar: [{tmp, profesional, concepto, tipo, detObligatorio, valorMoneda, valor}]
+const lpCantCambios = ()=> Object.keys(lpCambios).length + lpNuevos.filter(n=> (n.concepto||'').trim()).length;
 const lpEsProducto = prof => typeof esProfCremas==='function' && esProfCremas(prof);   // precio de productos: se edita en Productos › Stock
 function filaConceptoHTML(c, esNueva, pos, total){
   const prod = lpEsProducto(c.profesional);
+  const sucio = !esNueva && !!lpCambios[c.id];
+  c = {...c, ...(esNueva ? {} : (lpCambios[c.id] || {}))};
   return `
-    <div class="fila-editable lp-fila" data-id="${c.id||''}" data-profesional-original="${escAttr(c.profesional||'')}" data-concepto-original="${escAttr(c.concepto||'')}" data-codigo="${escAttr(c.codigo||'')}">
+    <div class="fila-editable lp-fila ${sucio ? 'sucio' : ''} ${esNueva ? 'nuevo' : ''}" data-id="${c.id||''}" data-tmp="${c.tmp||''}" data-profesional-original="${escAttr(c.profesional||'')}" data-concepto-original="${escAttr(c.concepto||'')}" data-codigo="${escAttr(c.codigo||'')}">
       <input type="hidden" class="cc-profesional" value="${escAttr(c.profesional||'')}">
       ${esNueva ? '<span class="lp-mov"></span>' : `<span class="lp-mov">
         <button type="button" class="lp-up" data-mover="${c.id}" data-dir="-1" title="Subir" ${pos===0?'disabled':''}>▲</button>
@@ -1197,8 +1211,7 @@ function filaConceptoHTML(c, esNueva, pos, total){
         <select class="cc-mon" ${prod?'disabled':''}><option value="$" ${c.valorMoneda!=='USD'?'selected':''}>$</option><option value="USD" ${c.valorMoneda==='USD'?'selected':''}>USD</option></select>
         <input type="text" class="cc-valor" inputmode="numeric" ${prod?'disabled':''} value="${c.valor ? Number(c.valor).toLocaleString('es-AR') : ''}" placeholder="${prod ? 'en Stock' : 'Precio'}" oninput="formatearInputMonto(this)">
       </span>
-      <button class="btn-guardar-fila" onclick="${esNueva ? 'crearConceptoFila(this)' : 'guardarConceptoFila(this)'}">${esNueva ? "Crear" : "Guardar"}</button>
-      ${esNueva ? `<button class="btn-eliminar-fila" onclick="mostrarNuevoConcepto=false;renderConceptosBusqueda()" title="Cancelar">✕</button>` : `<button class="btn-eliminar-fila" onclick="eliminarConceptoFila(this)" title="Eliminar">✕</button>`}
+      ${esNueva ? `<button class="btn-eliminar-fila" data-quitar-nuevo="${c.tmp}" title="Quitar">✕</button>` : `<button class="btn-eliminar-fila" onclick="eliminarConceptoFila(this)" title="Eliminar">✕</button>`}
     </div>`;
 }
 
@@ -1213,10 +1226,12 @@ function renderConceptosBusqueda(){
   const areaCoincide = !q || normBusqueda(lpArea).includes(q);
   const lista = items(lpArea).map(c=> ({...c, profesional: lpArea}));
   const vis = areaCoincide ? lista : lista.filter(coincide);
-  const nueva = mostrarNuevoConcepto ? filaConceptoHTML({profesional: lpArea, tipo:'ingreso'}, true) : '';
+  if(mostrarNuevoConcepto){ lpNuevos.push({tmp: 'n' + Date.now(), profesional: lpArea, concepto: '', tipo: 'ingreso', detObligatorio: false, valorMoneda: '$', valor: null}); mostrarNuevoConcepto = false; }
+  const nueva = lpNuevos.filter(n=> n.profesional===lpArea).map(n=> filaConceptoHTML(n, true)).join('');
   const ventas = lista.filter(c=> c.tipo!=='egreso').length;
   cont.innerHTML = `<div class="lp">
-    <div class="lp-areas">${areas.map(a=> `<button type="button" class="lp-area ${a===lpArea?'on':''}" data-area="${escAttr(a)}"><span class="lp-an">${a}</span><span class="lp-n">${(CONCEPTOS[a]||[]).length}</span></button>`).join('')}</div>
+    <div class="lp-areas">${areas.map(a=>{ const pend = (CONCEPTOS[a]||[]).some(c=> lpCambios[c.id]) || lpNuevos.some(n=> n.profesional===a && (n.concepto||'').trim());
+      return `<button type="button" class="lp-area ${a===lpArea?'on':''}" data-area="${escAttr(a)}"><span class="lp-an">${a}</span>${pend ? '<span class="lp-pend" title="Cambios sin guardar"></span>' : ''}<span class="lp-n">${(CONCEPTOS[a]||[]).length}</span></button>`; }).join('')}</div>
     <div class="lp-items">
       <div class="lp-head"><div><div class="lp-tit">${lpArea}</div><div class="lp-sub">${lista.length} ${lista.length===1?'ítem':'ítems'}${ventas!==lista.length ? ` · ${lista.length-ventas} de egreso` : ''}${lpEsProducto(lpArea) ? ' · precios desde Productos › Stock' : ''}</div></div>
         <button type="button" class="btn lp-add" id="lpAgregar">＋ Agregar</button></div>
@@ -1224,10 +1239,69 @@ function renderConceptosBusqueda(){
       ${vis.length ? vis.map(c=> filaConceptoHTML(c, false, lista.indexOf(c), lista.length)).join('') : (nueva ? '' : '<div class="empty-state">Esta área todavía no tiene ítems. Tocá “Agregar”.</div>')}
     </div></div>`;
   cont.querySelectorAll('.lp-area').forEach(b=> b.onclick = ()=>{ lpArea = b.dataset.area; mostrarNuevoConcepto = false; renderConceptosBusqueda(); cont.querySelector('.lp-items').scrollTop = 0; });
-  document.getElementById('lpAgregar').onclick = ()=>{ mostrarNuevoConcepto = true; renderConceptosBusqueda(); const n = cont.querySelector('.lp-items .lp-nom'); if(n) n.focus(); };
+  document.getElementById('lpAgregar').onclick = ()=>{ mostrarNuevoConcepto = true; renderConceptosBusqueda(); const n = cont.querySelector('.lp-items .lp-fila.nuevo .lp-nom'); if(n) n.focus(); };
+  cont.querySelectorAll('[data-quitar-nuevo]').forEach(b=> b.onclick = ()=>{ lpNuevos = lpNuevos.filter(n=> n.tmp!==b.dataset.quitarNuevo); renderConceptosBusqueda(); });
+  // cada cambio queda pendiente hasta tocar "Guardar cambios"
+  cont.querySelectorAll('.lp-items .lp-fila').forEach(f=>{
+    const leer = ()=>{
+      const v = {concepto: f.querySelector('.cc-concepto').value, tipo: f.querySelector('.cc-tipo').value, detObligatorio: f.querySelector('.cc-det').checked,
+        valorMoneda: f.querySelector('.cc-mon').value==='USD' ? 'USD' : '$', valor: Number(f.querySelector('.cc-valor').value.replace(/\D/g,'')) || null};
+      if(f.dataset.tmp){ const n = lpNuevos.find(x=> x.tmp===f.dataset.tmp); if(n) Object.assign(n, v); }
+      else {
+        const o = (CONCEPTOS[lpArea]||[]).find(c=> c.id===f.dataset.id); if(!o) return;
+        const igual = v.concepto.trim()===o.concepto && v.tipo===(o.tipo||'ingreso') && v.detObligatorio===!!o.detObligatorio
+          && (lpEsProducto(lpArea) || ((v.valor||null)===(o.valor||null) && (!v.valor || v.valorMoneda===(o.valorMoneda||'$'))));
+        if(igual) delete lpCambios[o.id]; else lpCambios[o.id] = v;
+        f.classList.toggle('sucio', !igual);
+      }
+      lpBarra();
+    };
+    f.querySelectorAll('input, select').forEach(el=>{ el.addEventListener('input', leer); el.addEventListener('change', leer); });
+  });
+  lpBarra();
   cont.querySelectorAll('[data-mover]').forEach(b=> b.onclick = ()=> moverConcepto(b.dataset.mover, Number(b.dataset.dir)));
   const sel = cont.querySelector('.lp-area.on'); if(sel && sel.scrollIntoView && !renderConceptosBusqueda._vista){ renderConceptosBusqueda._vista = true; sel.scrollIntoView({block:'nearest'}); }
 }
+function lpBarra(){
+  const n = lpCantCambios(), b = document.getElementById('lpGuardar');
+  if(!b) return;
+  b.disabled = !n;
+  b.textContent = n ? `Guardar cambios (${n})` : 'Guardar cambios';
+  b.classList.toggle('hay', !!n);
+  document.querySelectorAll('.lp-area').forEach(el=>{
+    const a = el.dataset.area, pend = (CONCEPTOS[a]||[]).some(c=> lpCambios[c.id]) || lpNuevos.some(x=> x.profesional===a && (x.concepto||'').trim());
+    let d = el.querySelector('.lp-pend');
+    if(pend && !d){ d = document.createElement('span'); d.className = 'lp-pend'; d.title = 'Cambios sin guardar'; el.insertBefore(d, el.querySelector('.lp-n')); }
+    if(!pend && d) d.remove();
+  });
+}
+async function guardarListaPrecios(){
+  const nuevos = lpNuevos.filter(n=> (n.concepto||'').trim());
+  const cambios = Object.entries(lpCambios);
+  if(!nuevos.length && !cambios.length) return;
+  if(cambios.some(([,v])=> !v.concepto.trim())){ alert('Hay un ítem con el nombre vacío. Escribile un nombre antes de guardar.'); return; }
+  const b = document.getElementById('lpGuardar'); b.disabled = true; b.textContent = 'Guardando…';
+  pausaRenderPaneles++;
+  try{
+    const lote = db.batch();
+    cambios.forEach(([id, v])=>{
+      const prof = Object.keys(CONCEPTOS).find(p=> (CONCEPTOS[p]||[]).some(c=> c.id===id)) || '';
+      const precio = lpEsProducto(prof) ? {} : {valor: v.valor || firebase.firestore.FieldValue.delete(), valorMoneda: v.valor ? v.valorMoneda : firebase.firestore.FieldValue.delete()};
+      lote.update(db.collection('conceptos').doc(id), {concepto: v.concepto.trim(), tipo: v.tipo, detObligatorio: v.detObligatorio, ...precio});
+    });
+    nuevos.forEach(n=>{
+      const ords = (CONCEPTOS[n.profesional]||[]).filter(c=> !/^(salda deuda|otros)$/i.test(c.concepto.trim())).map(c=> c.orden).filter(o=> o!=null && o < 900);
+      const orden = ords.length ? Math.max(...ords) + 0.5 : null;   // si el área ya está ordenada, va al final (antes de Salda deuda / Otros)
+      lote.set(db.collection('conceptos').doc(), {profesional: n.profesional, concepto: mayus(n.concepto.trim()), codigo: '', tipo: n.tipo, detObligatorio: n.detObligatorio,
+        ...(orden!=null ? {orden} : {}), ...(n.valor && !lpEsProducto(n.profesional) ? {valor: n.valor, valorMoneda: n.valorMoneda} : {})});
+    });
+    await lote.commit();
+    lpCambios = {}; lpNuevos = [];
+  }catch(e){ alert('No se pudieron guardar los cambios: ' + e.message); }
+  pausaRenderPaneles--;
+  renderConceptosBusqueda();
+}
+document.getElementById('lpGuardar').onclick = guardarListaPrecios;
 // Subir / bajar: se guarda el orden de toda el área (así queda fijo para todos)
 async function moverConcepto(id, dir){
   const lista = (CONCEPTOS[lpArea] || []).slice().sort(ordenListaPrecios);
