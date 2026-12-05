@@ -191,6 +191,11 @@ function formatearMiles(input){
   input.value = raw ? Number(raw).toLocaleString('es-AR') : "";
 }
 
+// Orden de la Lista de precios: el que puso Fede con las flechas; lo que no tiene orden va después, alfabético
+function ordenListaPrecios(a, b){
+  const oa = a.orden==null ? 1e9 : a.orden, ob = b.orden==null ? 1e9 : b.orden;
+  return oa - ob || a.concepto.localeCompare(b.concepto, 'es', {numeric:true, sensitivity:'base'});
+}
 function todosLosNombresDeProfesionales(){
   const set = new Set(Object.keys(CONCEPTOS));
   profesionalesFullList.forEach(p=> set.add(p.nombre));
@@ -678,10 +683,11 @@ function iniciarListeners(){
     snap.docs.forEach(d=>{
       const c = d.data();
       if(!CONCEPTOS[c.profesional]) CONCEPTOS[c.profesional] = [];
-      CONCEPTOS[c.profesional].push({id: d.id, concepto: c.concepto, codigo: c.codigo||"", tipo: c.tipo||"ingreso", detObligatorio: !!c.detObligatorio, valor: c.valor!=null ? Number(c.valor) : null, valorMoneda: c.valorMoneda==='USD' ? 'USD' : '$', oculto: !!c.oculto});
+      CONCEPTOS[c.profesional].push({id: d.id, concepto: c.concepto, codigo: c.codigo||"", tipo: c.tipo||"ingreso", detObligatorio: !!c.detObligatorio, valor: c.valor!=null ? Number(c.valor) : null, valorMoneda: c.valorMoneda==='USD' ? 'USD' : '$', oculto: !!c.oculto, orden: c.orden!=null ? Number(c.orden) : null});
       CODIGO_POR_CONCEPTO[c.profesional+"||"+c.concepto] = c.codigo||"";
       TIPO_POR_CONCEPTO[c.profesional+"||"+c.concepto] = c.tipo||"ingreso";
     });
+    Object.values(CONCEPTOS).forEach(l=> l.sort(ordenListaPrecios));   // orden de la Lista de precios (manual; si no, alfabético)
     poblarProfesionalesUI();
     actualizarCampoPacienteSegunTipo();
     renderTabla();

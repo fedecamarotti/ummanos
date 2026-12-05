@@ -1015,6 +1015,7 @@ async function crearProfesionalFila(btn){
   btn.disabled = true; btn.textContent = "Creando…";
   try{
     await db.collection('profesionales').add({nombre, telefono});
+    await asegurarSaldaYOtros(nombre);
     mostrarNuevoProfesional = false;
   }catch(e){
     alert("No se pudo crear: " + e.message);
@@ -1175,36 +1176,78 @@ function todosLosConceptos(){
   return lista.sort((a,b)=> a.profesional.localeCompare(b.profesional,'es') || a.concepto.localeCompare(b.concepto,'es',{numeric:true, sensitivity:'base'}));
 }
 
-function filaConceptoHTML(c, esNueva){
-  const opcionesProf = todosLosNombresDeProfesionales();
+// ---- Lista de precios: áreas a la izquierda, sus tratamientos a la derecha (orden manual con flechas) ----
+let lpArea = null;
+const lpEsProducto = prof => typeof esProfCremas==='function' && esProfCremas(prof);   // precio de productos: se edita en Productos › Stock
+function filaConceptoHTML(c, esNueva, pos, total){
+  const prod = lpEsProducto(c.profesional);
   return `
-    <div class="fila-editable" data-profesional-original="${c.profesional||''}" data-concepto-original="${c.concepto||''}" data-codigo="${escAttr(c.codigo||'')}">
-      <select class="col-chico cc-profesional">
-        ${opcionesProf.map(p=>`<option value="${p}" ${p===c.profesional?'selected':''}>${p}</option>`).join('')}
-      </select>
-      <input type="text" class="col cc-concepto" value="${c.concepto||""}" placeholder="Concepto">
-      <select class="col-chico cc-tipo">
+    <div class="fila-editable lp-fila" data-id="${c.id||''}" data-profesional-original="${escAttr(c.profesional||'')}" data-concepto-original="${escAttr(c.concepto||'')}" data-codigo="${escAttr(c.codigo||'')}">
+      <input type="hidden" class="cc-profesional" value="${escAttr(c.profesional||'')}">
+      ${esNueva ? '<span class="lp-mov"></span>' : `<span class="lp-mov">
+        <button type="button" class="lp-up" data-mover="${c.id}" data-dir="-1" title="Subir" ${pos===0?'disabled':''}>▲</button>
+        <button type="button" class="lp-down" data-mover="${c.id}" data-dir="1" title="Bajar" ${pos===total-1?'disabled':''}>▼</button></span>`}
+      <input type="text" class="cc-concepto lp-nom" value="${escAttr(c.concepto||'')}" placeholder="Nombre del tratamiento">
+      <select class="cc-tipo lp-tipo" title="Ingreso o egreso">
         <option value="ingreso" ${c.tipo!=='egreso'?'selected':''}>Ingreso</option>
         <option value="egreso" ${c.tipo==='egreso'?'selected':''}>Egreso</option>
       </select>
-      <label class="cc-det-lbl" title="Si está marcado, no se puede guardar un movimiento de este concepto sin detalle"><input type="checkbox" class="cc-det" ${c.detObligatorio?'checked':''}> Det.</label>
-      <select class="cc-mon" title="Moneda del valor sugerido"><option value="$" ${c.valorMoneda!=='USD'?'selected':''}>$</option><option value="USD" ${c.valorMoneda==='USD'?'selected':''}>USD</option></select>
-      <input type="text" class="cc-valor" inputmode="numeric" value="${c.valor ? Number(c.valor).toLocaleString('es-AR') : ''}" placeholder="Valor" title="Valor sugerido para los movimientos" oninput="formatearInputMonto(this)">
+      <label class="cc-det-lbl" title="Si está marcado, no se puede guardar un movimiento sin detalle"><input type="checkbox" class="cc-det" ${c.detObligatorio?'checked':''}> Det.</label>
+      <span class="lp-precio" ${prod ? 'title="El precio de los productos se cambia en Productos › Stock"' : ''}>
+        <select class="cc-mon" ${prod?'disabled':''}><option value="$" ${c.valorMoneda!=='USD'?'selected':''}>$</option><option value="USD" ${c.valorMoneda==='USD'?'selected':''}>USD</option></select>
+        <input type="text" class="cc-valor" inputmode="numeric" ${prod?'disabled':''} value="${c.valor ? Number(c.valor).toLocaleString('es-AR') : ''}" placeholder="${prod ? 'en Stock' : 'Precio'}" oninput="formatearInputMonto(this)">
+      </span>
       <button class="btn-guardar-fila" onclick="${esNueva ? 'crearConceptoFila(this)' : 'guardarConceptoFila(this)'}">${esNueva ? "Crear" : "Guardar"}</button>
-      ${esNueva ? "" : `<button class="btn-eliminar-fila" onclick="eliminarConceptoFila(this)" title="Eliminar">✕</button>`}
-    </div>
-  `;
+      ${esNueva ? `<button class="btn-eliminar-fila" onclick="mostrarNuevoConcepto=false;renderConceptosBusqueda()" title="Cancelar">✕</button>` : `<button class="btn-eliminar-fila" onclick="eliminarConceptoFila(this)" title="Eliminar">✕</button>`}
+    </div>`;
 }
 
 function renderConceptosBusqueda(){
   const q = normBusqueda(buscarConceptoInput.value.trim());
   const cont = document.getElementById('conceptosScroll');
-  const lista = todosLosConceptos().filter(c=> !q ||
-    normBusqueda(c.profesional).includes(q) || normBusqueda(c.concepto).includes(q) || normBusqueda(c.codigo||"").includes(q)
-  );
-  const nuevaFila = mostrarNuevoConcepto ? filaConceptoHTML({profesional: todosLosNombresDeProfesionales()[0]||""}, true) : "";
-  if(!lista.length && !nuevaFila){ cont.innerHTML = '<div class="empty-state">No encontré conceptos con esa búsqueda.</div>'; return; }
-  cont.innerHTML = nuevaFila + lista.map(c=> filaConceptoHTML(c, false)).join('');
+  const items = prof => (CONCEPTOS[prof] || []).slice().sort(ordenListaPrecios);
+  const coincide = c => !q || normBusqueda(c.concepto).includes(q) || normBusqueda(c.codigo||'').includes(q);
+  const areas = todosLosNombresDeProfesionales().filter(a=> !q || normBusqueda(a).includes(q) || items(a).some(coincide));
+  if(!areas.length){ cont.innerHTML = '<div class="empty-state">No encontré nada con esa búsqueda.</div>'; return; }
+  if(!lpArea || !areas.includes(lpArea)) lpArea = areas[0];
+  const areaCoincide = !q || normBusqueda(lpArea).includes(q);
+  const lista = items(lpArea).map(c=> ({...c, profesional: lpArea}));
+  const vis = areaCoincide ? lista : lista.filter(coincide);
+  const nueva = mostrarNuevoConcepto ? filaConceptoHTML({profesional: lpArea, tipo:'ingreso'}, true) : '';
+  const ventas = lista.filter(c=> c.tipo!=='egreso').length;
+  cont.innerHTML = `<div class="lp">
+    <div class="lp-areas">${areas.map(a=> `<button type="button" class="lp-area ${a===lpArea?'on':''}" data-area="${escAttr(a)}"><span class="lp-an">${a}</span><span class="lp-n">${(CONCEPTOS[a]||[]).length}</span></button>`).join('')}</div>
+    <div class="lp-items">
+      <div class="lp-head"><div><div class="lp-tit">${lpArea}</div><div class="lp-sub">${lista.length} ${lista.length===1?'ítem':'ítems'}${ventas!==lista.length ? ` · ${lista.length-ventas} de egreso` : ''}${lpEsProducto(lpArea) ? ' · precios desde Productos › Stock' : ''}</div></div>
+        <button type="button" class="btn lp-add" id="lpAgregar">＋ Agregar</button></div>
+      ${nueva}
+      ${vis.length ? vis.map(c=> filaConceptoHTML(c, false, lista.indexOf(c), lista.length)).join('') : (nueva ? '' : '<div class="empty-state">Esta área todavía no tiene ítems. Tocá “Agregar”.</div>')}
+    </div></div>`;
+  cont.querySelectorAll('.lp-area').forEach(b=> b.onclick = ()=>{ lpArea = b.dataset.area; mostrarNuevoConcepto = false; renderConceptosBusqueda(); cont.querySelector('.lp-items').scrollTop = 0; });
+  document.getElementById('lpAgregar').onclick = ()=>{ mostrarNuevoConcepto = true; renderConceptosBusqueda(); const n = cont.querySelector('.lp-items .lp-nom'); if(n) n.focus(); };
+  cont.querySelectorAll('[data-mover]').forEach(b=> b.onclick = ()=> moverConcepto(b.dataset.mover, Number(b.dataset.dir)));
+  const sel = cont.querySelector('.lp-area.on'); if(sel && sel.scrollIntoView && !renderConceptosBusqueda._vista){ renderConceptosBusqueda._vista = true; sel.scrollIntoView({block:'nearest'}); }
+}
+// Subir / bajar: se guarda el orden de toda el área (así queda fijo para todos)
+async function moverConcepto(id, dir){
+  const lista = (CONCEPTOS[lpArea] || []).slice().sort(ordenListaPrecios);
+  const i = lista.findIndex(c=> c.id===id), j = i + dir;
+  if(i<0 || j<0 || j>=lista.length) return;
+  [lista[i], lista[j]] = [lista[j], lista[i]];
+  try{
+    const lote = db.batch();
+    lista.forEach((c, k)=>{ if(c.orden!==k){ lote.update(db.collection('conceptos').doc(c.id), {orden: k}); c.orden = k; } });
+    await lote.commit();
+    CONCEPTOS[lpArea] = lista;
+    renderConceptosBusqueda();
+  }catch(e){ alert('No se pudo cambiar el orden: ' + e.message); }
+}
+// Todas las áreas tienen SALDA DEUDA y OTROS, con detalle obligatorio
+async function asegurarSaldaYOtros(prof){
+  const l = CONCEPTOS[prof] || [];
+  for(const nom of ['SALDA DEUDA', 'OTROS']){
+    if(!l.some(c=> mayus(c.concepto)===nom)) await db.collection('conceptos').add({profesional: prof, concepto: nom, codigo: '', tipo: 'ingreso', detObligatorio: true, orden: 900 + (nom==='OTROS' ? 1 : 0)});
+  }
 }
 
 function valorConceptoFila(fila){
@@ -1223,7 +1266,9 @@ async function crearConceptoFila(btn){
   btn.disabled = true; btn.textContent = "Creando…";
   try{
     const vv = valorConceptoFila(fila);
-    await db.collection('conceptos').add({profesional, concepto, codigo, tipo, detObligatorio, ...(vv.valor ? vv : {})});
+    const ords = (CONCEPTOS[profesional]||[]).map(c=> c.orden).filter(o=> o!=null && o < 900);
+    const orden = ords.length ? Math.max(...ords) + 1 : null;   // si el área ya está ordenada, va al final (antes de Salda deuda / Otros)
+    await db.collection('conceptos').add({profesional, concepto: mayus(concepto), codigo, tipo, detObligatorio, ...(orden!=null ? {orden} : {}), ...(vv.valor && !lpEsProducto(profesional) ? vv : {})});
     mostrarNuevoConcepto = false;
   }catch(e){
     alert("No se pudo crear: " + e.message);
@@ -1251,8 +1296,8 @@ async function guardarConceptoFila(btn){
       .limit(1).get();
     if(snap.empty){ throw new Error("No encontré el concepto original en la base."); }
     const vv = valorConceptoFila(fila);
-    await snap.docs[0].ref.update({profesional, concepto, codigo, tipo, detObligatorio,
-      valor: vv.valor || firebase.firestore.FieldValue.delete(), valorMoneda: vv.valor ? vv.valorMoneda : firebase.firestore.FieldValue.delete()});
+    const precio = lpEsProducto(profesional) ? {} : {valor: vv.valor || firebase.firestore.FieldValue.delete(), valorMoneda: vv.valor ? vv.valorMoneda : firebase.firestore.FieldValue.delete()};
+    await snap.docs[0].ref.update({profesional, concepto, codigo, tipo, detObligatorio, ...precio});
     fila.dataset.profesionalOriginal = profesional;
     fila.dataset.conceptoOriginal = concepto;
     btn.textContent = "¡Guardado!";

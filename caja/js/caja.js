@@ -664,7 +664,7 @@ function leerPagosForm(){
 
 function ordenarConceptos(profesional, opts){
   const copia = opts.slice();
-  copia.sort((a,b)=> a.concepto.localeCompare(b.concepto, 'es', {numeric:true, sensitivity:'base'}));   // orden alfabético
+  copia.sort(ordenListaPrecios);   // el orden de la Lista de precios (consultas primero, etc.)
   return copia;
 }
 
@@ -733,7 +733,7 @@ function actualizarSoloConceptos(){
   }
   if(movTipo==='ingreso' && esProfCremas(selProfesional.value||'') && stockFormListo){
     const actual = modo==='editar' ? selConcepto.value : null;   // al editar, se mantiene el que ya tenía
-    opts = opts.filter(c=> c.concepto===actual || /salda deuda/i.test(c.concepto) || (stockProducto(claveConceptoCrema(selProfesional.value, c)) || 0) > 0);
+    opts = opts.filter(c=> c.concepto===actual || /salda deuda|^otros$/i.test(c.concepto) || (stockProducto(claveConceptoCrema(selProfesional.value, c)) || 0) > 0);
   }
   actualizarIndicaVisible();
   if(opts.length){
@@ -1521,7 +1521,7 @@ function prConceptosProf(){
   const prof = mayus(document.getElementById('prProf').value.trim());
   const vistos = new Set();
   return (CONCEPTOS[prof] || []).filter(c=> (c.tipo||'ingreso')!=='egreso' && !c.oculto && !vistos.has(c.concepto) && vistos.add(c.concepto))
-    .sort((a,b)=> a.concepto.localeCompare(b.concepto,'es',{numeric:true}));
+    .sort(ordenListaPrecios);
 }
 function prAgregarFila(){
   const d = document.createElement('div'); d.className = 'pr-fila';

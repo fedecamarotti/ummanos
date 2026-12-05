@@ -768,7 +768,8 @@ let cremasOcultos = [];   // productos eliminados del stock de cremas (cremas/_s
 function productosCremas(){
   const porClave = {};
   Object.keys(CONCEPTOS).filter(esProfCremas).forEach(prof=>
-    CONCEPTOS[prof].forEach(c=>{ const k = mayus((c.codigo||'').trim()) || mayus(c.concepto); if(k) porClave[k] = {clave:k, codigo:c.codigo||'', nombre:c.concepto, prof}; }));
+    CONCEPTOS[prof].forEach(c=>{ if(/^(salda deuda|otros)$/i.test((c.concepto||'').trim())) return;   // no son productos
+      const k = mayus((c.codigo||'').trim()) || mayus(c.concepto); if(k) porClave[k] = {clave:k, codigo:c.codigo||'', nombre:c.concepto, prof}; }));
   Object.keys(cremasStock).forEach(k=>{ if(!porClave[k]) porClave[k] = {clave:k, codigo:k, nombre:'', prof:''}; });
   const ocultos = new Set(cremasOcultos);
   return Object.values(porClave).filter(p=> !ocultos.has(p.clave))
