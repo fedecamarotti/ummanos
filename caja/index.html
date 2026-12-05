@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612042018">
+<link rel="manifest" href="/manifest.webmanifest?v=202612042138">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612042018">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612042138">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +37,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612042018">
+<link rel="stylesheet" href="caja.css?v=202612042138">
 </head>
 <body>
 <div id="ummLoader" aria-hidden="true"><div class="ul-logo"><img class="ul-base" src="images/logo.png" alt=""><img class="ul-fill" src="images/logo.png" alt=""></div></div>
@@ -659,7 +659,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
           <button class="btn col-hidden" id="btnCajas"><span class="side-icon"><i data-ico="cajas"></i></span> Cajas</button>
           <button class="btn" id="btnPacientes"><span class="side-icon"><i data-ico="pacientes"></i></span> Pacientes</button>
           <button class="btn col-hidden" id="btnProfesionalesPanel"><span class="side-icon"><i data-ico="profesionales"></i></span> Profesionales/Áreas</button>
-          <button class="btn col-hidden" id="btnConceptosPanel"><span class="side-icon"><i data-ico="conceptos"></i></span> Conceptos</button>
+          <button class="btn col-hidden" id="btnConceptosPanel"><span class="side-icon"><i data-ico="conceptos"></i></span> Lista de precios</button>
           <button class="btn col-hidden" id="btnDescuentosPanel"><span class="side-icon"><i data-ico="porcentaje"></i></span> Descuentos</button>
           <button class="btn col-hidden" id="btnProveedoresPanel"><span class="side-icon"><i data-ico="proveedores"></i></span> Proveedores</button>
           <button class="btn btn-deudores" id="btnDeudores"><span class="side-icon"><i data-ico="deudores"></i></span> Deudores <span class="badge-count col-hidden" id="deudoresCount">0</span></button>
@@ -2009,7 +2009,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
   <div class="modal" style="max-width:900px;">
     <button class="close-x" id="closeProfesionalesPanel">✕</button>
     <h2>Profesionales / Área</h2>
-    <div class="modal-sub">Orden alfabético — nombres de profesionales/área. El tipo ingreso/egreso ahora se define por concepto, en el panel de Conceptos.</div>
+    <div class="modal-sub">Orden alfabético — nombres de profesionales/área. El tipo ingreso/egreso ahora se define por concepto, en la Lista de precios.</div>
     <div class="lista-toolbar">
       <input type="text" id="buscarProfesionalInput" placeholder="Buscar profesional/área…" autocomplete="off">
       <button class="addbtn" id="btnNuevoProfesional" title="Agregar profesional/área">+</button>
@@ -2031,11 +2031,11 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <div class="overlay" id="overlayConceptos">
   <div class="modal" style="max-width:1000px;">
     <button class="close-x" id="closeConceptos">✕</button>
-    <h2>Conceptos</h2>
-    <div class="modal-sub">Escribí para buscar por área o concepto. Definí acá si cada uno es ingreso o egreso — todo lo que no toques queda como Ingreso.</div>
+    <h2>Lista de precios</h2>
+    <div class="modal-sub">Escribí para buscar por área o tratamiento. Definí acá si cada uno es ingreso o egreso — todo lo que no toques queda como Ingreso.</div>
     <div class="lista-toolbar">
       <input type="text" id="buscarConceptoInput" placeholder="Buscar…" autocomplete="off">
-      <button class="addbtn" id="btnNuevoConcepto" title="Agregar concepto">+</button>
+      <button class="addbtn" id="btnNuevoConcepto" title="Agregar a la lista de precios">+</button>
     </div>
     <div class="lista-rows" id="conceptosScroll"></div>
     <div class="modal-sub" id="importarConceptosInfo" style="margin:10px 0 0;"></div>
@@ -2096,7 +2096,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
     </div>
 
     <div class="subcard">
-      <h3>Profesionales / Conceptos</h3>
+      <h3>Profesionales / Lista de precios</h3>
       <p style="font-size:11px;color:var(--muted);margin:0 0 10px;">
         Columnas: <code>Profesional, Concepto, Codigo</code><br>
         (una fila por cada tratamiento o pack; para gastos, usá "GASTOS" como Profesional)
@@ -2171,13 +2171,13 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612042018"></script>
-<script src="js/caja.js?v=202612042018"></script>
-<script src="js/sueros.js?v=202612042018"></script>
-<script src="js/cremas.js?v=202612042018"></script>
-<script src="js/paneles.js?v=202612042018"></script>
-<script src="js/pedidos.js?v=202612042018"></script>
-<script src="js/liquidaciones.js?v=202612042018"></script>
-<script src="js/extras.js?v=202612042018"></script>
+<script src="js/base.js?v=202612042138"></script>
+<script src="js/caja.js?v=202612042138"></script>
+<script src="js/sueros.js?v=202612042138"></script>
+<script src="js/cremas.js?v=202612042138"></script>
+<script src="js/paneles.js?v=202612042138"></script>
+<script src="js/pedidos.js?v=202612042138"></script>
+<script src="js/liquidaciones.js?v=202612042138"></script>
+<script src="js/extras.js?v=202612042138"></script>
 </body>
 </html>

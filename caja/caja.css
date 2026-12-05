@@ -2057,3 +2057,7 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 /* Stock de Productos: nunca más angosta que sus columnas (si no entra, se desplaza de costado) */
 #cPanelStock .tabla-stock{min-width:960px;}
 #cPanelStock .tabla-stock td.left{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* Productos: recordatorio de ventas sin pagar al proveedor */
+.c-tab{position:relative;}
+.c-tab .c-dot{position:absolute;top:3px;right:4px;width:7px;height:7px;border-radius:50%;background:#d93025;box-shadow:0 0 0 1.5px #fffcf5;}

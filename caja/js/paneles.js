@@ -1050,7 +1050,7 @@ window.guardarProfesionalFila = conPausaRender(guardarProfesionalFila);
 async function eliminarProfesionalFila(id, nombre, btn){
   const cantidadConceptos = (CONCEPTOS[nombre]||[]).length;
   const mensaje = cantidadConceptos
-    ? `Este profesional/área tiene ${cantidadConceptos} concepto(s) asignados. Al eliminarlo se van a borrar también esos conceptos. ¿Confirmás?`
+    ? `Este profesional/área tiene ${cantidadConceptos} concepto(s) en la Lista de precios. Al eliminarlo se van a borrar también de la lista. ¿Confirmás?`
     : "¿Eliminar este profesional/área? Esta acción no se puede deshacer.";
   if(!await ummConfirm(mensaje)) return;
   btn.disabled = true;
@@ -1294,7 +1294,7 @@ document.getElementById('btnExportarConceptos').onclick = ()=>{
   }));
   const ws = XLSX.utils.json_to_sheet(filas);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Conceptos");
+  XLSX.utils.book_append_sheet(wb, ws, "Lista de precios");
   XLSX.writeFile(wb, "conceptos.xlsx");
 };
 

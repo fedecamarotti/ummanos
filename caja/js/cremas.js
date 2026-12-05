@@ -145,6 +145,17 @@ function renderCremas(){
   const esMovs = cTab!=='stock' && cTab!=='informes';
   document.getElementById('cMesSel').style.visibility = esMovs ? '' : 'hidden';   // Stock e Informes no van por mes
   document.querySelectorAll('.c-tab[data-ctab]').forEach(b=> b.classList.toggle('active', b.dataset.ctab===cTab));
+  // pelotita roja en Cremas / Colágenos / Geles cuando hay ventas sin pagar al proveedor (recordatorio)
+  if(cremasVentas!=null){
+    const todas = ventasCremasTodas(), pagos = pagosPorVenta(todas);
+    ['crema','colageno','gel'].forEach(t=>{
+      const b = document.querySelector(`.c-tab[data-ctab="${t}"]`); if(!b) return;
+      const debe = todas.some(m=> tipoProductoCrema(m.prof)===t && !pagos[m.id]);
+      let dot = b.querySelector('.c-dot');
+      if(debe && !dot){ dot = document.createElement('span'); dot.className = 'c-dot'; dot.title = 'Hay ventas sin pagar al proveedor'; b.appendChild(dot); }
+      if(!debe && dot) dot.remove();
+    });
+  }
   document.getElementById('cPanelMovs').classList.toggle('col-hidden', !esMovs);
   document.getElementById('cPanelStock').classList.toggle('col-hidden', cTab!=='stock');
   document.getElementById('cPanelInf').classList.toggle('col-hidden', cTab!=='informes');
@@ -729,7 +740,7 @@ document.getElementById('cBtnStockIni').onclick = ()=>{
     <div class="csi-fila" data-texto="${(p.codigo+' '+p.nombre).replace(/"/g,'&quot;')}">
       <span class="nom">${p.nombre || p.codigo}</span>
       <input type="text" inputmode="numeric" data-k="${p.clave.replace(/"/g,'&quot;')}" value="${c[p.clave]!=null && c[p.clave]!=='' ? c[p.clave] : ''}" placeholder="—">
-    </div>`).join('') || '<div class="empty-state">No hay productos de cremas o colágenos en Conceptos.</div>';
+    </div>`).join('') || '<div class="empty-state">No hay productos de cremas o colágenos en la Lista de precios.</div>';
   document.querySelectorAll('#csiLista input').forEach(inp=> inp.addEventListener('input', ()=> inp.value = inp.value.replace(/\D/g,'')));
   overlayCStockIni.classList.add('show');
 };
@@ -862,7 +873,7 @@ function renderCremasStock(){
   // ordenado por área (cremas, colágenos, geles, suplementos) y nombre
   const ordenTipo = {crema:0, colageno:1, gel:2, biohelper:3, ysonut:4};
   lista.sort((a,b)=> (ordenTipo[tipoProductoCrema(a.prof)] - ordenTipo[tipoProductoCrema(b.prof)]) || (a.nombre||a.codigo).localeCompare(b.nombre||b.codigo, 'es', {numeric:true}));
-  if(!lista.length){ tb.innerHTML = `<tr><td colspan="9" class="empty-state">${ocultos.size && !cVerOcultos ? 'No hay productos a la vista (hay ocultos: tocá el ojito de arriba para verlos).' : 'No hay productos en Conceptos.'}</td></tr>`; document.getElementById('cStockFoot').innerHTML = ''; return; }
+  if(!lista.length){ tb.innerHTML = `<tr><td colspan="9" class="empty-state">${ocultos.size && !cVerOcultos ? 'No hay productos a la vista (hay ocultos: tocá el ojito de arriba para verlos).' : 'No hay productos en la Lista de precios.'}</td></tr>`; document.getElementById('cStockFoot').innerHTML = ''; return; }
   const guion = '<td><span class="pend">—</span></td>';
   const inp = (p, campo, mon, s)=> `<td><input class="c-precio" data-k="${escAttr(p.clave)}" data-campo="${campo}" data-mon="${mon}" inputmode="decimal" value="${precioTxt(s[campo], mon)}"></td>`;
   tb.innerHTML = lista.map(p=>{
