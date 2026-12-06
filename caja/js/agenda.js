@@ -63,7 +63,9 @@ const agHora = min=> `${Math.floor(min/60)}:${String(min%60).padStart(2,'0')}`;
 const agEsc = t=> String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
 /* ---------- estado ---------- */
-let agFecha = new Date();               // día de referencia
+// sábado y domingo abren directo en el lunes que viene
+function agHoy(){ const d = new Date(); const w = d.getDay(); return w===6 ? agSumar(d,2) : w===0 ? agSumar(d,1) : d; }
+let agFecha = agHoy();                  // día de referencia
 let agSub = 'agenda';
 let agTurnos = [];
 let agUnsub = null, agRango = '';
@@ -320,7 +322,7 @@ async function agCancelarTurno(){
   const mover = s=>{ agFecha = agMovil() ? (()=>{ let d = agSumar(agFecha, s); while(d.getDay()===0) d = agSumar(d, s); return d; })() : agSumar(agFecha, 7*s); agMostrar(); };
   $('agPrev').onclick = ()=> mover(-1);
   $('agNext').onclick = ()=> mover(1);
-  $('agHoy').onclick = ()=>{ agFecha = new Date(); agMostrar(); };
+  $('agHoy').onclick = ()=>{ agFecha = agHoy(); agMostrar(); };
   $('agPeriodo').onclick = ()=>{ const i = $('agSalto'); i.value = agISO(agFecha); try{ i.showPicker(); }catch(_){ i.focus(); i.click(); } };
   $('agSalto').onchange = e=>{ if(e.target.value){ agFecha = agDeISO(e.target.value); agMostrar(); } };
   $('agNuevo').onclick = ()=>{ const iso = agISO(agMovil() || agDiasVisibles().some(d=> agISO(d)===agISO(new Date())) ? agFecha : agLunes(agFecha)); agAbrirTurno(null, {fechaISO: iso, consul:'C1', desde:'09:00'}); };
