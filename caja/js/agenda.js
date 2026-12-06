@@ -428,8 +428,6 @@ function agSetTipo(tp){
   agTipo = tp;
   const bq = tp==='bloqueo';
   document.querySelectorAll('#agtTipo [data-t]').forEach(b=> b.classList.toggle('on', b.dataset.t===tp));
-  document.getElementById('agtPac').toggleAttribute('data-ac-libre', bq);
-  document.getElementById('agtPac').classList.toggle('mayus-libre', false);
   document.getElementById('agtPacLabel').textContent = bq ? 'Detalle del bloqueo' : 'Paciente';
   document.getElementById('agtPac').placeholder = bq ? 'Ej. cumpleaños tío' : 'Apellido, nombre';
   document.getElementById('agtEstadoWrap').classList.toggle('col-hidden', bq);
@@ -663,7 +661,8 @@ async function agGuardarBloque(quitar){
   $('agtProf').addEventListener('input', ()=> $('agtProf').dataset.tocado = '1');
   $('agtDesde').onchange = ()=>{ agSetDur(agDur); profDeBloque(); };
   $('agtFecha').onchange = profDeBloque;
-  $('agtPac').addEventListener('keydown', e=>{ if(e.key==='Enter' && !document.querySelector('#overlayAgTurno .ac-dropdown.show')){ e.preventDefault(); agGuardarTurno(); } });
+  // Enter guarda tal cual está escrito, salvo que se haya elegido una opción de la lista con las flechas
+  $('agtPac').addEventListener('keydown', e=>{ if(e.key==='Enter' && !document.querySelector('#overlayAgTurno .ac-dropdown.show .ac-option.activo')){ e.preventDefault(); agGuardarTurno(); } });
   attachAutocomplete($('agtPac'), ()=> agTipo==='bloqueo' ? [] : pacienteRegistry);
   document.querySelectorAll('#agtTipo [data-t]').forEach(b=> b.onclick = ()=> agSetTipo(b.dataset.t));
   $('agtRepite').onchange = agPintarRep;

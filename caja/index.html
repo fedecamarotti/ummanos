@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612062125">
+<link rel="manifest" href="/manifest.webmanifest?v=202612062130">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612062125">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612062130">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +37,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612062125">
+<link rel="stylesheet" href="caja.css?v=202612062130">
 </head>
 <body>
 <div id="ummLoader" aria-hidden="true"><div class="ul-logo"><img class="ul-base" src="images/logo.png" alt=""><img class="ul-fill" src="images/logo.png" alt=""></div></div>
@@ -377,7 +377,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
       <div class="field"><label>Duración</label><div class="ag-seg" id="agtDur"><button type="button" data-d="30">30 min</button><button type="button" data-d="60" class="on">60 min</button><button type="button" data-d="otro">Otro</button></div></div>
     </div>
     <div class="field col-hidden" id="agtHastaWrap"><label>Hasta</label><select id="agtHasta"></select></div>
-    <div class="field"><label id="agtPacLabel">Paciente</label><div class="ac-wrap"><input type="text" id="agtPac" data-ac-al-escribir autocomplete="off" placeholder="Apellido, nombre"></div></div>
+    <div class="field"><label id="agtPacLabel">Paciente</label><div class="ac-wrap"><input type="text" id="agtPac" data-ac-al-escribir data-ac-libre data-ac-sin-enter autocomplete="off" placeholder="Apellido, nombre"></div></div>
     <div class="field"><label>Profesional <span class="opt" id="agtProfOpt">(sale del bloque)</span></label><div class="ac-wrap"><input type="text" id="agtProf" data-ac-al-escribir autocomplete="off" placeholder="Como está cargado en el sistema"></div></div>
     <div class="row2 col-hidden" id="agtRepWrap">
       <div class="field"><label>Se repite</label><select id="agtRepite"><option value="no">No se repite</option><option value="semanal">Todas las semanas</option><option value="quincenal">Cada 2 semanas</option><option value="mensual">Una vez por mes (misma semana)</option><option value="diario">Todos los días (lun a vie)</option></select></div>
@@ -2263,14 +2263,14 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612062125"></script>
-<script src="js/caja.js?v=202612062125"></script>
-<script src="js/sueros.js?v=202612062125"></script>
-<script src="js/cremas.js?v=202612062125"></script>
-<script src="js/paneles.js?v=202612062125"></script>
-<script src="js/pedidos.js?v=202612062125"></script>
-<script src="js/liquidaciones.js?v=202612062125"></script>
-<script src="js/agenda.js?v=202612062125"></script>
-<script src="js/extras.js?v=202612062125"></script>
+<script src="js/base.js?v=202612062130"></script>
+<script src="js/caja.js?v=202612062130"></script>
+<script src="js/sueros.js?v=202612062130"></script>
+<script src="js/cremas.js?v=202612062130"></script>
+<script src="js/paneles.js?v=202612062130"></script>
+<script src="js/pedidos.js?v=202612062130"></script>
+<script src="js/liquidaciones.js?v=202612062130"></script>
+<script src="js/agenda.js?v=202612062130"></script>
+<script src="js/extras.js?v=202612062130"></script>
 </body>
 </html>
