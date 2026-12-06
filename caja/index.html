@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612062139">
+<link rel="manifest" href="/manifest.webmanifest?v=202612062154">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612062139">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612062154">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +37,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612062139">
+<link rel="stylesheet" href="caja.css?v=202612062154">
 </head>
 <body>
 <div id="ummLoader" aria-hidden="true"><div class="ul-logo"><img class="ul-base" src="images/logo.png" alt=""><img class="ul-fill" src="images/logo.png" alt=""></div></div>
@@ -363,29 +363,34 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 <!-- ============ MODAL: TURNO DE AGENDA ============ -->
 <div class="overlay" id="overlayAgTurno">
-  <div class="modal ag-modal">
+  <div class="modal ag-modal ag-modal-turno">
     <button class="close-x" id="closeAgTurno">✕</button>
     <h2 id="agtTitulo">Nuevo turno</h2>
     <div class="modal-sub" id="agtSerieAviso"></div>
-    <div class="field" id="agtTipoWrap"><div class="ag-seg ag-seg-tipo" id="agtTipo"><button type="button" data-t="turno" class="on">Turno</button><button type="button" data-t="bloqueo">Bloqueo</button></div></div>
-    <div class="row2">
-      <div class="field"><label id="agtFechaLabel">Fecha</label><input type="date" id="agtFecha"></div>
-      <div class="field"><label>Consultorio</label><div class="ag-seg" id="agtCons"><button type="button" data-c="C1" class="on">C1</button><button type="button" data-c="C2">C2</button><button type="button" data-c="ambos" class="col-hidden">Ambos</button></div></div>
+    <div class="ag-fila">
+      <div class="field" id="agtTipoWrap"><label>&nbsp;</label><div class="ag-seg ag-seg-tipo" id="agtTipo"><button type="button" data-t="turno" class="on">Turno</button><button type="button" data-t="bloqueo">Bloqueo</button></div></div>
+      <div class="field ag-f-fecha"><label id="agtFechaLabel">Fecha</label><input type="date" id="agtFecha"></div>
     </div>
-    <div class="row2">
-      <div class="field"><label>Desde</label><select id="agtDesde"></select></div>
-      <div class="field"><label>Duración</label><div class="ag-seg" id="agtDur"><button type="button" data-d="30">30 min</button><button type="button" data-d="60" class="on">60 min</button><button type="button" data-d="otro">Otro</button></div></div>
+    <div class="ag-fila">
+      <div class="field ag-f-hora"><label>Desde</label><select id="agtDesde"></select></div>
+      <div class="field ag-f-dur"><label>Duración</label><div class="ag-seg" id="agtDur"><button type="button" data-d="30">30'</button><button type="button" data-d="60" class="on">60'</button><button type="button" data-d="otro">Otro</button></div></div>
+      <div class="field ag-f-hora col-hidden" id="agtHastaWrap"><label>Hasta</label><select id="agtHasta"></select></div>
+      <div class="field" id="agtVisitaWrap"><label>Paciente es</label><div class="ag-seg ag-seg-visita" id="agtVisita"><button type="button" data-v="primera" title="Primera vez"><span class="ag-ic ag-ic-v" data-ic="primera"></span>1ª vez</button><button type="button" data-v="control" title="Control (no es la primera vez)"><span class="ag-ic ag-ic-v" data-ic="control"></span>Control</button><button type="button" data-v="derivado" title="Derivado"><span class="ag-ic ag-ic-v" data-ic="derivado"></span>Derivado</button></div></div>
+      <div class="field col-hidden" id="agtConsWrap"><label>Consultorio</label><div class="ag-seg" id="agtCons"><button type="button" data-c="C1" class="on">C1</button><button type="button" data-c="C2">C2</button><button type="button" data-c="ambos">Ambos</button></div></div>
     </div>
-    <div class="field col-hidden" id="agtHastaWrap"><label>Hasta</label><select id="agtHasta"></select></div>
-    <div class="field"><label id="agtPacLabel">Paciente</label><div class="ac-wrap"><input type="text" id="agtPac" data-ac-al-escribir data-ac-libre data-ac-sin-enter autocomplete="off" placeholder="Apellido, nombre"></div></div>
-    <div class="field"><label>Profesional <span class="opt" id="agtProfOpt">(sale del bloque)</span></label><div class="ac-wrap"><input type="text" id="agtProf" data-ac-al-escribir autocomplete="off" placeholder="Como está cargado en el sistema"></div></div>
-    <div class="row2 col-hidden" id="agtRepWrap">
+    <div class="ag-fila">
+      <div class="field"><label id="agtPacLabel">Paciente</label><div class="ac-wrap"><input type="text" id="agtPac" data-ac-al-escribir data-ac-libre data-ac-sin-enter autocomplete="off" placeholder="Apellido, nombre"></div></div>
+      <div class="field"><label>Profesional <span class="opt" id="agtProfOpt">(sale del bloque)</span></label><div class="ac-wrap"><input type="text" id="agtProf" data-ac-al-escribir autocomplete="off" placeholder="Como está en el sistema"></div></div>
+      <div class="field ag-f-estado" id="agtEstadoWrap"><label>Estado</label><div class="ag-seg" id="agtEstado"><button type="button" data-e="aconfirmar" class="on">A confirmar</button><button type="button" data-e="confirmado">Confirmado</button></div></div>
+    </div>
+    <div class="ag-fila">
+      <div class="field" id="agtTratWrap"><label>Tratamiento</label><div class="ac-wrap"><input type="text" id="agtTrat" data-ac-libre data-ac-sin-enter autocomplete="off" placeholder="Escribí o elegí de la lista"></div></div>
+      <div class="field"><label>Nota <span class="opt">(opcional)</span></label><input type="text" id="agtNota" autocomplete="off"></div>
+    </div>
+    <div class="ag-fila col-hidden" id="agtRepWrap">
       <div class="field"><label>Se repite</label><select id="agtRepite"><option value="no">No se repite</option><option value="semanal">Todas las semanas</option><option value="quincenal">Cada 2 semanas</option><option value="mensual">Una vez por mes (misma semana)</option><option value="diario">Todos los días (lun a vie)</option></select></div>
       <div class="field col-hidden" id="agtRepHastaWrap"><label>Hasta <span class="opt">(opcional)</span></label><input type="date" id="agtRepHasta"></div>
     </div>
-    <div class="field" id="agtEstadoWrap"><label>Estado</label><div class="ag-seg" id="agtEstado"><button type="button" data-e="aconfirmar" class="on">A confirmar</button><button type="button" data-e="confirmado">Confirmado</button></div></div>
-    <div class="field" id="agtTratWrap"><label>Tratamiento</label><select id="agtTrat"></select><input type="text" id="agtTratOtro" class="col-hidden" autocomplete="off" placeholder="Escribí el tratamiento" style="margin-top:6px"></div>
-    <div class="field"><label>Nota <span class="opt">(opcional)</span></label><input type="text" id="agtNota" autocomplete="off"></div>
     <div class="modal-actions">
       <button class="btn ag-cancelar col-hidden" id="agtCancelarTurno" style="margin-right:auto">Cancelar turno</button>
       <button class="btn" id="agtVolver">Cerrar</button>
@@ -1222,7 +1227,6 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
         <div class="ag-acciones" id="agAcciones">
           <button type="button" class="btn ag-nuevo-bloque" id="agNuevoBloqueo" title="Bloquear un horario para no dar turnos">+ Bloqueo</button>
           <button type="button" class="btn ag-nuevo-bloque" id="agNuevoBloque" title="Abrir o cambiar el bloque de un profesional">+ Bloque</button>
-          <button type="button" class="btn btn-primary ag-nuevo" id="agNuevo">+ Nuevo turno</button>
         </div>
       </div>
       <div class="ag-cal" id="agCal"></div>
@@ -2264,14 +2268,14 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612062139"></script>
-<script src="js/caja.js?v=202612062139"></script>
-<script src="js/sueros.js?v=202612062139"></script>
-<script src="js/cremas.js?v=202612062139"></script>
-<script src="js/paneles.js?v=202612062139"></script>
-<script src="js/pedidos.js?v=202612062139"></script>
-<script src="js/liquidaciones.js?v=202612062139"></script>
-<script src="js/agenda.js?v=202612062139"></script>
-<script src="js/extras.js?v=202612062139"></script>
+<script src="js/base.js?v=202612062154"></script>
+<script src="js/caja.js?v=202612062154"></script>
+<script src="js/sueros.js?v=202612062154"></script>
+<script src="js/cremas.js?v=202612062154"></script>
+<script src="js/paneles.js?v=202612062154"></script>
+<script src="js/pedidos.js?v=202612062154"></script>
+<script src="js/liquidaciones.js?v=202612062154"></script>
+<script src="js/agenda.js?v=202612062154"></script>
+<script src="js/extras.js?v=202612062154"></script>
 </body>
 </html>
