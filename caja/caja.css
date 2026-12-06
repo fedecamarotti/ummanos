@@ -2250,3 +2250,8 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
   .ag-grid{--hf:30px;}
   .ag-t-pac{font-size:11px;}
 }
+
+.ag-donde{padding:9px 11px;border:1px solid var(--border);border-radius:8px;background:#f3ecd9;font-size:12.5px;font-weight:600;color:#3a2f1c;}
+.ag-oc-tab td{cursor:pointer;}
+.ag-oc-tab td:not(.lib):hover{filter:brightness(1.08);}
+.ag-oc-tab td.lib:hover{background:#ebe2cc;}

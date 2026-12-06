@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612062105">
+<link rel="manifest" href="/manifest.webmanifest?v=202612062110">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612062105">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612062110">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +37,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612062105">
+<link rel="stylesheet" href="caja.css?v=202612062110">
 </head>
 <body>
 <div id="ummLoader" aria-hidden="true"><div class="ul-logo"><img class="ul-base" src="images/logo.png" alt=""><img class="ul-fill" src="images/logo.png" alt=""></div></div>
@@ -342,7 +342,8 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
     <h2 id="agbTitulo">Nuevo bloque</h2>
     <div class="modal-sub" id="agbAviso"></div>
     <div class="row2">
-      <div class="field"><label>Fecha</label><input type="date" id="agbFecha"></div>
+      <div class="field" id="agbFechaWrap"><label>Fecha</label><input type="date" id="agbFecha"></div>
+      <div class="field col-hidden" id="agbDonde"><label>Mapa</label><div class="ag-donde" id="agbDondeTxt"></div></div>
       <div class="field"><label>Consultorio</label><div class="ag-seg" id="agbCons"><button type="button" data-c="C1" class="on">C1</button><button type="button" data-c="C2">C2</button></div></div>
     </div>
     <div class="field"><label>Profesional / área</label><div class="ac-wrap"><input type="text" id="agbProf" data-ac-al-escribir autocomplete="off" placeholder="Como está cargado en el sistema"></div></div>
@@ -351,7 +352,6 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
       <div class="field"><label>Hasta</label><select id="agbHasta"></select></div>
     </div>
     <div class="field"><label>Aclaración <span class="opt">(opcional, ej. jornada ttos)</span></label><input type="text" id="agbEtiq" autocomplete="off"></div>
-    <div class="field"><label>Aplica</label><div class="ag-seg" id="agbAlcance"><button type="button" data-a="dia" class="on">Solo este día</button><button type="button" data-a="plan">Siempre</button></div></div>
     <div class="modal-actions">
       <button class="btn ag-cancelar col-hidden" id="agbQuitar" style="margin-right:auto">Quitar bloque</button>
       <button class="btn" id="agbVolver">Cerrar</button>
@@ -1195,7 +1195,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
       <div class="ag-bar">
         <div class="ag-izq">
           <div class="s-tabs" id="agSubTabs" role="tablist" aria-label="Agenda">
-            <button class="s-tab active" data-agsub="agenda" role="tab">Agenda</button>
+            <button class="s-tab active" data-agsub="agenda" role="tab">Calendario</button>
             <button class="s-tab" data-agsub="ocup" role="tab">Ocupación</button>
           </div>
           <div class="ag-ojo-wrap">
@@ -2254,14 +2254,14 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612062105"></script>
-<script src="js/caja.js?v=202612062105"></script>
-<script src="js/sueros.js?v=202612062105"></script>
-<script src="js/cremas.js?v=202612062105"></script>
-<script src="js/paneles.js?v=202612062105"></script>
-<script src="js/pedidos.js?v=202612062105"></script>
-<script src="js/liquidaciones.js?v=202612062105"></script>
-<script src="js/agenda.js?v=202612062105"></script>
-<script src="js/extras.js?v=202612062105"></script>
+<script src="js/base.js?v=202612062110"></script>
+<script src="js/caja.js?v=202612062110"></script>
+<script src="js/sueros.js?v=202612062110"></script>
+<script src="js/cremas.js?v=202612062110"></script>
+<script src="js/paneles.js?v=202612062110"></script>
+<script src="js/pedidos.js?v=202612062110"></script>
+<script src="js/liquidaciones.js?v=202612062110"></script>
+<script src="js/agenda.js?v=202612062110"></script>
+<script src="js/extras.js?v=202612062110"></script>
 </body>
 </html>
