@@ -451,7 +451,7 @@ function agSetTipo(tp){
   const bq = tp==='bloqueo';
   document.querySelectorAll('#agtTipo [data-t]').forEach(b=> b.classList.toggle('on', b.dataset.t===tp));
   document.getElementById('agtPacLabel').textContent = bq ? 'Detalle del bloqueo' : 'Paciente';
-  document.getElementById('agtPac').placeholder = bq ? 'Ej. cumpleaños tío' : 'Apellido, nombre';
+  document.getElementById('agtPac').placeholder = bq ? 'Ej. congreso' : 'Apellido, nombre';
   document.getElementById('agtEstadoWrap').classList.toggle('col-hidden', bq);
   document.getElementById('agtTratWrap').classList.toggle('col-hidden', bq);
   document.getElementById('agtVisitaWrap').classList.toggle('col-hidden', bq);
@@ -516,7 +516,7 @@ async function agGuardarTurno(){
   const repite = bq ? document.getElementById('agtRepite').value : 'no';
   const repiteHasta = repite!=='no' ? document.getElementById('agtRepHasta').value : '';
   if(!fechaISO || !desde || !hasta){ alert('Completá fecha y horario.'); return; }
-  if(!texto){ alert(bq ? 'Escribí el detalle del bloqueo (ej. cumpleaños tío).' : 'Escribí el nombre del paciente.'); return; }
+  if(!texto){ alert(bq ? 'Escribí el detalle del bloqueo (ej. congreso).' : 'Escribí el nombre del paciente.'); return; }
   if(agMin(hasta) <= agMin(desde)){ alert('El "hasta" tiene que ser después del "desde".'); return; }
   if(!agProfValido(prof)){ alert('Elegí el profesional / área de la lista (como está cargado en el sistema).'); return; }
   if(repiteHasta && repiteHasta < fechaISO){ alert('El "repetir hasta" tiene que ser después de la fecha de inicio.'); return; }
