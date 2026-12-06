@@ -807,7 +807,7 @@ function attachAutocomplete(input, getOptions, onPick, etiqueta){
   function renderList(e){
     if(suppressOpen){ suppressOpen = false; return; }
     // data-ac-al-escribir: la lista se abre recién al escribir (no al entrar al campo)
-    if(input.hasAttribute('data-ac-al-escribir') && !input.value.trim()){ dd.classList.remove('show'); return; }
+    if(input.hasAttribute('data-ac-al-escribir') && (!input.value.trim() || (e && e.type==='focus'))){ dd.classList.remove('show'); return; }
     const q = normBusqueda(input.value.trim());
     opcionesActuales = getOptions().filter(o=> !q || normBusqueda(o).includes(q)).slice(0,40);
     if(input.dataset.acSiempre && !opcionesActuales.includes(input.dataset.acSiempre)) opcionesActuales.push(input.dataset.acSiempre);
