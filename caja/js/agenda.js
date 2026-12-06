@@ -361,7 +361,7 @@ function agRenderOcup(){
   const fechasDe = {1:{},2:{},3:{},4:{}};
   const ult = new Date(y, m+1, 0).getDate();
   for(let d=1; d<=ult; d++){ const f = new Date(y,m,d), w = f.getDay(); if(w<1||w>5) continue; const s = agSemanaDe(f); (fechasDe[s][w] = fechasDe[s][w] || []).push(d); }
-  const filasN = (AG_FIN-AG_INI)*60/AG_SLOT;
+  const filasN = (AG_FIN-AG_INI);   // filas de 60 min
   const total = 5*2*(AG_FIN-AG_INI)*60;
   let html = '';
   for(let s=1; s<=4; s++){
@@ -370,22 +370,22 @@ function agRenderOcup(){
     for(let w=1; w<=5; w++) ((agPlan[s]||{})[w]||[]).forEach(b=>{
       ocupadas += agMin(b.h)-agMin(b.d);
       if(!agVisible(b.p)) return;
-      for(let m2=agMin(b.d); m2<agMin(b.h); m2+=AG_SLOT){ celda[`${w}|${b.c}|${(m2-AG_INI*60)/AG_SLOT}`] = b; }
+      for(let f=Math.floor((agMin(b.d)-AG_INI*60)/60); f<Math.ceil((agMin(b.h)-AG_INI*60)/60); f++){ if(f>=0 && !celda[`${w}|${b.c}|${f}`]) celda[`${w}|${b.c}|${f}`] = b; }
     });
     let filas = '';
     for(let f=0; f<filasN; f++){
-      const min = AG_INI*60 + f*AG_SLOT;
+      const min = AG_INI*60 + f*60;
       let tds = '';
       for(let w=1; w<=5; w++) ['C1','C2'].forEach(c=>{
         const b = celda[`${w}|${c}|${f}`];
         if(!b){ tds += `<td class="lib${c==='C2'?' c2':''}" data-s="${s}" data-w="${w}" data-c="${c}" data-m="${min}"></td>`; return; }
-        if(agMin(b.d) !== min && f!==0) return;   // ya cubierto por rowspan
+        if(f>0 && celda[`${w}|${c}|${f-1}`]===b) return;   // ya cubierto por rowspan
         const E = agEstilo(b);
-        const span = (agMin(b.h)-Math.max(agMin(b.d), min))/AG_SLOT;
+        let span = 1; while(celda[`${w}|${c}|${f+span}`]===b) span++;
         const k = agOcPintados.push({...b, _src:'plan', _sem:s, _w:w}) - 1;
         tds += `<td rowspan="${span}" class="${c==='C2'?'c2':''}" data-k="${k}" style="background:${E.bg};color:${E.fg}" title="${agEsc(agEtiqueta(b))}"><span>${agEsc(b.p)}</span>${b.e?`<em>${agEsc(b.e)}</em>`:''}<small>${agHoraTxt(b.d)}–${agHoraTxt(b.h)}</small></td>`;
       });
-      filas += `<tr class="${min%60?'media':''}"><th>${min%60?'':min/60}</th>${tds}</tr>`;
+      filas += `<tr><th>${min/60}</th>${tds}</tr>`;
     }
     const pct = Math.round(ocupadas/total*100);
     const libres = Math.round((total-ocupadas)/60*10)/10;
@@ -447,6 +447,7 @@ function agPintarRep(){
 }
 function agProfDelBloque(fechaISO, consul, desde){
   const b = agBloquesDe(agDeISO(fechaISO)).find(b=> b.c===consul && agMin(desde) >= agMin(b.d) && agMin(desde) < agMin(b.h));
+  if(b && (b.col==='JORNADA' || /jornada/i.test(b.e||''))) return '';   // en jornada atienden varias: que lo escriban
   return b ? b.p : '';
 }
 function agAbrirTurno(t, pre){
@@ -544,8 +545,9 @@ function agAbrirBloque(b, pre, modo='dia'){
   document.querySelectorAll('#agbCons [data-c]').forEach(x=> x.classList.toggle('on', x.dataset.c===(d.c||'C1')));
   document.getElementById('agbProf').value = d.p || '';
   document.getElementById('agbEtiq').value = d.e || '';
-  document.getElementById('agbDesde').innerHTML = agOpcionesHora(d.d, 30);
-  document.getElementById('agbHasta').innerHTML = agOpcionesHasta(d.d, d.h, 30);
+  const paso = modo==='plan' ? 60 : 30;
+  document.getElementById('agbDesde').innerHTML = agOpcionesHora(d.d, paso);
+  document.getElementById('agbHasta').innerHTML = agOpcionesHasta(d.d, d.h, paso);
   document.getElementById('agbQuitar').classList.toggle('col-hidden', !b);
   document.getElementById('agbAviso').textContent = modo==='plan'
     ? 'Cambia el mapa de ocupación. El calendario no se toca.'
@@ -638,7 +640,7 @@ async function agGuardarBloque(quitar){
   document.querySelectorAll('#agVistas [data-v]').forEach(b=> b.onclick = ()=>{ agVista = b.dataset.v; agMostrar(); });
   $('agPrev').onclick = ()=> mover(-1);
   $('agNext').onclick = ()=> mover(1);
-  $('agHoy').onclick = ()=>{ agFecha = agHoy(); agMostrar(); };
+  $('agHoy').onclick = ()=>{ if(agSub==='agenda'){ agFecha = new Date(); agVista = 'dia'; } else agFecha = agHoy(); agMostrar(); };
   $('agPeriodo').onclick = ()=>{ const i = $('agSalto'); i.value = agISO(agFecha); try{ i.showPicker(); }catch(_){ i.focus(); i.click(); } };
   $('agSalto').onchange = e=>{ if(e.target.value){ agFecha = agDeISO(e.target.value); agMostrar(); } };
   const fechaNueva = ()=> agISO(agMovil() || agVista!=='semana' || agDiasVisibles().some(d=> agISO(d)===agISO(new Date())) ? agFecha : agLunes(agFecha));
@@ -674,7 +676,7 @@ async function agGuardarBloque(quitar){
   $('agbQuitar').onclick = ()=> agGuardarBloque(true);
   $('agbFecha').onchange = agPintarAlcance;
   document.querySelectorAll('#agbAlcance [data-a]').forEach(b=> b.onclick = ()=>{ if(!b.disabled) document.querySelectorAll('#agbAlcance [data-a]').forEach(x=> x.classList.toggle('on', x===b)); });
-  $('agbDesde').onchange = ()=>{ const h = $('agbHasta').value, de = $('agbDesde').value; $('agbHasta').innerHTML = agOpcionesHasta(de, agMin(h) > agMin(de) ? h : agHHMM(Math.min(agMin(de)+240, AG_FIN*60)), 30); };
+  $('agbDesde').onchange = ()=>{ const h = $('agbHasta').value, de = $('agbDesde').value; $('agbHasta').innerHTML = agOpcionesHasta(de, agMin(h) > agMin(de) ? h : agHHMM(Math.min(agMin(de)+240, AG_FIN*60)), agBloqueModo==='plan' ? 60 : 30); };
   document.querySelectorAll('#agbCons [data-c]').forEach(b=> b.onclick = ()=> document.querySelectorAll('#agbCons [data-c]').forEach(x=> x.classList.toggle('on', x===b)));
   attachAutocomplete($('agbProf'), agProfs);
   // swipe en celular
