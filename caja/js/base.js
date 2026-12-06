@@ -528,7 +528,7 @@ function aplicarRolUI(){
   document.getElementById('sBtnPacientes').classList.toggle('col-hidden', !esAdminSueros());
   // Fila de secciones arriba y los botones de cada sección debajo (cada uno ve solo lo que tiene acceso)
   const tabs = document.getElementById('fedeTabs');
-  const verTab = {movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFede(), informes:esAdmin, conta:puedeVerVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
+  const verTab = {agenda:esFede(), movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFede(), informes:esAdmin, conta:puedeVerVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
   tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !verTab[b.dataset.ir]));
   tabs.classList.toggle('una-sola', Object.values(verTab).filter(Boolean).length===1);
   tabs.classList.remove('col-hidden');
@@ -556,7 +556,7 @@ function aplicarRolUI(){
   // Pedidos secretaría: solo quien lo puede ver (por ahora las recepcionistas no)
   const bPd = document.querySelector('#movSubTabs [data-msub="pedidos"]');
   if(bPd) bPd.classList.toggle('col-hidden', typeof pdPuedeVer === 'function' && !pdPuedeVer());
-  mostrarVista(esVictoria() ? 'pedidos' : 'movimientos');
+  mostrarVista(esVictoria() ? 'pedidos' : esFede() ? 'agenda' : 'movimientos');   // Fede arranca en la Agenda
 }
 
 /* =====================================================================

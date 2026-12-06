@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612061720">
+<link rel="manifest" href="/manifest.webmanifest?v=202612062046">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612061720">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612062046">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +37,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612061720">
+<link rel="stylesheet" href="caja.css?v=202612062046">
 </head>
 <body>
 <div id="ummLoader" aria-hidden="true"><div class="ul-logo"><img class="ul-base" src="images/logo.png" alt=""><img class="ul-fill" src="images/logo.png" alt=""></div></div>
@@ -331,6 +331,32 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
     <div class="modal-actions">
       <button class="btn" id="caCancelar">Cancelar</button>
       <button class="btn btn-primary" id="caGuardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: TURNO DE AGENDA ============ -->
+<div class="overlay" id="overlayAgTurno">
+  <div class="modal ag-modal">
+    <button class="close-x" id="closeAgTurno">✕</button>
+    <h2 id="agtTitulo">Nuevo turno</h2>
+    <div class="row2">
+      <div class="field"><label>Fecha</label><input type="date" id="agtFecha"></div>
+      <div class="field"><label>Consultorio</label><div class="ag-seg" id="agtCons"><button type="button" data-c="C1" class="on">C1</button><button type="button" data-c="C2">C2</button></div></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Desde</label><select id="agtDesde"></select></div>
+      <div class="field"><label>Duración</label><div class="ag-seg" id="agtDur"><button type="button" data-d="30" class="on">30 min</button><button type="button" data-d="60">60 min</button><button type="button" data-d="otro">Otro</button></div></div>
+    </div>
+    <div class="field col-hidden" id="agtHastaWrap"><label>Hasta</label><select id="agtHasta"></select></div>
+    <div class="field"><label>Paciente</label><div class="ac-wrap"><input type="text" id="agtPac" autocomplete="off" placeholder="Apellido, nombre"></div></div>
+    <div class="field"><label>Profesional <span class="opt">(sale del bloque)</span></label><div class="ac-wrap"><input type="text" id="agtProf" autocomplete="off"></div></div>
+    <div class="field"><label>Estado</label><div class="ag-seg" id="agtEstado"><button type="button" data-e="confirmado" class="on">Confirmado</button><button type="button" data-e="aconfirmar">A confirmar</button></div></div>
+    <div class="field"><label>Nota <span class="opt">(opcional)</span></label><input type="text" id="agtNota" autocomplete="off"></div>
+    <div class="modal-actions">
+      <button class="btn ag-cancelar col-hidden" id="agtCancelarTurno" style="margin-right:auto">Cancelar turno</button>
+      <button class="btn" id="agtVolver">Cerrar</button>
+      <button class="btn btn-primary" id="agtGuardar">Guardar</button>
     </div>
   </div>
 </div>
@@ -709,6 +735,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
     </div>
     <!-- fila de secciones (se ubica arriba de la vista que se esté mirando) -->
     <div class="s-tabs col-hidden" id="fedeTabs" role="tablist" aria-label="Secciones">
+      <button class="s-tab col-hidden" data-ir="agenda" role="tab">Agenda</button>
       <button class="s-tab active" data-ir="movimientos" role="tab">Movimientos</button>
       <button class="s-tab" data-ir="sueros" role="tab">Sueros</button>
       <button class="s-tab" data-ir="cremas" role="tab">Productos</button>
@@ -1137,6 +1164,27 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
    </div><!-- /#vistaPedidos -->
 
    <!-- ============ LIQUIDACIONES (solo Fede) ============ -->
+   <div class="vista col-hidden" id="vistaAgenda">
+    <div class="fede-nav col-hidden"></div>
+    <div class="ag-wrap">
+      <div class="ag-bar">
+        <div class="s-tabs" id="agSubTabs" role="tablist" aria-label="Agenda">
+          <button class="s-tab active" data-agsub="agenda" role="tab">Agenda</button>
+          <button class="s-tab" data-agsub="ocup" role="tab">Ocupación</button>
+        </div>
+        <div class="ag-nav" id="agNav">
+          <button type="button" class="ag-btn" id="agHoy">Hoy</button>
+          <button type="button" class="ag-btn ag-flecha" id="agPrev" aria-label="Anterior">‹</button>
+          <button type="button" class="ag-periodo" id="agPeriodo" title="Elegir fecha"></button>
+          <button type="button" class="ag-btn ag-flecha" id="agNext" aria-label="Siguiente">›</button>
+          <input type="date" id="agSalto" class="ag-salto" tabindex="-1" aria-hidden="true">
+        </div>
+        <button type="button" class="btn btn-primary ag-nuevo" id="agNuevo">+ Nuevo turno</button>
+      </div>
+      <div class="ag-cal" id="agCal"></div>
+      <div class="ag-ocup col-hidden" id="agOcup"></div>
+    </div>
+   </div>
    <div class="vista col-hidden" id="vistaLiq">
     <div class="fede-nav col-hidden"></div>
     <div class="lq-wrap" id="lqResumen">
@@ -2172,13 +2220,14 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612061720"></script>
-<script src="js/caja.js?v=202612061720"></script>
-<script src="js/sueros.js?v=202612061720"></script>
-<script src="js/cremas.js?v=202612061720"></script>
-<script src="js/paneles.js?v=202612061720"></script>
-<script src="js/pedidos.js?v=202612061720"></script>
-<script src="js/liquidaciones.js?v=202612061720"></script>
-<script src="js/extras.js?v=202612061720"></script>
+<script src="js/base.js?v=202612062046"></script>
+<script src="js/caja.js?v=202612062046"></script>
+<script src="js/sueros.js?v=202612062046"></script>
+<script src="js/cremas.js?v=202612062046"></script>
+<script src="js/paneles.js?v=202612062046"></script>
+<script src="js/pedidos.js?v=202612062046"></script>
+<script src="js/liquidaciones.js?v=202612062046"></script>
+<script src="js/agenda.js?v=202612062046"></script>
+<script src="js/extras.js?v=202612062046"></script>
 </body>
 </html>

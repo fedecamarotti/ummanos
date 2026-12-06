@@ -110,7 +110,7 @@ function marcarSeccion(){
   if(ms && currentUser && currentUser.rol==='admin') ms.classList.toggle('col-hidden', act==='grande');
 }
 function mostrarVista(v){
-  if((v==='sueros' && !esAdminSueros()) || (v==='movimientos' && esVictoria()) || (v==="cremas" && !esFede()) || (v==='conta' && !esFede()) || (v==='trat' && !puedeVerVictoria()) || (v==='pedidos' && !puedeVerVictoria()) || (v==='informes' && currentUser.rol!=='admin') || (v==='liq' && !puedeVerLiq())) return;
+  if((v==='sueros' && !esAdminSueros()) || (v==='movimientos' && esVictoria()) || (v==="cremas" && !esFede()) || (v==='conta' && !esFede()) || (v==='trat' && !puedeVerVictoria()) || (v==='pedidos' && !puedeVerVictoria()) || (v==='informes' && currentUser.rol!=='admin') || (v==='liq' && !puedeVerLiq()) || (v==='agenda' && !esFede())) return;
   vistaActual = v;
   document.getElementById('vistaMovimientos').classList.toggle('col-hidden', v!=='movimientos');
   document.getElementById('vistaSueros').classList.toggle('col-hidden', v!=='sueros');
@@ -120,6 +120,7 @@ function mostrarVista(v){
   document.getElementById('vistaPedidos').classList.toggle('col-hidden', v!=='pedidos');
   document.getElementById('vistaInformes').classList.toggle('col-hidden', v!=='informes');
   document.getElementById('vistaLiq').classList.toggle('col-hidden', v!=='liq');
+  document.getElementById('vistaAgenda').classList.toggle('col-hidden', v!=='agenda');
   document.getElementById('btnNuevo').classList.add('col-hidden');
   document.getElementById('btnVistaMovimientos').classList.toggle('activo', v==='movimientos');
   document.getElementById('btnSueros').classList.toggle('activo', v==='sueros');
@@ -128,7 +129,7 @@ function mostrarVista(v){
   // La fila de secciones queda siempre arriba; los botones de cada sección van debajo, más chicos
   if(esUsuarioCaja()){
     const tabs = document.getElementById('fedeTabs');
-    const destino = document.querySelector(`#${({movimientos:'vistaMovimientos', sueros:'vistaSueros', cremas:'vistaCremas', conta:'vistaConta', informes:'vistaInformes', trat:'vistaTrat', pedidos:'vistaPedidos', liq:'vistaLiq'})[v]} > .fede-nav`);
+    const destino = document.querySelector(`#${({movimientos:'vistaMovimientos', sueros:'vistaSueros', cremas:'vistaCremas', conta:'vistaConta', informes:'vistaInformes', trat:'vistaTrat', pedidos:'vistaPedidos', liq:'vistaLiq', agenda:'vistaAgenda'})[v]} > .fede-nav`);
     destino.classList.remove('col-hidden'); destino.appendChild(tabs);
     marcarSeccion();
     document.body.classList.add('fede-nav-on');
@@ -141,6 +142,7 @@ function mostrarVista(v){
   if(v==='movimientos' && typeof movSub!=='undefined' && movSub==='pedidos') pdMostrarEn('vistaMovimientos');
   if(v==='informes') cargarAsistencias();
   if(v==='liq') lqMostrar();
+  if(v==='agenda') agMostrar();
 }
 document.getElementById('btnVistaMovimientos').onclick = ()=> mostrarVista('movimientos');
 document.getElementById('btnSueros').onclick = ()=> mostrarVista('sueros');

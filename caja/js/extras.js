@@ -342,7 +342,7 @@ document.querySelectorAll('#fedeTabs [data-ir]').forEach(b=> b.onclick = ()=>{
   if(ir==='grande'){ mostrarVista('movimientos'); mostrarSubMov('grande'); return; }
   if(ir==='movimientos'){ if(movSub==='grande') mostrarSubMov('diarios'); mostrarVista('movimientos'); return; }
   if(ir==='conta'){ mostrarVista('pedidos'); return; }   // Victoria arranca en Pedidos secretaría
-  if(ir==='sueros' || ir==='cremas' || ir==='informes' || ir==='liq') mostrarVista(ir);
+  if(ir==='sueros' || ir==='cremas' || ir==='informes' || ir==='liq' || ir==='agenda') mostrarVista(ir);
 });
 // Victoria: Contabilidad / Cobros (lo que era Tratamientos) 
 document.querySelectorAll('.vic-tabs [data-vic]').forEach(b=> b.onclick = ()=>{
