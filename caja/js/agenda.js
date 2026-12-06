@@ -87,7 +87,9 @@ function agHoy(){ const d = new Date(); const w = d.getDay(); return w===6 ? agS
 let agFecha = agHoy();                  // día de referencia
 let agSub = 'agenda';
 let agTurnos = [];
-let agPlan = agPlanDefecto();
+let agPlan = agPlanDefecto();          // mapa de Ocupación (agendaBloques/_plan): solo de referencia
+let agCal = agPlanDefecto();           // plantilla del Calendario (agendaBloques/_calendario): independiente del mapa
+let agUnsubCal = null;
 let agCambios = [];                     // bloques de un día (semana visible)
 let agUnsub = null, agUnsubB = null, agUnsubPlan = null, agRango = '';
 let agEditId = null;
@@ -100,7 +102,7 @@ function agBloquesDe(d){
   const iso = agISO(d), sem = agSemanaDe(d);
   const delDia = agCambios.filter(x=> x.fechaISO===iso && x.estado!=='anulado');
   const quitas = delDia.filter(x=> x.tipo==='quita');
-  const base = ((agPlan[sem]||{})[w] || []).map((b,i)=> ({...b, _src:'plan', _sem:sem, _w:w, _i:i}))
+  const base = ((agCal[sem]||{})[w] || []).map((b,i)=> ({...b, _src:'cal', _sem:sem, _w:w, _i:i}))
     .filter(b=> !quitas.some(q=> agMismo(q,b)));
   const agrega = delDia.filter(x=> x.tipo==='agrega').map(x=> ({c:x.c, p:x.p, d:x.d, h:x.h, e:x.e||'', col:x.col||'', _src:'dia', _id:x.id}));
   return [...base, ...agrega];
@@ -111,7 +113,7 @@ function agDiasVisibles(){
 }
 function agTodasLasAgendas(){
   const s = new Set();
-  Object.values(agPlan).forEach(sem=> Object.values(sem).forEach(l=> (l||[]).forEach(b=> s.add(b.p))));
+  [agPlan, agCal].forEach(pl=> Object.values(pl).forEach(sem=> Object.values(sem).forEach(l=> (l||[]).forEach(b=> s.add(b.p)))));
   agCambios.forEach(x=> { if(x.tipo==='agrega' && x.estado!=='anulado') s.add(x.p); });
   return [...s].sort((a,b)=> a.localeCompare(b));
 }
@@ -122,6 +124,10 @@ function agSuscribir(){
       if(s.exists && s.data().semanas) agPlan = s.data().semanas;
       if(vistaActual==='agenda') agRender();
     }, e=> console.error('agenda plan', e));
+    agUnsubCal = db.collection('agendaBloques').doc('_calendario').onSnapshot(s=>{
+      if(s.exists && s.data().semanas) agCal = s.data().semanas;
+      if(vistaActual==='agenda') agRender();
+    }, e=> console.error('agenda calendario', e));
   }
   const l = agLunes(agFecha);
   const desde = agISO(l), hasta = agISO(agSumar(l,6));
@@ -431,14 +437,25 @@ function agAbrirBloque(b, pre, modo='dia'){
   document.getElementById('agbQuitar').classList.toggle('col-hidden', !b);
   document.getElementById('agbAviso').textContent = modo==='plan'
     ? 'Cambia el mapa de ocupación. El calendario no se toca.'
-    : 'Cambia solo este día del calendario. El mapa de ocupación no se toca.';
+    : 'Cambia el calendario. El mapa de ocupación no se toca.';
+  document.getElementById('agbAlcanceWrap').classList.toggle('col-hidden', modo==='plan');
+  document.querySelectorAll('#agbAlcance [data-a]').forEach(x=> x.classList.toggle('on', x.dataset.a==='dia'));
+  if(modo!=='plan') agPintarAlcance();
   document.getElementById('overlayAgBloque').classList.add('show');
   if(!b) setTimeout(()=> document.getElementById('agbProf').focus(), 50);
 }
 const agCerrarBloque = ()=> document.getElementById('overlayAgBloque').classList.remove('show');
-async function agGuardarPlan(nuevo){
-  await db.collection('agendaBloques').doc('_plan').set({semanas: nuevo, modificadoPor: currentUser.nombre, modificadoEn: firebase.firestore.FieldValue.serverTimestamp()});
-  agPlan = nuevo;
+async function agGuardarPlantilla(doc, nuevo){
+  await db.collection('agendaBloques').doc(doc).set({semanas: nuevo, modificadoPor: currentUser.nombre, modificadoEn: firebase.firestore.FieldValue.serverTimestamp()});
+  if(doc==='_plan') agPlan = nuevo; else agCal = nuevo;
+}
+function agPintarAlcance(){
+  const f = document.getElementById('agbFecha').value;
+  const d = f ? agDeISO(f) : null, w = d ? d.getDay() : 0;
+  const bt = document.querySelector('#agbAlcance [data-a="siempre"]');
+  bt.textContent = (w>=1 && w<=5) ? `Siempre (${AG_DIAS[w-1].toLowerCase()} de semana ${agSemanaDe(d)})` : 'Siempre';
+  bt.disabled = !(w>=1 && w<=5);
+  if(bt.disabled) document.querySelectorAll('#agbAlcance [data-a]').forEach(x=> x.classList.toggle('on', x.dataset.a==='dia'));
 }
 const agLimpio = b=>{ const o = {c:b.c, p:b.p, d:b.d, h:b.h}; if(b.e) o.e = b.e; if(b.col) o.col = b.col; return o; };
 async function agAgregarDia(fechaISO, b, tipo){
@@ -447,6 +464,7 @@ async function agAgregarDia(fechaISO, b, tipo){
 async function agGuardarBloque(quitar){
   const modo = agBloqueModo, orig = agBloqueEdit;
   const fechaISO = modo==='dia' ? document.getElementById('agbFecha').value : '';
+  const siempre = modo==='dia' && (document.querySelector('#agbAlcance .on')||{dataset:{}}).dataset.a==='siempre';
   let nuevo = null;
   if(!quitar){
     const p = document.getElementById('agbProf').value.trim();
@@ -459,7 +477,7 @@ async function agGuardarBloque(quitar){
     const pisa = otros.filter(x=> x.c===nuevo.c && !(orig && agMismo(x,orig)) && agMin(x.d) < agMin(nuevo.h) && agMin(nuevo.d) < agMin(x.h));
     if(pisa.length && !await ummConfirm(`Se pisa con ${pisa.map(x=> x.p+' '+agHoraTxt(x.d)+'–'+agHoraTxt(x.h)).join(', ')} en ${nuevo.c}. ¿Guardar igual?`, {si:'Guardar igual', no:'Volver'})) return;
   } else {
-    if(!await ummConfirm(modo==='plan' ? 'Se quita el bloque del mapa de ocupación. ¿Seguir?' : 'Se quita el bloque solo de este día del calendario. ¿Seguir?', {si:'Quitar', no:'Volver'})) return;
+    if(!await ummConfirm(modo==='plan' ? 'Se quita el bloque del mapa de ocupación. ¿Seguir?' : siempre ? 'Se quita el bloque del calendario todas las semanas que corresponden. ¿Seguir?' : 'Se quita el bloque solo de este día del calendario. ¿Seguir?', {si:'Quitar', no:'Volver'})) return;
   }
   const btn = document.getElementById('agbGuardar'); btn.disabled = true;
   try{
@@ -469,7 +487,16 @@ async function agGuardarBloque(quitar){
       plan[s] = plan[s] || {}; plan[s][w] = plan[s][w] || [];
       if(orig){ const i = plan[s][w].findIndex(x=> agMismo(x, orig)); if(i>=0) plan[s][w].splice(i,1); }
       if(nuevo) plan[s][w].push(agLimpio(nuevo));
-      await agGuardarPlan(plan);
+      await agGuardarPlantilla('_plan', plan);
+    } else if(siempre){
+      const d = agDeISO(fechaISO), s = agSemanaDe(d), w = d.getDay();
+      const cal = JSON.parse(JSON.stringify(agCal));
+      cal[s] = cal[s] || {}; cal[s][w] = cal[s][w] || [];
+      if(orig && orig._src==='cal'){ const l = cal[orig._sem][orig._w]; const i = l.findIndex(x=> agMismo(x, orig)); if(i>=0) l.splice(i,1); }
+      if(orig && orig._src==='dia') await db.collection('agendaBloques').doc(orig._id).update({estado:'anulado', anuladoPor: currentUser.nombre});
+      if(nuevo) cal[s][w].push(agLimpio(nuevo));
+      await agGuardarPlantilla('_calendario', cal);
+      agFecha = d;
     } else {
       if(orig && orig._src==='dia'){
         if(nuevo) await db.collection('agendaBloques').doc(orig._id).update({...agLimpio(nuevo), fechaISO, e: nuevo.e||'', modificadoPor: currentUser.nombre});
@@ -527,6 +554,8 @@ async function agGuardarBloque(quitar){
   $('agbVolver').onclick = agCerrarBloque;
   $('agbGuardar').onclick = ()=> agGuardarBloque(false);
   $('agbQuitar').onclick = ()=> agGuardarBloque(true);
+  $('agbFecha').onchange = agPintarAlcance;
+  document.querySelectorAll('#agbAlcance [data-a]').forEach(b=> b.onclick = ()=>{ if(!b.disabled) document.querySelectorAll('#agbAlcance [data-a]').forEach(x=> x.classList.toggle('on', x===b)); });
   $('agbDesde').onchange = ()=>{ const h = $('agbHasta').value, de = $('agbDesde').value; $('agbHasta').innerHTML = agOpcionesHasta(de, agMin(h) > agMin(de) ? h : agHHMM(Math.min(agMin(de)+240, AG_FIN*60)), 30); };
   document.querySelectorAll('#agbCons [data-c]').forEach(b=> b.onclick = ()=> document.querySelectorAll('#agbCons [data-c]').forEach(x=> x.classList.toggle('on', x===b)));
   attachAutocomplete($('agbProf'), agProfs);
