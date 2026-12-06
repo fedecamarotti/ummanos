@@ -13,8 +13,8 @@
 // bu / bp: botones fijos de cada uno en PAGO A UMMANA / PAGO A PROFESIONAL (pedido de Fede 30/11/2026)
 const LQ_BU_CONS = ['alq','extra','otroU'], LQ_BP_MED = ['jornada','supl','otroP'], LQ_BU_PROF = ['alq','otroU'], LQ_BP_PROF = ['clases','taller','otroP'];
 const LQ_PERSONAS = [
-  {n:'VICTORIA BARBIERI',  area:'DERMATOLOGIA / MED. FUNCIONAL', grupo:'consultorio', adelantado:true, bu:['alq','extra','insumos','harmony','honorarios','otroU'], bp:LQ_BP_MED},
-  {n:'GABRIELA BASLINI',   area:'GINECOLOGIA / MED. FUNCIONAL',  grupo:'consultorio', adelantado:true, bu:['alq','extra','insumos','gelesCosto','gelesPct','otroU'], bp:LQ_BP_MED},
+  {n:'VICTORIA BARBIERI',  area:'DERMATOLOGIA / MED. FUNCIONAL', grupo:'consultorio', adelantado:true, bu:['alq','extra','insumos','harmony','honorarios','ctaCte','otroU'], bp:LQ_BP_MED},
+  {n:'GABRIELA BASLINI',   area:'GINECOLOGIA / MED. FUNCIONAL',  grupo:'consultorio', adelantado:true, bu:['alq','extra','otroU'], bp:['jornada','supl','pctSuero','gelesCostoP','gelesPctP','otroP']},
   {n:'CECILIA RYNKIEWICZ', area:'MED. DEL DOLOR',                grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:LQ_BP_MED},
   {n:'LUCIA CAMPOS',       area:'GASTROENTEROLOGIA',             grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:LQ_BP_MED},
   {n:'LUCIANA REAL',       area:'MED. DEL SUEÑO',                grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:LQ_BP_MED},
@@ -22,9 +22,9 @@ const LQ_PERSONAS = [
   {n:'FLORENCIA TORRES',   area:'COSMETOLOGIA',                  grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:['asist','otroP']},
   {n:'EUGENIA BARBIERI',   area:'PSICOLOGIA / ALFARERIA',        grupo:'consultorio', adelantado:true, bu:LQ_BU_PROF, bp:LQ_BP_PROF},
   {n:'BELEN PARKS',        area:'UROLOGIA',                      grupo:'consultorio', adelantado:false, bu:['alq'], bp:['otroP']},
-  {n:'VIRNA CALABRO',      area:'NUTRICION',                     grupo:'consultorio', adelantado:false, bu:['alq','pctPx','otroU'], bp:['jornada','otroP']},
+  {n:'VIRNA CALABRO',      area:'NUTRICION',                     grupo:'consultorio', adelantado:false, bu:['alq','consultaOnline','otroU'], bp:['jornada','otroP']},
   {n:'MARIELA HERRERO',    area:'PSICOLOGIA / MEDITACION',       grupo:'consultorio', adelantado:false, bu:LQ_BU_PROF, bp:['clases','grupo','taller','otroP']},
-  {n:'PEDRO BARBIERI',     area:'YOGA / ADMINISTRACION',         grupo:'profesor', bu:LQ_BU_PROF, bp:['sueldoAdm','clases','taller','otroP'], tallerPct:40},
+  {n:'PEDRO BARBIERI',     area:'YOGA / ADMINISTRACION',         grupo:'profesor', bu:['insumos','ctaCte','otroU'], bp:['sueldoAdm','clases','taller','otroP'], tallerPct:40},
   {n:'ALMA VACAREZZA',     area:'PUNTILLISMO',                   grupo:'profesor', bu:['otroU'], bp:LQ_BP_PROF},
   {n:'ANA CRUPI',          area:'YOGA',                          grupo:'profesor', bu:LQ_BU_PROF, bp:LQ_BP_PROF},
   {n:'EUGENIA FERRETI',    area:'YOGA',                          grupo:'profesor', bu:LQ_BU_PROF, bp:LQ_BP_PROF, tallerPct:40},
@@ -41,12 +41,13 @@ const LQ_PERSONAS = [
 // Texto de cada botón
 const LQ_BOTONES = {
   alq:'Alquiler consultorio', extra:'Hora extra', insumos:'Insumos sueroterapia', harmony:'Liquidación Harmony 26%', honorarios:'Honorarios Fede',
-  gelesCosto:'Venta geles costo', gelesPct:'Venta geles % Gaby', pctPx:'% Ummana pacientes', otroU:'Otro',
+  gelesCosto:'Venta geles costo', gelesPct:'Venta geles % Gaby', pctPx:'% Ummana pacientes', ctaCte:'Cta cte', consultaOnline:'Consulta online', otroU:'Otro',
+  pctSuero:'% Sueroterapia', gelesCostoP:'Venta geles costo', gelesPctP:'% Venta geles',
   jornada:'% Jornada tratamientos', supl:'% Suplementación', orientacion:'Pacientes orientación', asist:'% Asist. jornada tratamientos',
   sueldo:'Sueldo', sueldoAdm:'Sueldo administración', clases:'Clases', grupo:'Grupo estudio', taller:'Talleres', horas:'Horas', bonus:'Bonus clases', supPx:'Px suplementación', otroP:'Otro',
 };
-const LQ_BU_TODOS = ['alq','extra','insumos','harmony','honorarios','gelesCosto','gelesPct','pctPx','otroU'];
-const LQ_BP_TODOS = ['sueldo','sueldoAdm','clases','taller','grupo','jornada','asist','supl','orientacion','horas','bonus','supPx','otroP'];
+const LQ_BU_TODOS = ['alq','extra','insumos','harmony','honorarios','gelesCosto','gelesPct','pctPx','ctaCte','consultaOnline','otroU'];
+const LQ_BP_TODOS = ['sueldo','sueldoAdm','clases','taller','grupo','jornada','asist','supl','pctSuero','gelesCostoP','gelesPctP','orientacion','horas','bonus','supPx','otroP'];
 const LQ_GRUPOS = [['consultorio','Consultorios'], ['profesor','Profesores y talleres'], ['personal','Personal']];
 // Valor hora de consultorio: turnos cortos / jornadas de 8 h o más / Consultorio 03 (psicología)
 const LQ_VH = {corto:30250, largo:27500, c03:16500};
@@ -594,7 +595,12 @@ function lqAgregar(tipo){
   if(tipo==='honorarios') l.ummana.push({c:'HONORARIOS FEDE', imp:''});
   if(tipo==='gelesCosto') l.ummana.push({c:'VENTA GELES COSTO', imp:''});
   if(tipo==='gelesPct') l.ummana.push({c:'VENTA GELES % GABY', imp:''});
+  if(tipo==='ctaCte') l.ummana.push({c:'CTA CTE ', imp:''});
+  if(tipo==='consultaOnline') l.ummana.push({c:'CONSULTA ONLINE', imp:''});
   if(tipo==='supl')   l.prof.push({c:'% SUPLEMENTACION', imp:''});
+  if(tipo==='pctSuero') l.prof.push({c:'% SUEROTERAPIA', imp:''});
+  if(tipo==='gelesCostoP') l.prof.push({c:'VENTA GELES COSTO', imp:''});
+  if(tipo==='gelesPctP') l.prof.push({c:'% VENTA GELES', imp:''});
   if(tipo==='bonus')  l.prof.push({c:'BONUS CLASES', imp:0});
   if(tipo==='sueldo') l.prof.push({c:'SUELDO', imp:'', fijo:true, cat:'sueldo'});
   if(tipo==='sueldoAdm') l.prof.push({c:'SUELDO ADMINISTRACION', imp:'', fijo:true, cat:'sueldo'});
