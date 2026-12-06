@@ -1198,9 +1198,7 @@ function filaConceptoHTML(c, esNueva, pos, total){
   return `
     <div class="fila-editable lp-fila ${sucio ? 'sucio' : ''} ${esNueva ? 'nuevo' : ''}" data-id="${c.id||''}" data-tmp="${c.tmp||''}" data-profesional-original="${escAttr(c.profesional||'')}" data-concepto-original="${escAttr(c.concepto||'')}" data-codigo="${escAttr(c.codigo||'')}">
       <input type="hidden" class="cc-profesional" value="${escAttr(c.profesional||'')}">
-      ${esNueva ? '<span class="lp-mov"></span>' : `<span class="lp-mov">
-        <button type="button" class="lp-up" data-mover="${c.id}" data-dir="-1" title="Subir" ${pos===0?'disabled':''}>▲</button>
-        <button type="button" class="lp-down" data-mover="${c.id}" data-dir="1" title="Bajar" ${pos===total-1?'disabled':''}>▼</button></span>`}
+      ${esNueva || pos==null ? '<span class="lp-mov"></span>' : `<span class="lp-mov lp-drag" title="Mantené apretado y arrastrá para cambiar el orden" aria-label="Arrastrar para ordenar"><svg width="10" height="16" viewBox="0 0 10 16"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg></span>`}
       <input type="text" class="cc-concepto lp-nom" value="${escAttr(c.concepto||'')}" placeholder="Nombre del tratamiento">
       <select class="cc-tipo lp-tipo" title="Ingreso o egreso">
         <option value="ingreso" ${c.tipo!=='egreso'?'selected':''}>Ingreso</option>
@@ -1236,7 +1234,7 @@ function renderConceptosBusqueda(){
       <div class="lp-head"><div><div class="lp-tit">${lpArea}</div><div class="lp-sub">${lista.length} ${lista.length===1?'ítem':'ítems'}${ventas!==lista.length ? ` · ${lista.length-ventas} de egreso` : ''}${lpEsProducto(lpArea) ? ' · precios desde Productos › Stock' : ''}</div></div>
         <button type="button" class="btn lp-add" id="lpAgregar">＋ Agregar</button></div>
       ${nueva}
-      ${vis.length ? vis.map(c=> filaConceptoHTML(c, false, lista.indexOf(c), lista.length)).join('') : (nueva ? '' : '<div class="empty-state">Esta área todavía no tiene ítems. Tocá “Agregar”.</div>')}
+      ${vis.length ? vis.map(c=> filaConceptoHTML(c, false, vis.length===lista.length ? lista.indexOf(c) : null, lista.length)).join('') : (nueva ? '' : '<div class="empty-state">Esta área todavía no tiene ítems. Tocá “Agregar”.</div>')}
     </div></div>`;
   cont.querySelectorAll('.lp-area').forEach(b=> b.onclick = ()=>{ lpArea = b.dataset.area; mostrarNuevoConcepto = false; renderConceptosBusqueda(); cont.querySelector('.lp-items').scrollTop = 0; });
   document.getElementById('lpAgregar').onclick = ()=>{ mostrarNuevoConcepto = true; renderConceptosBusqueda(); const n = cont.querySelector('.lp-items .lp-fila.nuevo .lp-nom'); if(n) n.focus(); };
@@ -1259,7 +1257,7 @@ function renderConceptosBusqueda(){
     f.querySelectorAll('input, select').forEach(el=>{ el.addEventListener('input', leer); el.addEventListener('change', leer); });
   });
   lpBarra();
-  cont.querySelectorAll('[data-mover]').forEach(b=> b.onclick = ()=> moverConcepto(b.dataset.mover, Number(b.dataset.dir)));
+  cont.querySelectorAll('.lp-drag').forEach(h=> h.addEventListener('pointerdown', lpArrastrar));
   const sel = cont.querySelector('.lp-area.on'); if(sel && sel.scrollIntoView && !renderConceptosBusqueda._vista){ renderConceptosBusqueda._vista = true; sel.scrollIntoView({block:'nearest'}); }
 }
 function lpBarra(){
@@ -1302,6 +1300,50 @@ async function guardarListaPrecios(){
   renderConceptosBusqueda();
 }
 document.getElementById('lpGuardar').onclick = guardarListaPrecios;
+// Arrastrar con los puntitos: la fila sigue al dedo / mouse y al soltar queda ahí (se guarda el orden de toda el área)
+function lpArrastrar(e){
+  if(e.button!==undefined && e.button!==0) return;
+  e.preventDefault();
+  const fila = e.currentTarget.closest('.lp-fila'), cont = fila.parentElement, scroller = fila.closest('.lp-items');
+  const filas = ()=> [...cont.querySelectorAll('.lp-fila:not(.nuevo)')];
+  const antes = filas().map(f=> f.dataset.id).join(',');
+  const r0 = fila.getBoundingClientRect(), dy0 = e.clientY - r0.top;
+  // fantasma que se mueve con el puntero; la fila real queda marcada donde va a caer
+  const fant = fila.cloneNode(true); fant.classList.add('lp-fantasma');
+  Object.assign(fant.style, {position:'fixed', left: r0.left+'px', top: r0.top+'px', width: r0.width+'px', pointerEvents:'none', zIndex: 3000});
+  document.body.appendChild(fant);
+  fila.classList.add('lp-hueco');
+  let y = e.clientY, raf = 0;
+  const mover = ev=>{
+    y = ev.clientY; fant.style.top = (y - dy0) + 'px';
+    const otras = filas().filter(f=> f!==fila);
+    const destino = otras.find(f=>{ const r = f.getBoundingClientRect(); return y < r.top + r.height/2; });
+    if(destino){ if(destino.previousElementSibling!==fila) cont.insertBefore(fila, destino); }
+    else { const ult = otras[otras.length-1]; if(ult && ult.nextElementSibling!==fila) ult.after(fila); }
+  };
+  const auto = ()=>{   // si llevás la fila al borde, la lista se desplaza sola
+    const r = scroller.getBoundingClientRect();
+    if(y < r.top + 50) scroller.scrollTop -= 12; else if(y > r.bottom - 50) scroller.scrollTop += 12;
+    raf = requestAnimationFrame(auto);
+  };
+  raf = requestAnimationFrame(auto);
+  const soltar = async ()=>{
+    cancelAnimationFrame(raf);
+    document.removeEventListener('pointermove', mover); document.removeEventListener('pointerup', soltar); document.removeEventListener('pointercancel', soltar);
+    fant.remove(); fila.classList.remove('lp-hueco');
+    const ids = filas().map(f=> f.dataset.id);
+    if(ids.join(',')===antes) return;
+    try{
+      const lote = db.batch();
+      const porId = Object.fromEntries((CONCEPTOS[lpArea]||[]).map(c=> [c.id, c]));
+      ids.forEach((id, k)=>{ const c = porId[id]; if(c && c.orden!==k){ lote.update(db.collection('conceptos').doc(id), {orden: k}); c.orden = k; } });
+      await lote.commit();
+      CONCEPTOS[lpArea] = (CONCEPTOS[lpArea]||[]).slice().sort(ordenListaPrecios);
+    }catch(err){ alert('No se pudo guardar el orden: ' + err.message); }
+    renderConceptosBusqueda();
+  };
+  document.addEventListener('pointermove', mover); document.addEventListener('pointerup', soltar); document.addEventListener('pointercancel', soltar);
+}
 // Subir / bajar: se guarda el orden de toda el área (así queda fijo para todos)
 async function moverConcepto(id, dir){
   const lista = (CONCEPTOS[lpArea] || []).slice().sort(ordenListaPrecios);

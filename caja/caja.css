@@ -2118,3 +2118,11 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 .lp-pend{width:7px;height:7px;border-radius:50%;background:#d9a441;flex:0 0 7px;}
 .lp-guardar{opacity:.55;}
 .lp-guardar.hay{opacity:1;}
+
+/* Lista de precios: arrastrar para ordenar */
+.lp-drag{cursor:grab;touch-action:none;display:flex;align-items:center;justify-content:center;width:22px;height:30px;border-radius:6px;color:#a6a296;user-select:none;-webkit-user-select:none;}
+.lp-drag svg{fill:currentColor;}
+.lp-drag:hover{background:#f1ead6;color:#5f5e5a;}
+.lp-fila.lp-hueco{opacity:.35;background:#f1ead6;}
+.lp-fantasma{background:#fffdf8;border:1px solid #d9d4c3;border-radius:8px;box-shadow:0 8px 22px rgba(60,55,40,.18);cursor:grabbing;padding:7px 6px !important;}
+body.lp-arrastrando, body.lp-arrastrando *{cursor:grabbing !important;user-select:none;}
