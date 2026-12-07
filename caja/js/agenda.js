@@ -334,6 +334,7 @@ function agRenderCal(){
 
 /* ---------- vista mes ---------- */
 function agRenderMes(){
+  // Vista mes: cada día partido en C1 | C2 con un cuadrito por bloque de profesional (respeta el ojito)
   document.getElementById('agPeriodo').textContent = agPeriodoTxt();
   const cont = document.getElementById('agCal');
   const y = agFecha.getFullYear(), m = agFecha.getMonth();
@@ -341,25 +342,22 @@ function agRenderMes(){
   const ultimo = new Date(y, m+1, 0);
   const semanas = Math.ceil((Math.round((ultimo - ini)/864e5) + 1) / 7);
   const hoy = agISO(new Date());
-  const max = agMovil() ? 2 : 3;
-  agPintados = [];
   let celdas = '';
   for(let i=0; i<semanas*7; i++){
     const d = agSumar(ini, i), iso = agISO(d);
-    const items = [...agDelDia(iso,'C1'), ...agDelDia(iso,'C2')]
-      .filter((t,j,arr)=> agVisible(t.prof) && arr.findIndex(x=> x.id===t.id)===j)   // los de "ambos" una sola vez
-      .sort((a,b)=> agMin(a.desde)-agMin(b.desde));
+    const bl = agBloquesDe(d).filter(b=> agVisible(b.p));
+    const lado = c=> bl.filter(b=> b.c===c).sort((a,b)=> agMin(a.d)-agMin(b.d)).map(b=>{
+      const E = agEstilo(b);
+      return `<i style="background:${E.bg};border-color:${E.c}" title="${agEsc(c+' · '+agEtiqueta(b)+' · '+agHoraTxt(b.d)+'–'+agHoraTxt(b.h))}"></i>`;
+    }).join('');
     const num = d.getDate()===1 ? `1 ${AG_MESES[d.getMonth()].slice(0,3)}` : d.getDate();
     celdas += `<div class="ag-mes-celda${d.getMonth()!==m?' fuera':''}${iso===hoy?' hoy':''}" data-f="${iso}">
-      <button type="button" class="ag-mes-num" data-f="${iso}">${num}</button>
-      ${items.slice(0,max).map(t=>{ const k = agPintados.push(t)-1; const bq = agEsBloqueo(t);
-        return `<button type="button" class="ag-mes-it${bq?' bq':''}" data-k="${k}" title="${agEsc(t.desde+'–'+t.hasta+' · '+(bq?'Bloqueo: '+(t.detalle||''):agTxtTurno(t)))}"><i style="background:${bq?'#8a8170':agColor(t)}"></i><span class="h">${agHoraTxt(t.desde).replace(/^(\d+)$/,'$1:00')}</span><span class="n">${bq?'':agIconos(t, agColor(t))}${agEsc(bq ? (t.detalle||'Bloqueo') : agTxtTurno(t))}</span></button>`; }).join('')}
-      ${items.length>max ? `<button type="button" class="ag-mes-mas" data-f="${iso}">${items.length-max} más</button>` : ''}
+      <span class="ag-mes-num">${num}</span>
+      <div class="ag-mes-cons"><div>${lado('C1')}</div><div>${lado('C2')}</div></div>
     </div>`;
   }
   cont.innerHTML = `<div class="ag-mes" style="--sem:${semanas}">${['LUN','MAR','MIÉ','JUE','VIE','SÁB','DOM'].map(x=> `<div class="ag-mes-cab">${x}</div>`).join('')}${celdas}</div>`;
-  cont.querySelectorAll('.ag-mes-it').forEach(b=> b.onclick = e=>{ e.stopPropagation(); agAbrirTurno(agPintados[Number(b.dataset.k)]); });
-  cont.querySelectorAll('.ag-mes-num, .ag-mes-mas, .ag-mes-celda').forEach(b=> b.onclick = e=>{ e.stopPropagation(); agFecha = agDeISO(b.dataset.f); agVista = 'dia'; agMostrar(); });
+  cont.querySelectorAll('.ag-mes-celda').forEach(c=> c.onclick = ()=>{ agFecha = agDeISO(c.dataset.f); agVista = 'dia'; agMostrar(); });
 }
 
 /* ---------- ocupación ---------- */
