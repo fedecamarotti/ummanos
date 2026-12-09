@@ -90,7 +90,9 @@ function precioCremaAl(clave, fechaISO){
   if(!hist.length) return p;
   let vig = hist[0];
   hist.forEach(h=>{ if(h.desde <= fechaISO) vig = h; });
-  return vig;
+  // si en el historial ese dato quedó vacío (costo cargado sin historial), se usa el que figura hoy en Stock
+  const vacio = v=> v==null || v==='';
+  return {...vig, costo: vacio(vig.costo) ? p.costo : vig.costo, venta: vacio(vig.venta) ? p.venta : vig.venta};
 }
 function calcularCrema(m){
   const ex = cremasExtra[m.id] || {};
