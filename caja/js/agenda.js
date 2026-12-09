@@ -356,6 +356,7 @@ function agEmpezarArrastre(e, col, filas){
   if(e.button !== 0 || e.pointerType !== 'mouse') return;          // en el celular la agenda se desplaza con el dedo
   const el = e.target.closest('.ag-turno'); if(!el) return;
   const t = agPintados[Number(el.dataset.k)]; if(!t || !t.id || t.recurrente) return;   // las series no se arrastran
+  e.preventDefault();   // que no seleccione texto al arrastrar
   const slotPx = col.getBoundingClientRect().height / filas;
   const a0 = agMin(t.desde), dur = agMin(t.hasta) - a0;
   const t0 = parseFloat(el.style.getPropertyValue('--t'));
@@ -363,7 +364,7 @@ function agEmpezarArrastre(e, col, filas){
   const mover = ev=>{
     const d = Math.round((ev.clientY - y0) / slotPx);
     if(!moviendo && Math.abs(ev.clientY - y0) < 5) return;
-    if(!moviendo){ moviendo = true; el.classList.add('ag-arrastrando'); document.body.style.cursor = 'grabbing'; }
+    if(!moviendo){ moviendo = true; window.getSelection()?.removeAllRanges(); el.classList.add('ag-arrastrando'); document.body.style.cursor = 'grabbing'; }
     const min = (AG_INI*60 - a0)/AG_SLOT, max = (AG_FIN*60 - dur - a0)/AG_SLOT;
     delta = Math.max(min, Math.min(max, d));
     el.style.setProperty('--t', t0 + delta);
