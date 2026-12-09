@@ -203,7 +203,9 @@ function agListaOjo(){
 /* ---------- calendario ---------- */
 function agColor(t){
   const b = agBloquesDe(agDeISO(t.fechaISO)).find(b=> b.c===t.consul && agMin(t.desde) >= agMin(b.d) && agMin(t.desde) < agMin(b.h));
-  return b ? agEstilo(b).c : (t.prof ? agEstilo({p:t.prof}).c : '#b69a62');
+  // turno de otro profesional cargado en este bloque: va con el color de SU profesional (ayuda a ver errores de carga)
+  if(t.prof && (!b || t.prof !== b.p)) return agEstilo({p:t.prof}).c;
+  return b ? agEstilo(b).c : '#b69a62';
 }
 function agLanes(lista){
   // turnos que se pisan van lado a lado
