@@ -977,7 +977,9 @@ btnEliminar.onclick = async ()=>{
           if(!snapDeuda.exists) continue;
           const pagosDeuda = pagosDe(snapDeuda.data()).slice();
           porMov[movId].forEach(idx=>{
-            if(pagosDeuda[idx]) pagosDeuda[idx] = {...pagosDeuda[idx], saldada:false, fechaSaldadoISO:null, fechaSaldadoDisplay:null, saldadoPorMovId:null};
+            // solo se revierte si la saldó ESTE movimiento (si la saldó otro pago que sigue cargado, queda saldada)
+            const p = pagosDeuda[idx];
+            if(p && (!p.saldadoPorMovId || p.saldadoPorMovId === editingId)) pagosDeuda[idx] = {...p, saldada:false, fechaSaldadoISO:null, fechaSaldadoDisplay:null, saldadoPorMovId:null};
           });
           await refDeuda.update({ pagos: pagosDeuda, tieneDeudaPendiente: tieneDeudaPendiente(pagosDeuda) });
         }
@@ -1180,10 +1182,23 @@ btnGuardarMov.onclick = async ()=>{
   let nuevoMovId = null;
   if(modo==='editar'){
     if(!await ummConfirm("¿Está seguro de editar este registro? Esta opción no tiene vuelta atrás.")) return;
+    // Si este registro tenía deudas ya saldadas por otro pago, al editarlo se conservan saldadas
+    // (antes se perdía la marca y la deuda volvía a aparecer en Deudores)
+    try{
+      const orig = pagosDe((await db.collection('movimientos').doc(editingId).get()).data() || {});
+      const debesOrig = orig.filter(p=> p.medio==='debe');
+      let i = 0;
+      pagos.forEach((p, k)=>{
+        if(p.medio !== 'debe') return;
+        const o = debesOrig[i++];
+        if(o && o.saldada) pagos[k] = {...p, saldada:true, fechaSaldadoISO:o.fechaSaldadoISO||null, fechaSaldadoDisplay:o.fechaSaldadoDisplay||null, saldadoPorMovId:o.saldadoPorMovId||null};
+      });
+    }catch(e){ console.error(e); }
+    const pendienteDeudaEd = tieneDeudaPendiente(pagos);
     const cambios = {
       pac: pacValor, prof: selProfesional.value, concepto: selConcepto.value, codigo,
       notas: document.getElementById('inpNotas').value, moneda: monedaSel, valor: valorNum,
-      pagos, tieneDeudaPendiente: pendienteDeuda, jornada: movJornada, caja: movCaja,
+      pagos, tieneDeudaPendiente: pendienteDeudaEd, jornada: movJornada, caja: movCaja,
       actualizadoEn: firebase.firestore.FieldValue.serverTimestamp(),
       ...(datosDesc || {descuentoPct: firebase.firestore.FieldValue.delete(), descuentoLbl: firebase.firestore.FieldValue.delete(), valorLista: firebase.firestore.FieldValue.delete()}),
       ...(datosCot || {cotizacionCrema: firebase.firestore.FieldValue.delete(), valorListaUsd: firebase.firestore.FieldValue.delete()}),
