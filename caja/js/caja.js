@@ -631,7 +631,14 @@ function recalcularPagos(origen){
     let s2 = 0; filas.forEach(r=> s2 += valorPagoEnTotal(r).valor);
     const r2 = Math.round((total - s2)*100)/100;
     aviso.classList.toggle('ok', Math.abs(r2) < 1);
-    aviso.textContent = hayOtra && total ? (Math.abs(r2) < 1 ? 'Pagos completos.' : (r2 > 0 ? `Resta: ${fmtMonto(r2, monedaSel)} (queda como deuda)` : `Los pagos superan el total por ${fmtMonto(-r2, monedaSel)}`)) : '';
+    // con más de un medio de pago: suma de lo cargado y lo que falta, al lado de "+ Agregar pago" (se va al completar)
+    const sumaEl = document.getElementById('pagosSuma');
+    const verSuma = filas.length > 1 && total > 0 && Math.abs(r2) >= 1;
+    if(sumaEl){
+      sumaEl.classList.toggle('col-hidden', !verSuma);
+      sumaEl.textContent = verSuma ? `Suma medios de pago ${fmtMonto(Math.round(s2), monedaSel)} / ${r2 > 0 ? 'Falta' : 'Sobra'} ${fmtMonto(Math.round(Math.abs(r2)), monedaSel)}` : '';
+    }
+    aviso.textContent = hayOtra && total && !verSuma ? (Math.abs(r2) < 1 ? 'Pagos completos.' : (r2 > 0 ? `Resta: ${fmtMonto(r2, monedaSel)} (queda como deuda)` : `Los pagos superan el total por ${fmtMonto(-r2, monedaSel)}`)) : '';
   }
 }
 document.getElementById('btnAgregarPago').onclick = ()=>{
