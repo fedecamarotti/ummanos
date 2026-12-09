@@ -2375,3 +2375,7 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .ag-grid .ag-turno .ag-t-pac, .ag-grid .ag-turno.corto .ag-t-pac, .ag-grid.un-dia .ag-turno .ag-t-pac{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;white-space:normal !important;overflow-wrap:anywhere;line-height:1.25;flex:none;max-width:100%;}
 .ag-turno .ag-t-ex{white-space:normal;}
 .ag-turno .ag-t-hs{white-space:nowrap;}
+/* arrastrar turnos (09/12/2026) */
+@media (pointer:fine){ .ag-turno:not(.ag-serie){cursor:grab;} }
+.ag-turno.ag-arrastrando{z-index:6;opacity:.92;box-shadow:0 6px 16px rgba(58,47,28,.28);cursor:grabbing;user-select:none;overflow:visible;}
+.ag-turno.ag-arrastrando::after{content:attr(data-hora);position:absolute;right:4px;top:-18px;background:#3f4a3c;color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;white-space:nowrap;}

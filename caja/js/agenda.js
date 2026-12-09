@@ -337,7 +337,9 @@ function agRenderCal(){
       fan.textContent = '+ ' + agHora(AG_INI*60 + i*AG_SLOT);
     });
     col.addEventListener('mouseleave', ()=> fan.style.display='none');
+    col.addEventListener('pointerdown', e=> agEmpezarArrastre(e, col, filas));
     col.addEventListener('click', e=>{
+      if(agArrastreHecho){ agArrastreHecho = false; return; }   // fue un arrastre, no un clic
       const bn = e.target.closest('.ag-b-nom');
       if(bn){ agAbrirBloque(agBloquesPintados[Number(bn.dataset.b)]); return; }
       const t = e.target.closest('.ag-turno');
@@ -346,6 +348,45 @@ function agRenderCal(){
       agAbrirTurno(null, {fechaISO: col.dataset.f, consul: col.dataset.c, desde: agHHMM(AG_INI*60 + i*AG_SLOT)});
     });
   });
+}
+
+/* ---------- mover un turno arrastrándolo (arriba / abajo, mismo día y consultorio) ---------- */
+let agArrastreHecho = false;
+function agEmpezarArrastre(e, col, filas){
+  if(e.button !== 0 || e.pointerType !== 'mouse') return;          // en el celular la agenda se desplaza con el dedo
+  const el = e.target.closest('.ag-turno'); if(!el) return;
+  const t = agPintados[Number(el.dataset.k)]; if(!t || !t.id || t.recurrente) return;   // las series no se arrastran
+  const slotPx = col.getBoundingClientRect().height / filas;
+  const a0 = agMin(t.desde), dur = agMin(t.hasta) - a0;
+  const t0 = parseFloat(el.style.getPropertyValue('--t'));
+  const y0 = e.clientY; let delta = 0, moviendo = false;
+  const mover = ev=>{
+    const d = Math.round((ev.clientY - y0) / slotPx);
+    if(!moviendo && Math.abs(ev.clientY - y0) < 5) return;
+    if(!moviendo){ moviendo = true; el.classList.add('ag-arrastrando'); document.body.style.cursor = 'grabbing'; }
+    const min = (AG_INI*60 - a0)/AG_SLOT, max = (AG_FIN*60 - dur - a0)/AG_SLOT;
+    delta = Math.max(min, Math.min(max, d));
+    el.style.setProperty('--t', t0 + delta);
+    el.dataset.hora = agHHMM(a0 + delta*AG_SLOT) + ' – ' + agHHMM(a0 + delta*AG_SLOT + dur);
+  };
+  const soltar = async ()=>{
+    document.removeEventListener('pointermove', mover); document.removeEventListener('pointerup', soltar);
+    document.body.style.cursor = '';
+    if(!moviendo) return;
+    agArrastreHecho = true; setTimeout(()=> agArrastreHecho = false, 300);
+    el.classList.remove('ag-arrastrando'); delete el.dataset.hora;
+    if(!delta){ el.style.setProperty('--t', t0); return; }
+    const desde = agHHMM(a0 + delta*AG_SLOT), hasta = agHHMM(a0 + delta*AG_SLOT + dur);
+    const consuls = t.consul==='ambos' ? ['C1','C2'] : [t.consul];
+    const pisa = consuls.some(c=> agDelDia(t.fechaISO, c).some(o=> o.id!==t.id && agMin(o.desde) < agMin(hasta) && agMin(desde) < agMin(o.hasta)));
+    if(pisa){ el.style.setProperty('--t', t0); await ummAviso('En este horario se sobrepone con otro turno/bloqueo'); return; }
+    try{
+      await db.collection('agendaTurnos').doc(t.id).update({desde, hasta, modificadoPor: currentUser.nombre, modificadoEn: firebase.firestore.FieldValue.serverTimestamp()});
+      const loc = agTurnos.find(x=> x.id===t.id); if(loc){ loc.desde = desde; loc.hasta = hasta; }
+      agMostrar();
+    }catch(err){ el.style.setProperty('--t', t0); alert('No se pudo mover el turno: ' + err.message); }
+  };
+  document.addEventListener('pointermove', mover); document.addEventListener('pointerup', soltar);
 }
 
 /* ---------- vista mes ---------- */
