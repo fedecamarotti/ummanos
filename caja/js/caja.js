@@ -1028,10 +1028,13 @@ document.getElementById('guardarPaciente').onclick = async ()=>{
 document.getElementById('npMedio').addEventListener('change', e=> document.getElementById('npRefWrap').classList.toggle('col-hidden', e.target.value!=='REFERIDO'));
 
 selPaciente.addEventListener('input', refreshDeudasPaciente);
+const normPac = v => normBusqueda(v).replace(/\s+/g,' ').replace(/\s*,\s*/g,', ').trim();
+const mismoPaciente = (a, b)=> !!a && !!b && normPac(a) === normPac(b);
 function refreshDeudasPaciente(){
   const box = document.getElementById('deudasPacienteBox');
   const lista = document.getElementById('deudasPacienteLista');
-  const pendientes = movimientosDeuda.filter(d=>d.pac===selPaciente.value && d.movId!==editingId);
+  // se compara el nombre sin importar mayúsculas, tildes ni espacios de más (si no, a veces la deuda no aparecía para marcar)
+  const pendientes = movimientosDeuda.filter(d=> mismoPaciente(d.pac, selPaciente.value) && d.movId!==editingId);
   if(!selPaciente.value || !pendientes.length){
     box.classList.add('col-hidden'); lista.innerHTML=""; return;
   }
@@ -1142,6 +1145,13 @@ btnGuardarMov.onclick = async ()=>{
     return;
   }
 
+  // Si se elige "SALDA DEUDA" (o "Salda deuda…") y el paciente tiene deudas, hay que marcar cuál salda:
+  // si no, el pago se guarda pero la deuda sigue figurando en Deudores
+  if(!egreso && modo!=='editar' && /^SALDA DEUDA/i.test(selConcepto.value) && !document.querySelector('input[name="saldarDeuda"]:checked')){
+    const tiene = movimientosDeuda.some(d=> mismoPaciente(d.pac, pacValor));
+    if(tiene){ alert('Este paciente tiene deudas pendientes: marcá arriba cuál está saldando (si no, la deuda sigue figurando en Deudores).'); document.getElementById('deudasPacienteBox').scrollIntoView({block:'center'}); return; }
+    if(!await ummConfirm('No encuentro deudas pendientes a nombre de ' + pacValor + '. Revisá que el nombre sea el mismo que el de la deuda.\n\n¿Guardar igual?')) return;
+  }
   const deudasASaldar = [...document.querySelectorAll('input[name="saldarDeuda"]:checked')].map(inp=>{
     const [movId, idxStr] = inp.value.split('::');
     return {movId, idx: Number(idxStr)};
@@ -1243,7 +1253,8 @@ btnGuardarMov.onclick = async ()=>{
         pagosDeuda[idx] = {...pagosDeuda[idx], saldada:true, fechaSaldadoISO:fechaISO, fechaSaldadoDisplay:fechaDisplay, saldadoPorMovId:nuevoMovId};
         saldadas.push({movId, idx});
       });
-      await ref.update({ pagos: pagosDeuda, tieneDeudaPendiente: tieneDeudaPendiente(pagosDeuda) });
+      try{ await ref.update({ pagos: pagosDeuda, tieneDeudaPendiente: tieneDeudaPendiente(pagosDeuda) }); }
+      catch(e){ console.error(e); alert('El pago se guardó, pero no se pudo marcar la deuda como saldada (' + e.message + '). Avisale a Fede.'); }
     }
     // guardamos en el movimiento nuevo qué deudas saldó, para poder revertirlas si este movimiento se borra
     if(saldadas.length) await db.collection('movimientos').doc(nuevoMovId).update({ saldaDeuda: saldadas[0], saldaDeudas: saldadas });
