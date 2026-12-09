@@ -1580,7 +1580,7 @@ function prDatos(){
 }
 // Suplementos: se suma solo el costo administrativo (el mismo valor fijo de Suplementación; si Fede lo cambia, cambia acá)
 let prAdmQuitado = false;
-const prEsSuplementos = ()=> /SUPLEMENT/.test(mayus(document.getElementById('prProf').value.trim()));
+const prEsSuplementos = ()=> /SUPLEMENT|^SUP\. VIP$/.test(mayus(document.getElementById('prProf').value.trim()));   // SUP. VIP (antes SUPLEMENTOS)
 function prAdmMonto(){ return prEsSuplementos() && !prAdmQuitado && prMon==='$' ? suFijoActual() : 0; }
 function prAdmPintar(){
   const sup = prEsSuplementos() && prMon==='$';

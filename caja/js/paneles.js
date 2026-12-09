@@ -1034,7 +1034,9 @@ async function guardarProfesionalFila(btn){
   btn.disabled = true; btn.textContent = "Guardando…";
   try{
     if(id){
+      const anterior = (profesionalesFullList.find(p=> p.id===id) || {}).nombre;
       await db.collection('profesionales').doc(id).update({nombre, telefono});
+      if(anterior && anterior !== nombre) await renombrarProfesionalEnDatos(anterior, nombre);
     } else {
       const ref = await db.collection('profesionales').add({nombre, telefono});
       fila.dataset.id = ref.id;
@@ -1047,6 +1049,20 @@ async function guardarProfesionalFila(btn){
   }
 }
 window.guardarProfesionalFila = conPausaRender(guardarProfesionalFila);
+// Al renombrar un profesional / área, el nombre nuevo pasa a sus ítems de la Lista de precios, sus movimientos y presupuestos
+// (si no, el nombre viejo sigue apareciendo en la caja porque sale de la Lista de precios)
+async function renombrarProfesionalEnDatos(anterior, nuevo){
+  const cambios = [];
+  for(const [col, campo] of [['conceptos','profesional'], ['movimientos','prof'], ['presupuestos','prof']]){
+    const snap = await db.collection(col).where(campo,'==', anterior).get();
+    snap.docs.forEach(d=> cambios.push([d.ref, {[campo]: nuevo}]));
+  }
+  for(let i=0; i<cambios.length; i+=400){
+    const lote = db.batch();
+    cambios.slice(i, i+400).forEach(([ref, v])=> lote.update(ref, v));
+    await lote.commit();
+  }
+}
 
 async function eliminarProfesionalFila(id, nombre, btn){
   const cantidadConceptos = (CONCEPTOS[nombre]||[]).length;
