@@ -2372,3 +2372,4 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
    "vis vis vis vis vis vis estado estado estado estado estado estado"
    "trat trat trat trat trat trat nota nota nota nota nota nota";}
 }
+.agt-form:has(#agtTipoWrap.col-hidden) .ga-fecha{grid-area:tipo;}   /* al editar no está Turno/Bloqueo: la fecha va a la izquierda */
