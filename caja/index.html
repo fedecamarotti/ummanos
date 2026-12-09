@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612070059">
+<link rel="manifest" href="/manifest.webmanifest?v=202612090859">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612070059">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612090859">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +37,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612070059">
+<link rel="stylesheet" href="caja.css?v=202612090859">
 </head>
 <body>
 <div id="ummLoader" aria-hidden="true"><div class="ul-logo"><img class="ul-base" src="images/logo.png" alt=""><img class="ul-fill" src="images/logo.png" alt=""></div></div>
@@ -1293,7 +1293,6 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
         <button class="s-tab" data-inf="packs">Bienestar - Packs</button>
         <button class="s-tab" data-inf="sueroterapia">Sueroterapia</button>
         <button class="s-tab" data-inf="aumentos">Aumentos</button>
-        <button class="s-tab col-hidden" data-inf="ventas" id="infTabVentas">Ventas</button>
         <button class="s-tab s-tab-inactivo" title="Próximamente">Informe mensual</button>
       </div>
       <div></div>
@@ -1320,19 +1319,6 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
         <div class="aum-ley"><span><i class="pag"></i>Valor hora pagado</span><span><i class="ipc"></i>Valor según IPC</span></div>
       </div>
       <div class="asis-nota col-hidden" id="aumNota"></div>
-    </div>
-    <div class="asis-panel col-hidden" id="venPanel">
-      <div class="ven-top">
-        <div class="asis-tit">Ventas y descuentos</div>
-        <div class="asis-per"><span>Mes</span><select id="venMes"></select><span>comparado con los</span><select id="venComp"><option value="3" selected>3 meses anteriores</option><option value="6">6 meses anteriores</option><option value="1">mes anterior</option></select></div>
-      </div>
-      <div class="ven-kpis" id="venKpis"></div>
-      <div class="asis-card ven-card"><div class="asis-tit">Ventas por profesional / área</div><div id="venProf"></div></div>
-      <div class="ven-2col">
-        <div class="asis-card ven-card"><div class="asis-tit">Tratamientos más vendidos</div><div id="venTrat"></div></div>
-        <div class="asis-card ven-card"><div class="asis-tit">Descuentos por motivo</div><div id="venDesc"></div></div>
-      </div>
-      <div class="asis-nota">Ventas = ingresos de la caja diaria (sin caja grande, sin saldos de deuda ni cambios de caja). Montos en pesos; si hubo ventas en dólares se muestran aparte. Los descuentos se registran desde el 11/11/2026: el monto descontado sale de comparar el valor de lista del concepto con lo cobrado.</div>
     </div>
    </div><!-- /#vistaInformes -->
   </div>
@@ -2268,14 +2254,14 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612070059"></script>
-<script src="js/caja.js?v=202612070059"></script>
-<script src="js/sueros.js?v=202612070059"></script>
-<script src="js/cremas.js?v=202612070059"></script>
-<script src="js/paneles.js?v=202612070059"></script>
-<script src="js/pedidos.js?v=202612070059"></script>
-<script src="js/liquidaciones.js?v=202612070059"></script>
-<script src="js/agenda.js?v=202612070059"></script>
-<script src="js/extras.js?v=202612070059"></script>
+<script src="js/base.js?v=202612090859"></script>
+<script src="js/caja.js?v=202612090859"></script>
+<script src="js/sueros.js?v=202612090859"></script>
+<script src="js/cremas.js?v=202612090859"></script>
+<script src="js/paneles.js?v=202612090859"></script>
+<script src="js/pedidos.js?v=202612090859"></script>
+<script src="js/liquidaciones.js?v=202612090859"></script>
+<script src="js/agenda.js?v=202612090859"></script>
+<script src="js/extras.js?v=202612090859"></script>
 </body>
 </html>

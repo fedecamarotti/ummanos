@@ -524,7 +524,6 @@ function aplicarRolUI(){
   document.getElementById('btnSueros').classList.toggle('col-hidden', !esAdminSueros());
   document.getElementById('btnCremas').classList.toggle('col-hidden', !esFede());
   document.getElementById('btnConta').classList.toggle('col-hidden', !esFede());
-  document.getElementById('infTabVentas').classList.toggle('col-hidden', !esFede());   // informe de ventas: por ahora solo Fede
   document.getElementById('sBtnPacientes').classList.toggle('col-hidden', !esAdminSueros());
   // Fila de secciones arriba y los botones de cada sección debajo (cada uno ve solo lo que tiene acceso)
   const tabs = document.getElementById('fedeTabs');

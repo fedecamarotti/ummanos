@@ -1363,9 +1363,6 @@ document.querySelectorAll('#vistaInformes [data-inf]').forEach(b=> b.onclick = (
   asisTipo = b.dataset.inf; asisSel = null; asisData = null; asisModo = 'p';
   document.getElementById('asisPanel').classList.toggle('col-hidden', asisTipo==='aumentos');
   document.getElementById('aumPanel').classList.toggle('col-hidden', asisTipo!=='aumentos');
-  document.getElementById('venPanel').classList.toggle('col-hidden', asisTipo!=='ventas');
-  document.getElementById('asisPanel').classList.toggle('col-hidden', asisTipo==='aumentos' || asisTipo==='ventas');
-  if(asisTipo==='ventas'){ document.querySelectorAll('#vistaInformes [data-inf]').forEach(x=> x.classList.toggle('active', x===b)); renderVentas(); return; }
   if(asisTipo==='aumentos'){ document.querySelectorAll('#vistaInformes [data-inf]').forEach(x=> x.classList.toggle('active', x===b)); cargarAumentos(); return; }
   document.querySelectorAll('#asisModo button').forEach(x=> x.classList.toggle('on', x.dataset.modo==='p'));
   document.getElementById('asisModo').classList.toggle('col-hidden', !ASIS_CON_MODO[asisTipo]);
@@ -1484,95 +1481,6 @@ function renderAsistencias(){
 }
 /* ---- Informes · Aumentos (valor hora secretaría vs IPC INDEC) — adminCharts/aumentos {valores:{'AAAA-MM':valor}, ipc:{'AAAA-MM':%}} ---- */
 let aumData = null;
-/* ---- Informe de VENTAS: por profesional, tratamientos más vendidos y descuentos por motivo, con comparación mensual ---- */
-function esVentaInforme(m){
-  if(!m || esGastoMov(m) || esCajaGrande(m) || m._cajaBorrada) return false;
-  if(m.saldaDeuda || (m.saldaDeudas||[]).length || /^salda deuda/i.test(m.concepto||'')) return false;
-  if(typeof esCambioDeGrande==='function' && esCambioDeGrande(m)) return false;
-  if(mayus(m.prof||'')==='CAJA DIARIA') return false;
-  return true;
-}
-const venMesLbl = ym=> { const [y,mm] = ym.split('-'); return `${MESES[+mm-1].slice(0,3)} ${y.slice(2)}`; };
-const venMesAnt = (ym, k)=> { const [y,mm] = ym.split('-').map(Number); const d = new Date(y, mm-1-k, 1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; };
-function venVar(act, ant){
-  if(!ant) return act ? '<span class="ven-up">nuevo</span>' : '<span class="ven-sub">—</span>';
-  const v = (act/ant - 1)*100;
-  return `<span class="${v>=0 ? 'ven-up' : 'ven-down'}">${v>=0?'+':''}${Math.round(v)}%</span>`;
-}
-// Los movimientos de cada mes se leen una sola vez por sesión (la caja solo tiene en memoria el mes que se está mirando)
-const venCache = {};
-async function venMovsMes(ym){
-  if(venCache[ym]) return venCache[ym];
-  const ini = ym + '-01', fin = venMesAnt(ym, -1) + '-01';
-  const snap = await db.collection('movimientos').where('fechaISO','>=', ini).where('fechaISO','<', fin).get();
-  const l = snap.docs.map(d=> ({id: d.id, ...d.data()}));
-  if(ym < hoyISO().slice(0,7)) venCache[ym] = l;   // los meses cerrados no cambian; el actual se vuelve a leer
-  return l;
-}
-async function renderVentas(){
-  const selMes = document.getElementById('venMes');
-  const actual = hoyISO().slice(0,7);
-  const meses = []; for(let k=0; k<24; k++){ const m = venMesAnt(actual, k); if(m < '2025-01') break; meses.push(m); }
-  const elegido = selMes.value || actual;
-  selMes.innerHTML = meses.map(m=> `<option value="${m}" ${m===elegido?'selected':''}>${MESES[+m.slice(5)-1]} ${m.slice(0,4)}</option>`).join('');
-  const nComp = Number(document.getElementById('venComp').value) || 3;
-  const cols = []; for(let k=nComp; k>=1; k--) cols.push(venMesAnt(elegido, k)); cols.push(elegido);
-  const enCols = new Set(cols);
-  document.getElementById('venKpis').innerHTML = '<div class="inf-proximamente" style="grid-column:1/-1">Cargando…</div>';
-  let movimientos;
-  try{ movimientos = (await Promise.all(cols.map(venMovsMes))).flat(); }
-  catch(e){ document.getElementById('venKpis').innerHTML = `<div class="inf-proximamente" style="grid-column:1/-1">No se pudieron leer los movimientos: ${escHtml(e.message)}</div>`; return; }
-  // agrupar
-  const porProf = {}, porTrat = {}, porDesc = {}, tot = {}, totUsd = {}, cant = {};
-  cols.forEach(c=>{ tot[c] = 0; totUsd[c] = 0; cant[c] = 0; });
-  movimientos.forEach(m=>{
-    if(!esVentaInforme(m)) return;
-    const ym = (m.fechaISO||'').slice(0,7); if(!enCols.has(ym)) return;
-    const v = Number(m.valor)||0, usd = m.moneda==='USD';
-    cant[ym]++;
-    if(usd){ totUsd[ym] += v; return; }   // los rankings van en pesos
-    tot[ym] += v;
-    const pf = m.prof || 'SIN ÁREA';
-    (porProf[pf] ||= {})[ym] = (porProf[pf][ym]||0) + v;
-    const tk = (m.concepto||'—') + '||' + pf;
-    const t = (porTrat[tk] ||= {});
-    t[ym] = t[ym] || {n:0, v:0}; t[ym].n++; t[ym].v += v;
-    if(m.descuentoPct){
-      const dk = m.descuentoLbl || `${m.descuentoPct}%`;
-      const d = (porDesc[dk] ||= {});
-      d[ym] = d[ym] || {n:0, v:0}; d[ym].n++;
-      if(m.valorLista && m.valorLista > v) d[ym].v += m.valorLista - v;
-    }
-  });
-  const ant = cols[cols.length-2];
-  const fmt = v=> v ? fmtMonto(v,'$') : '<span class="ven-sub">—</span>';
-  // KPIs
-  const descMes = Object.values(porDesc).reduce((a,d)=> a + ((d[elegido]||{}).v||0), 0);
-  const descN = Object.values(porDesc).reduce((a,d)=> a + ((d[elegido]||{}).n||0), 0);
-  const prom = cols.slice(0,-1).reduce((a,c)=> a + tot[c], 0) / Math.max(1, cols.length-1);
-  document.getElementById('venKpis').innerHTML = `
-    <div class="ven-kpi"><div class="l">Ventas del mes</div><div class="v">${fmtMonto(tot[elegido],'$')}</div><div class="c">${venVar(tot[elegido], tot[ant])} vs ${venMesLbl(ant)}${totUsd[elegido] ? ` · + ${fmtMonto(totUsd[elegido],'USD')}` : ''}</div></div>
-    <div class="ven-kpi"><div class="l">Promedio meses anteriores</div><div class="v">${fmtMonto(Math.round(prom),'$')}</div><div class="c">${venVar(tot[elegido], prom)} este mes contra el promedio</div></div>
-    <div class="ven-kpi"><div class="l">Movimientos de venta</div><div class="v">${cant[elegido].toLocaleString('es-AR')}</div><div class="c">${venVar(cant[elegido], cant[ant])} vs ${venMesLbl(ant)}</div></div>
-    <div class="ven-kpi"><div class="l">Descontado en el mes</div><div class="v">${fmtMonto(descMes,'$')}</div><div class="c">${descN} ${descN===1?'venta':'ventas'} con descuento</div></div>`;
-  // por profesional
-  const profs = Object.keys(porProf).sort((a,b)=> (porProf[b][elegido]||0) - (porProf[a][elegido]||0) || a.localeCompare(b,'es'));
-  const maxP = Math.max(1, ...profs.map(p=> porProf[p][elegido]||0));
-  document.getElementById('venProf').innerHTML = profs.length ? `<table class="ven-tabla"><thead><tr><th style="text-align:left">Profesional / área</th>${cols.map(c=> `<th>${venMesLbl(c)}</th>`).join('')}<th>vs ${venMesLbl(ant)}</th></tr></thead><tbody>
-    ${profs.map(p=> `<tr><td class="l">${escHtml(p)}<div class="ven-bar" style="width:${Math.round((porProf[p][elegido]||0)/maxP*100)}%"></div></td>${cols.map(c=> `<td class="${c===elegido?'sel':''}">${fmt(porProf[p][c])}</td>`).join('')}<td>${venVar(porProf[p][elegido]||0, porProf[p][ant]||0)}</td></tr>`).join('')}
-    </tbody><tfoot><tr><td class="l">TOTAL</td>${cols.map(c=> `<td>${fmt(tot[c])}</td>`).join('')}<td>${venVar(tot[elegido], tot[ant])}</td></tr></tfoot></table>` : '<div class="inf-proximamente">Sin ventas en este período.</div>';
-  // tratamientos (top 15 del mes elegido)
-  const trats = Object.keys(porTrat).filter(k=> porTrat[k][elegido]).sort((a,b)=> porTrat[b][elegido].v - porTrat[a][elegido].v).slice(0,15);
-  document.getElementById('venTrat').innerHTML = trats.length ? `<table class="ven-tabla"><thead><tr><th style="text-align:left">Tratamiento</th><th>Cant.</th><th>Monto</th><th>Cant. ${venMesLbl(ant)}</th></tr></thead><tbody>
-    ${trats.map((k,i)=>{ const [c, pf] = k.split('||'); const t = porTrat[k]; return `<tr><td class="l">${i+1}. ${escHtml(c)}<div class="ven-sub">${escHtml(pf)}</div></td><td>${t[elegido].n}</td><td class="sel">${fmtMonto(t[elegido].v,'$')}</td><td>${(t[ant]||{}).n || '<span class="ven-sub">—</span>'}</td></tr>`; }).join('')}
-    </tbody></table>` : '<div class="inf-proximamente">Sin ventas en este mes.</div>';
-  // descuentos por motivo
-  const descs = Object.keys(porDesc).filter(k=> cols.some(c=> porDesc[k][c])).sort((a,b)=> ((porDesc[b][elegido]||{}).v||0) - ((porDesc[a][elegido]||{}).v||0));
-  document.getElementById('venDesc').innerHTML = descs.length ? `<table class="ven-tabla"><thead><tr><th style="text-align:left">Motivo</th><th>Ventas</th><th>Descontado</th><th>${venMesLbl(ant)}</th></tr></thead><tbody>
-    ${descs.map(k=>{ const d = porDesc[k], a = d[elegido]||{n:0,v:0}, b = d[ant]||{n:0,v:0}; return `<tr><td class="l">${escHtml(k)}</td><td>${a.n || '<span class="ven-sub">—</span>'}</td><td class="sel">${fmt(a.v)}</td><td>${fmt(b.v)}</td></tr>`; }).join('')}
-    </tbody><tfoot><tr><td class="l">TOTAL</td><td>${descN}</td><td>${fmtMonto(descMes,'$')}</td><td>${fmt(Object.values(porDesc).reduce((x,d)=> x + ((d[ant]||{}).v||0), 0))}</td></tr></tfoot></table>` : '<div class="inf-proximamente">Todavía no hay ventas con descuento en este período.</div>';
-}
-['venMes','venComp'].forEach(id=> document.getElementById(id).addEventListener('change', renderVentas));
 
 async function cargarAumentos(){
   if(!aumData){

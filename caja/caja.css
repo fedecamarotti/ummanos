@@ -485,23 +485,6 @@ body.fede-nav-on #vistaInformes .sueros-bar .s-tabs{padding:2px;border-radius:9p
 .asis-filtros button.on{background:#f3dfd5;border-color:#c0705a;font-weight:700;}
 .asis-filtros i{width:12px;height:3px;border-radius:2px;display:inline-block;}
 .asis-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px;}
-.ven-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
-.ven-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px;}
-.ven-kpi{background:#fffcf5;border:1px solid var(--border);border-radius:14px;padding:12px 14px;}
-.ven-kpi .l{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;}
-.ven-kpi .v{font-size:19px;font-weight:700;margin-top:4px;}
-.ven-kpi .c{font-size:11px;margin-top:2px;color:var(--muted);}
-.ven-card{margin-bottom:12px;} .ven-card .asis-tit{margin-bottom:8px;}
-.ven-2col{display:grid;grid-template-columns:1.4fr 1fr;gap:12px;}
-.ven-tabla{width:100%;border-collapse:collapse;font-size:11.5px;}
-.ven-tabla th{font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;padding:6px 8px;text-align:center;border-bottom:1px solid var(--border);}
-.ven-tabla td{padding:6px 8px;border-bottom:1px solid #f0e8d6;text-align:right;white-space:nowrap;}
-.ven-tabla td.l{text-align:left;white-space:normal;}
-.ven-tabla td.sel{font-weight:700;background:#fbf6ea;}
-.ven-tabla tfoot td{font-weight:700;border-top:2px solid var(--border);border-bottom:none;}
-.ven-up{color:#2f7a2f;font-weight:700;} .ven-down{color:#a13a3a;font-weight:700;}
-.ven-bar{height:6px;border-radius:3px;background:#d9c79c;margin-top:3px;}
-.ven-sub{font-size:9.5px;color:var(--muted);}
 .asis-est{background:#fffcf5;border:1px solid var(--border);border-radius:12px;padding:9px 12px;cursor:pointer;min-width:0;}
 .asis-est:hover{border-color:#d9c9a3;}
 .asis-est.sel{border-color:#c0705a;background:#fbf0ea;}
@@ -1373,8 +1356,6 @@ body.fede-nav-on #vistaConta > .sueros-bar{margin-top:8px;}
   .pdf-fondo{max-height:calc(68vh / .82) !important;}
   #portal{min-height:calc(100vh / .82);}
   .asis-head{flex-direction:column;align-items:stretch;}
-  .ven-kpis{grid-template-columns:1fr 1fr;} .ven-2col{grid-template-columns:1fr;}
-  .ven-card{overflow-x:auto;}
   .asis-per{flex-wrap:wrap;justify-content:flex-start;row-gap:6px;}
   .asis-per select{padding:4px 4px;font-size:11.5px;}
   .asis-per{flex-wrap:wrap;gap:5px;}
