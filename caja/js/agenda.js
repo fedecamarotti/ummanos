@@ -691,8 +691,13 @@ async function agGuardarBloque(quitar){
   $('agtProf').addEventListener('input', ()=> $('agtProf').dataset.tocado = '1');
   $('agtDesde').onchange = ()=>{ agSetDur(agDur); profDeBloque(); };
   $('agtFecha').onchange = profDeBloque;
-  // Enter guarda tal cual está escrito, salvo que se haya elegido una opción de la lista con las flechas
-  $('agtPac').addEventListener('keydown', e=>{ if(e.key==='Enter' && !document.querySelector('#overlayAgTurno .ac-dropdown.show .ac-option.activo')){ e.preventDefault(); agGuardarTurno(); } });
+  // Enter NUNCA guarda el turno (solo el botón Guardar): en paciente/tratamiento elige la 1ª opción de la lista
+  // (lo hace attachAutocomplete); si no hay lista queda lo escrito y se cierra el desplegable
+  $('overlayAgTurno').addEventListener('keydown', e=>{
+    if(e.key!=='Enter' || !e.target.matches('input, select')) return;
+    e.preventDefault();
+    const dd = e.target.closest('.ac-wrap')?.querySelector('.ac-dropdown'); if(dd) dd.classList.remove('show');
+  });
   attachAutocomplete($('agtPac'), ()=> agTipo==='bloqueo' ? [] : pacienteRegistry);
   document.querySelectorAll('#agtTipo [data-t]').forEach(b=> b.onclick = ()=> agSetTipo(b.dataset.t));
   $('agtRepite').onchange = agPintarRep;
