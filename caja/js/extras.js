@@ -95,13 +95,13 @@ function vcRenderFact(){
   const f = vcFactDatos();
   document.getElementById('vcFactMesWrap').classList.remove('col-hidden');
   document.getElementById('vcFactAnioWrap').classList.remove('col-hidden');
-  document.getElementById('vcFactMesLbl').textContent = `Facturación de ${MESES[mesConta.month-1].toLowerCase()}`;
-  document.getElementById('vcFactMesVal').innerHTML = f.mes ? `${vfMonto(f.mes.total)} <span class="vc-cant">${vfCantTxt(Number(f.mes.cant)||0)}</span>` : '<span class="vc-cant">Sin cargar</span>';
+  document.getElementById('vcFactMesLbl').innerHTML = `Facturación de ${MESES[mesConta.month-1].toLowerCase()}` + (f.mes ? ` <span class="vc-cant">${vfCantTxt(Number(f.mes.cant)||0)}</span>` : '');
+  document.getElementById('vcFactMesVal').innerHTML = f.mes ? vfMonto(f.mes.total) : '<span class="vc-cant">Sin cargar</span>';
   const btn = document.getElementById('vcFactBtn');
   btn.innerHTML = f.mes ? '&#9998;' : '+'; btn.title = f.mes ? 'Editar facturación del mes' : 'Cargar facturación del mes';
   btn.style.fontSize = f.mes ? '13px' : '';
   document.getElementById('vcFactAnioLbl').innerHTML = `Facturación anual <span class="vc-cant">${f.rango}</span>`;
-  document.getElementById('vcFactAnioVal').innerHTML = `${vfMonto(f.total)} <span class="vc-cant">${vfCantTxt(f.cant)}</span>`;
+  document.getElementById('vcFactAnioVal').textContent = vfMonto(f.total);
 }
 const vcBancTxt = t => [t['$'] || !t['USD'] ? vcMonto(t['$'], '$') : '', t['USD'] ? vcMonto(t['USD'], 'USD') : ''].filter(Boolean).join(' + ');
 // Lo que Victoria le debe a Ummana: movimientos donde ella es la paciente/alumna y quedó "Debe" (de cualquier mes)
@@ -364,8 +364,8 @@ document.getElementById('vcBtnPDF').onclick = ()=>{
     <div class="bal-cierre"><div><div class="t">Balance de ${mesTxt}</div></div>
       <div class="v ${bal(principal)<0?'neg':''}">${balTxt(principal)}${secundario ? `<small class="${bal(secundario)<0?'neg':''}">${balTxt(secundario)}</small>` : ''}</div></div>
     <div class="bal-banc"><span>Cobros bancarizados</span><b>${vcBancTxt(vcBancarizados(lista))}</b></div>
-    ${(()=>{ const f = vcFactDatos(); return `<div class="bal-banc"><span>Facturación de ${MESES[mesConta.month-1].toLowerCase()}</span><b>${f.mes ? `${vfMonto(f.mes.total)} <small>${vfCantTxt(Number(f.mes.cant)||0)}</small>` : 'Sin cargar'}</b></div>
-    <div class="bal-banc"><span>Facturación anual <small>${f.rango}</small></span><b>${vfMonto(f.total)} <small>${vfCantTxt(f.cant)}</small></b></div>`; })()}
+    ${(()=>{ const f = vcFactDatos(); return `<div class="bal-banc"><span>Facturación de ${MESES[mesConta.month-1].toLowerCase()}${f.mes ? ` <small>${vfCantTxt(Number(f.mes.cant)||0)}</small>` : ''}</span><b>${f.mes ? vfMonto(f.mes.total) : 'Sin cargar'}</b></div>
+    <div class="bal-banc"><span>Facturación anual <small>${f.rango}</small></span><b>${vfMonto(f.total)}</b></div>`; })()}
     <div class="bal-pie"><span>Ummana</span><span>${mesTxt}</span></div>`;
   abrirVistaPDF('Balance contable · Victoria', html, `Balance contable Victoria - ${mesTxt}`, {
     clase: 'pdf-balance', sinFecha: true,

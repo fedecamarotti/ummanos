@@ -1436,7 +1436,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}   /* que el navegador
 .vc-fact-btn{width:26px;height:26px;border-radius:50%;border:1px solid var(--border);background:#fff;font-size:17px;line-height:1;font-weight:600;cursor:pointer;color:#6f7f5e;padding:0;}
 .vc-fact-btn:hover{background:#6f7f5e;color:#fff;}
 .vc-cant{font-weight:500;font-size:12px;text-transform:none;letter-spacing:0;color:#777;margin-left:4px;}
-@media (max-width:700px){ .vc-banc{width:calc(100% - 20px);} .vc-fact .vc-cant{display:block;margin-left:0;margin-top:2px;} .vc-fact b{text-align:right;} }
+@media (max-width:700px){ .vc-banc{width:calc(100% - 20px);} .vc-fact-der{flex-wrap:wrap;gap:6px;} }
 
 /* Celular: tablas de Caja grande e Informes de sueros se deslizan de costado (no se pisan las columnas) */
 @media (max-width:700px){
