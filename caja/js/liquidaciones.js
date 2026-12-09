@@ -1088,7 +1088,7 @@ function lqSaldar(l){
     $('#lqsAddMedio').classList.add('col-hidden');
   };
   setTimeout(()=> $('#lqsTotal').focus(), 30);
-  $('[data-v="si"]').onclick = async ()=>{
+  $('[data-v="si"]').onclick = sinDobleClic(async ()=>{
     const caja = $('#lqsCaja').value, totalTxt = $('#lqsTotal').value.trim(), total = num(totalTxt), nota = mayus($('#lqsNota').value.trim());
     if(!totalTxt){ err.textContent = 'Completá el total.'; $('#lqsTotal').focus(); return; }
     const sinCaja = false;
@@ -1128,5 +1128,5 @@ function lqSaldar(l){
         saldada: completo, ...(completo ? {saldadaPor: currentUser.nombre, saldadaEn: firebase.firestore.FieldValue.serverTimestamp()} : {})});
       cerrar();
     }catch(e){ btn.disabled = false; err.textContent = 'No se pudo guardar: ' + e.message; }
-  };
+  });
 }

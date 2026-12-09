@@ -2131,6 +2131,8 @@ function suscribirPvAgendas(){
   window.addEventListener('resize', ()=> document.querySelectorAll('.s-tabs.con-pill').forEach(ubicar));
 })();
 
+// Todos los botones de guardar quedan protegidos contra el doble clic (no se duplican movimientos)
+protegerBotones();
 // Arranque: recién acá (con todos los archivos cargados) se escucha el inicio de sesión
 auth.onAuthStateChanged(alCambiarSesion);
 // Por las dudas: la pantalla de carga nunca queda más de 12 segundos

@@ -2325,3 +2325,4 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .ag-mes-cons i{width:11px;height:11px;border-radius:3px;border:1px solid;opacity:.85;flex:none;}
 .ag-mes-celda.fuera .ag-mes-cons i{opacity:.35;}
 @media (max-width:760px){ .ag-mes-cons i{width:9px;height:9px;border-radius:2px;} .ag-mes-cons > div{gap:2px;} }
+.btn-ocupado{opacity:.6;cursor:progress !important;}

@@ -1013,3 +1013,26 @@ function renderTotalesCaja(filas){
   </tr>`;
 }
 
+/* ---- Sin doble clic: mientras un botón de guardar está trabajando, los clics extra no hacen nada ----
+   (si se toca dos veces "Guardar", no se duplica). Se libera al terminar; por las dudas, a los 20 s. */
+function sinDobleClic(fn){
+  if(fn && fn.__sinDoble) return fn;
+  const g = async function(e){
+    const b = (e && e.currentTarget) || this;
+    if(b && b.dataset){
+      if(b.dataset.ocupado && Date.now() - Number(b.dataset.ocupado) < 20000) return;
+      b.dataset.ocupado = String(Date.now()); b.classList.add('btn-ocupado');
+    }
+    try{ return await fn.call(this, e); }
+    finally{ if(b && b.dataset){ delete b.dataset.ocupado; b.classList.remove('btn-ocupado'); } }
+  };
+  g.__sinDoble = true;
+  return g;
+}
+// Protege todos los botones con acción asíncrona (guardar, cargar, eliminar, descargar…)
+function protegerBotones(raiz){
+  (raiz || document).querySelectorAll('button').forEach(b=>{
+    const f = b.onclick;
+    if(f && !f.__sinDoble && f.constructor && f.constructor.name === 'AsyncFunction') b.onclick = sinDobleClic(f);
+  });
+}
