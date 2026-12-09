@@ -2175,8 +2175,8 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
   background:#fff;border:1px solid color-mix(in srgb, var(--c) 35%, #fff);border-left:3px solid var(--c);border-radius:5px;padding:2px 4px;overflow:hidden;
   box-shadow:0 1px 2px rgba(58,47,28,.10);display:flex;flex-direction:column;line-height:1.2;}
 .ag-turno:hover{box-shadow:0 2px 6px rgba(58,47,28,.22);z-index:3;}
-/* confirmado: el color del bloque, apenas más oscuro que el bloque (el bloque es el color al 10%) */
-.ag-turno{background:color-mix(in srgb, var(--c) 27%, #fffdf8);border-color:color-mix(in srgb, var(--c) 38%, #fff);}
+/* confirmado: el color del profesional al 45% (el bloque es el color al 10%) */
+.ag-turno{background:color-mix(in srgb, var(--c) 45%, #fffdf8);border-color:color-mix(in srgb, var(--c) 63%, #fff);}
 /* a confirmar: rayitas */
 .ag-turno.aconf{background:repeating-linear-gradient(135deg,#fff 0 6px,#faf5e8 6px 12px);border-style:dashed;border-left-style:solid;}
 .ag-t-pac{font-size:10px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -2252,8 +2252,8 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .ag-oc-tab td.lib:hover{background:#ebe2cc;}
 
 /* bloqueos */
-/* bloqueo: rayado gris sobre el color del bloque */
-.ag-turno.ag-bloqueo{background:repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 22%, #fff) 0 7px, color-mix(in srgb, color-mix(in srgb, var(--c) 30%, #6e7072) 45%, #fff) 7px 14px);border:1px solid color-mix(in srgb, var(--c) 25%, #b4b6b8);border-left:3px solid color-mix(in srgb, var(--c) 45%, #55585b);box-shadow:none;}
+/* bloqueo: gris piedra con borde del color del profesional (opción 6, 09/12/2026) */
+.ag-turno.ag-bloqueo{background:#e3e4e2;border:1px solid #d1d3d0;border-left:3px solid color-mix(in srgb, var(--c) 70%, #777);box-shadow:none;}
 .ag-turno.ag-bloqueo .ag-t-pac{color:#4a4335;font-weight:700;}
 .ag-turno.ag-bloqueo .ag-t-h{color:#7a705c;font-size:8.5px;text-transform:uppercase;letter-spacing:.3px;}
 .ag-seg-tipo button{padding:9px 6px;font-size:12.5px;}
