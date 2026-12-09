@@ -257,6 +257,18 @@ const agTxtTurno = t=> (t.paciente||'(sin nombre)') + (t.trat ? ' - ' + t.trat :
 const AG_REPITE = {no:'No se repite', semanal:'Todas las semanas', quincenal:'Cada 2 semanas', mensual:'Una vez por mes (misma semana)', diario:'Todos los días (lun a vie)'};
 let agPintados = [];
 let agBloquesPintados = [];
+// el texto del turno ocupa todo el ancho y las líneas que entren en su alto; lo que sobra termina en "…" (el título muestra todo)
+function agAjustarTextos(cont){
+  cont.querySelectorAll('.ag-turno .ag-t-pac').forEach(el=>{
+    const tu = el.parentElement, cs = getComputedStyle(tu);
+    const alto = tu.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const lh = parseFloat(getComputedStyle(el).lineHeight) || 12;
+    const lineas = Math.max(1, Math.floor((alto - (tu.querySelector('.ag-t-h') ? lh : 0) + 1) / lh));
+    el.style.webkitLineClamp = lineas; el.style.lineClamp = lineas;
+  });
+}
+window.addEventListener('resize', ()=>{ const c = document.querySelector('.ag-grid'); if(c) agAjustarTextos(c.parentElement); });
+
 function agRenderCal(){
   if(agVista==='mes') return agRenderMes();
   const unDia = agVista==='dia' && !agMovil();
@@ -294,8 +306,8 @@ function agRenderCal(){
         const top = (a-AG_INI*60)/AG_SLOT, h = Math.max(b-a, 15)/AG_SLOT;
         const corto = (b-a) <= 30;
         const bajo = bVis.some(x=> agMin(x.d)===a);   // empieza junto con el bloque: deja ver el nombre del bloque arriba
-        if(agEsBloqueo(t)) return `<div class="ag-turno ag-bloqueo${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h};--c:${agColor({...t, consul:c})};--l:${t._lane};--n:${t._n}" title="${agEsc('Bloqueo · '+t.desde+'–'+t.hasta+' · '+(t.detalle||'')+(t.recurrente?' · '+AG_REPITE[t.repite]:''))}"><span class="ag-t-pac">${t.recurrente?'↻ ':''}${agEsc(t.detalle||'Bloqueo')}${unDia?`<span class="ag-t-ex"> ${agEsc(t.desde)} hs${t.nota?' ('+agEsc(t.nota)+')':''}</span>`:''}</span>${corto?'':`<span class="ag-t-h">Bloqueo</span>`}</div>`;
-        return `<div class="ag-turno${t.estado==='aconfirmar'?' aconf':''}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h};--c:${agColor(t)};--l:${t._lane};--n:${t._n}" title="${agEsc(t.desde+'–'+t.hasta+' · '+agTxtTurno(t)+(t.prof?' · '+t.prof:'')+(t.estado==='aconfirmar'?' · a confirmar':''))}"><span class="ag-t-pac">${agIconos(t, agColor(t))}${agEsc(t.paciente||'(sin nombre)')}<span class="ag-t-ex"> ${agEsc(t.desde)} hs</span>${t.trat?' - '+agEsc(t.trat):''}${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}</span></div>`;
+        if(agEsBloqueo(t)) return `<div class="ag-turno ag-bloqueo${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h};--c:${agColor({...t, consul:c})};--l:${t._lane};--n:${t._n}" title="${agEsc('Bloqueo · '+t.desde+'–'+t.hasta+' · '+(t.detalle||'')+(t.recurrente?' · '+AG_REPITE[t.repite]:''))}"><span class="ag-t-pac">${t.recurrente?'↻ ':''}${agEsc(t.detalle||'Bloqueo')}${unDia?` <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}`:''}</span>${corto?'':`<span class="ag-t-h">Bloqueo</span>`}</div>`;
+        return `<div class="ag-turno${t.estado==='aconfirmar'?' aconf':''}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h};--c:${agColor(t)};--l:${t._lane};--n:${t._n}" title="${agEsc((t.paciente||'(sin nombre)')+' '+t.desde+' hs'+(t.trat?' - '+t.trat:'')+(t.nota?' ('+t.nota+')':'')+'\n'+t.desde+'–'+t.hasta+(t.prof?' · '+t.prof:'')+(t.estado==='aconfirmar'?' · a confirmar':''))}"><span class="ag-t-pac">${agIconos(t, agColor(t))}${agEsc(t.paciente||'(sin nombre)')} <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.trat?' - '+agEsc(t.trat):''}${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}</span></div>`;
       }).join('');
       return `<div class="ag-col${c==='C2'?' c2':''}" data-f="${iso}" data-c="${c}">${bloques}${turnos}<div class="ag-fantasma"></div></div>`;
     }).join('');
@@ -313,6 +325,7 @@ function agRenderCal(){
   // en PC las filas se estiran para que entre todo el día sin scroll
   const grid = cont.querySelector('.ag-grid');
   if(!movil){ const cab = grid.querySelector('.ag-horas').getBoundingClientRect().top - cont.getBoundingClientRect().top; const hf = Math.max(22, Math.floor((cont.clientHeight - cab - 2)/filas)); grid.style.setProperty('--hf', hf+'px'); }
+  agAjustarTextos(cont);
   cont.querySelectorAll('.ag-cabdia[data-f]').forEach(h=> h.onclick = ()=>{ agFecha = agDeISO(h.dataset.f); agVista = agVista==='dia' ? 'semana' : 'dia'; agMostrar(); });
   cont.querySelectorAll('.ag-diatab').forEach(b=> b.onclick = ()=>{ agFecha = agDeISO(b.dataset.f); agMostrar(); });
   cont.querySelectorAll('.ag-col').forEach(col=>{

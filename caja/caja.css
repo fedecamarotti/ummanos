@@ -2345,8 +2345,6 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 @media (max-width:760px){ .ag-mes-cons i{width:9px;height:9px;border-radius:2px;} .ag-mes-cons > div{gap:2px;} }
 .btn-ocupado{opacity:.6;cursor:progress !important;}
 /* turno: en semana el texto baja de renglón si entra (para que se vea la hora) */
-.ag-turno:not(.corto) .ag-t-pac{white-space:normal;word-break:break-word;}
-.ag-turno .ag-t-ex{white-space:nowrap;}
 
 /* modal de turno: grilla (09/12/2026) — PC: tipo/fecha · paciente/profesional/estado · desde/duración/paciente es · tratamiento/nota */
 .agt-form{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:10px;row-gap:10px;margin-bottom:10px;
@@ -2373,3 +2371,7 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
    "trat trat trat trat trat trat nota nota nota nota nota nota";}
 }
 .agt-form:has(#agtTipoWrap.col-hidden) .ga-fecha{grid-area:tipo;}   /* al editar no está Turno/Bloqueo: la fecha va a la izquierda */
+/* texto del turno (09/12/2026): llena el ancho del cuadro, baja de renglón en los espacios y corta con "…" en la última línea que entra (agAjustarTextos pone line-clamp) */
+.ag-grid .ag-turno .ag-t-pac, .ag-grid .ag-turno.corto .ag-t-pac, .ag-grid.un-dia .ag-turno .ag-t-pac{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;white-space:normal !important;overflow-wrap:anywhere;line-height:1.25;flex:none;max-width:100%;}
+.ag-turno .ag-t-ex{white-space:normal;}
+.ag-turno .ag-t-hs{white-space:nowrap;}
