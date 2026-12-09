@@ -244,10 +244,11 @@ const AG_VISITA = {
   primera:'<svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#4f78b8"/><path d="M6.4 5.2L8.6 3.8V12.4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   control:'<svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#4f78b8"/><path d="M11.8 6.6A4.1 4.1 0 0 0 4.4 6.2M4.2 9.4a4.1 4.1 0 0 0 7.4.4" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M12.3 3.6v3.2H9.1M3.7 12.4V9.2h3.2" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   derivado:'<svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#4f78b8"/><path d="M3.6 8h8.2M8.6 4.8L11.8 8l-3.2 3.2" stroke="#fff" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'};
+const agVisitas = t=> (Array.isArray(t.visitas) ? t.visitas : (t.visita ? [t.visita] : [])).filter(x=> AG_VISITA[x]);
 function agIconos(t, color){
   if(agEsBloqueo(t)) return '';
   const ok = `<span class="ag-ic ag-ic-ok" style="color:${t.estado==='confirmado' ? color : '#cfc8b8'}" title="${t.estado==='confirmado'?'Confirmado':'A confirmar'}">${AG_SVG_OK}</span>`;
-  const v = AG_VISITA[t.visita] ? `<span class="ag-ic ag-ic-v" title="${({primera:'Primera vez',control:'Control',derivado:'Derivado'})[t.visita]}">${AG_VISITA[t.visita]}</span>` : '';
+  const v = agVisitas(t).map(x=> `<span class="ag-ic ag-ic-v" title="${({primera:'Primera vez',control:'Control',derivado:'Derivado'})[x]}">${AG_VISITA[x]}</span>`).join('');
   return ok + v;
 }
 const agTxtTurno = t=> (t.paciente||'(sin nombre)') + (t.trat ? ' - ' + t.trat : '');
@@ -481,7 +482,8 @@ function agAbrirTurno(t, pre){
   document.getElementById('agtProf').value = t ? (t.prof||'') : agProfDelBloque(d.fechaISO, d.consul||'C1', d.desde);
   document.getElementById('agtNota').value = t ? (t.nota||'') : '';
   document.getElementById('agtTrat').value = t ? (t.trat||'') : '';
-  document.querySelectorAll('#agtVisita [data-v]').forEach(b=> b.classList.toggle('on', !!t && b.dataset.v===t.visita));
+  document.querySelectorAll('#agtVisita [data-v]').forEach(b=> b.classList.toggle('on', !!t && agVisitas(t).includes(b.dataset.v)));
+  document.getElementById('agtVisita').classList.remove('falta');
   delete document.getElementById('agtProf').dataset.tocado;
   document.querySelectorAll('#agtEstado [data-e]').forEach(b=> b.classList.toggle('on', b.dataset.e===((t && t.estado) || 'aconfirmar')));
   document.getElementById('agtRepite').value = (t && t.repite) || 'no';
@@ -509,12 +511,14 @@ async function agGuardarTurno(){
   const prof = document.getElementById('agtProf').value.trim();
   const nota = document.getElementById('agtNota').value.trim();
   const trat = document.getElementById('agtTrat').value.trim();
-  const visita = (document.querySelector('#agtVisita .on')||{dataset:{}}).dataset.v || '';
+  const visitas = [...document.querySelectorAll('#agtVisita .on')].map(b=> b.dataset.v);
+  const visita = visitas[0] || '';
   const estado = (document.querySelector('#agtEstado .on')||{}).dataset?.e || 'aconfirmar';
   const repite = bq ? document.getElementById('agtRepite').value : 'no';
   const repiteHasta = repite!=='no' ? document.getElementById('agtRepHasta').value : '';
   if(!fechaISO || !desde || !hasta){ alert('Completá fecha y horario.'); return; }
   if(!texto){ alert(bq ? 'Escribí el detalle del bloqueo (ej. congreso).' : 'Escribí el nombre del paciente.'); return; }
+  if(!bq && !visitas.length){ document.getElementById('agtVisita').classList.add('falta'); alert('Marcá si el paciente es primera vez, control y/o derivado (al menos uno).'); return; }
   if(agMin(hasta) <= agMin(desde)){ alert('El "hasta" tiene que ser después del "desde".'); return; }
   if(!agProfValido(prof)){ alert('Elegí el profesional / área de la lista (como está cargado en el sistema).'); return; }
   if(repiteHasta && repiteHasta < fechaISO){ alert('El "repetir hasta" tiene que ser después de la fecha de inicio.'); return; }
@@ -525,7 +529,7 @@ async function agGuardarTurno(){
   }
   const datos = bq
     ? {tipo:'bloqueo', fechaISO, consul, desde, hasta, detalle: texto, paciente:'', prof, nota, estado:'activo', repite, repiteHasta, recurrente: repite!=='no'}
-    : {tipo:'turno', fechaISO, consul, desde, hasta, paciente: texto, prof, trat, visita, nota, estado};
+    : {tipo:'turno', fechaISO, consul, desde, hasta, paciente: texto, prof, trat, visita, visitas, nota, estado};
   datos.modificadoPor = currentUser.nombre; datos.modificadoEn = firebase.firestore.FieldValue.serverTimestamp();
   const btn = document.getElementById('agtGuardar'); btn.disabled = true;
   try{
@@ -694,7 +698,7 @@ async function agGuardarBloque(quitar){
   attachAutocomplete($('agtProf'), agProfs);
   attachAutocomplete($('agtTrat'), ()=> agTratamientosDe($('agtProf').value.trim()));
   document.querySelectorAll('#agtVisita [data-ic]').forEach(x=> x.innerHTML = AG_VISITA[x.dataset.ic]);
-  document.querySelectorAll('#agtVisita [data-v]').forEach(b=> b.onclick = ()=>{ const on = !b.classList.contains('on'); document.querySelectorAll('#agtVisita [data-v]').forEach(x=> x.classList.toggle('on', on && x===b)); });
+  document.querySelectorAll('#agtVisita [data-v]').forEach(b=> b.onclick = ()=>{ b.classList.toggle('on'); document.getElementById('agtVisita').classList.remove('falta'); });
   // bloque
   $('closeAgBloque').onclick = agCerrarBloque;
   $('agbVolver').onclick = agCerrarBloque;

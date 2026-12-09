@@ -2347,3 +2347,28 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 /* turno: en semana el texto baja de renglón si entra (para que se vea la hora) */
 .ag-turno:not(.corto) .ag-t-pac{white-space:normal;word-break:break-word;}
 .ag-turno .ag-t-ex{white-space:nowrap;}
+
+/* modal de turno: grilla (09/12/2026) — PC: tipo/fecha · paciente/profesional/estado · desde/duración/paciente es · tratamiento/nota */
+.agt-form{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:10px;row-gap:10px;margin-bottom:10px;
+  grid-template-areas:
+   "tipo tipo tipo fecha fecha fecha . . . . . ."
+   "pac pac pac pac pac prof prof prof prof estado estado estado"
+   "desde desde dur dur dur vis vis hasta hasta . . ."
+   "trat trat trat trat trat trat nota nota nota nota nota nota";}
+.agt-form > .field{margin-bottom:0;min-width:0;}
+.agt-form .field label{font-size:10px;margin-bottom:4px;}
+.ga-tipo{grid-area:tipo}.ga-fecha{grid-area:fecha}.ga-pac{grid-area:pac}.ga-prof{grid-area:prof}.ga-estado{grid-area:estado}
+.ga-desde{grid-area:desde}.ga-dur{grid-area:dur}.ga-hasta{grid-area:hasta}.ga-vis{grid-area:vis}.ga-trat{grid-area:trat}.ga-nota{grid-area:nota}
+.ag-seg-visita{display:inline-flex !important;}
+.ag-modal-turno .ag-seg-visita button{flex:0 0 auto;padding:6px 9px;}
+.ag-seg-visita button .ag-ic{margin:0;opacity:.45;}
+.ag-seg-visita button.on .ag-ic{opacity:1;}
+.ag-seg-visita.falta{outline:2px solid #c62828;outline-offset:1px;border-radius:8px;}
+@media (max-width:760px){
+  .agt-form{grid-template-areas:
+   "tipo tipo tipo tipo tipo tipo fecha fecha fecha fecha fecha fecha"
+   "pac pac pac pac pac pac prof prof prof prof prof prof"
+   "desde desde desde desde dur dur dur dur hasta hasta hasta hasta"
+   "vis vis vis vis vis vis estado estado estado estado estado estado"
+   "trat trat trat trat trat trat nota nota nota nota nota nota";}
+}
