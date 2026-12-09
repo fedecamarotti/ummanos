@@ -2346,3 +2346,4 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .btn-ocupado{opacity:.6;cursor:progress !important;}
 /* turno: en semana el texto baja de renglón si entra (para que se vea la hora) */
 .ag-turno:not(.corto) .ag-t-pac{white-space:normal;word-break:break-word;}
+.ag-turno .ag-t-ex{white-space:nowrap;}
