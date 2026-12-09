@@ -336,10 +336,10 @@ inpAperturaMonto.addEventListener('input', ()=>{
   document.getElementById('aperturaWarning').classList.add('col-hidden');
   document.getElementById('confirmarApertura').textContent = "Abrir caja";
 });
-document.getElementById('inpAperturaUsd').addEventListener('input', e=>{ formatearInputMonto(e.target); document.getElementById('aperturaWarning').classList.add('col-hidden'); document.getElementById('confirmarApertura').textContent = "Abrir caja"; });
+document.getElementById('inpAperturaUsd').addEventListener('input', e=>{ formatearInputDecimal(e.target); document.getElementById('aperturaWarning').classList.add('col-hidden'); document.getElementById('confirmarApertura').textContent = "Abrir caja"; });
 document.getElementById('confirmarApertura').onclick = async ()=>{
   const monto = Number(inpAperturaMonto.value.replace(/\D/g,""));
-  const montoUsd = Number(document.getElementById('inpAperturaUsd').value.replace(/\D/g,"")) || 0;
+  const montoUsd = numAR(document.getElementById('inpAperturaUsd').value);
   if(inpAperturaMonto.value==="" || isNaN(monto)){ alert("Ingresá un monto de apertura."); return; }
   const fechaElegida = document.getElementById('inpFechaApertura').value;
   if(!fechaElegida){ alert("Elegí una fecha para esta caja."); return; }
@@ -432,10 +432,10 @@ inpCierreMonto.addEventListener('input', ()=>{
   ocultarAvisoCierre();
   document.getElementById('confirmarCierre').textContent = "Cerrar caja";
 });
-document.getElementById('inpCierreUsd').addEventListener('input', e=>{ formatearInputMonto(e.target); ocultarAvisoCierre(); document.getElementById('confirmarCierre').textContent = "Cerrar caja"; });
+document.getElementById('inpCierreUsd').addEventListener('input', e=>{ formatearInputDecimal(e.target); ocultarAvisoCierre(); document.getElementById('confirmarCierre').textContent = "Cerrar caja"; });
 document.getElementById('confirmarCierre').onclick = async ()=>{
   const contado = Number(inpCierreMonto.value.replace(/\D/g,""));
-  const contadoUsd = Number(document.getElementById('inpCierreUsd').value.replace(/\D/g,"")) || 0;
+  const contadoUsd = numAR(document.getElementById('inpCierreUsd').value);
   if(inpCierreMonto.value==="" || isNaN(contado)){ alert("Ingresá el monto real contado en caja."); return; }
   const fechaCierre = document.getElementById('inpFechaCierre').value || cajaActual.fechaISO;
   const esperado = await calcularEsperadoCaja();
@@ -545,8 +545,7 @@ function agregarFilaPago(monto, medio, cobradoPor, extra){
   if(extra.cotizacion) inpCot.value = Number(extra.cotizacion).toLocaleString('es-AR');
   if(extra.auto) row.dataset.auto = '1';   // propuesto con lo que resta: se actualiza solo hasta que se toque
   inp.addEventListener('input', ()=>{
-    let raw = inp.value.replace(/\D/g,"");
-    inp.value = raw ? Number(raw).toLocaleString('es-AR') : "";
+    formatearInputDecimal(inp);
     delete row.dataset.auto;
     recalcularPagos(row);
   });
@@ -594,7 +593,7 @@ function agregarFilaPago(monto, medio, cobradoPor, extra){
 }
 // Valor de un pago expresado en la moneda del total (con la cotización si es otra moneda)
 function valorPagoEnTotal(row){
-  const monto = Number(row.querySelector('.pago-monto').value.replace(/\D/g,"")) || 0;
+  const monto = numAR(row.querySelector('.pago-monto').value);
   const mon = row.querySelector('.pago-mon').value;
   if(mon === monedaSel) return {ok:true, valor:monto, monto, mon};
   const cot = parseMonto(row.querySelector('.pago-cot').value);
@@ -605,7 +604,7 @@ function valorPagoEnTotal(row){
 // Muestra la cotización y la equivalencia en los pagos en otra moneda, y completa lo que resta
 function recalcularPagos(origen){
   const filas = [...document.querySelectorAll('#pagosLista .pago-row')];
-  const total = Number(inpValor.value.replace(/\D/g,"")) || 0;
+  const total = numAR(inpValor.value);
   let suma = 0;
   filas.forEach(r=>{
     const otra = r.querySelector('.pago-mon').value !== monedaSel;
@@ -643,7 +642,7 @@ function recalcularPagos(origen){
 }
 document.getElementById('btnAgregarPago').onclick = ()=>{
   // el pago nuevo se propone con lo que falta para llegar al total
-  const total = Number(inpValor.value.replace(/\D/g,"")) || 0;
+  const total = numAR(inpValor.value);
   let suma = 0; document.querySelectorAll('#pagosLista .pago-row').forEach(r=> suma += valorPagoEnTotal(r).valor);
   const resto = Math.max(0, Math.round(total - suma));
   agregarFilaPago(resto || '', '', 'ummana', {auto:true});
@@ -1068,8 +1067,8 @@ function renderRepartoDeuda(elegidas){
     g.map(x=> `<div class="dr-fila"><span>${x.prof}</span><input type="text" inputmode="numeric" class="dr-monto" data-prof="${x.prof.replace(/"/g,'&quot;')}" value="${Number(x.suma).toLocaleString('es-AR')}"></div>`).join('') +
     `<div class="dr-ayuda">Si hay descuento, cambiá el monto de cada profesional. La suma tiene que dar el total.</div>`;
   // el total del movimiento = suma del reparto (se actualiza al cambiar los montos)
-  const sumar = ()=>{ const t = [...box.querySelectorAll('.dr-monto')].reduce((a,i)=> a + (Number(i.value.replace(/\D/g,''))||0), 0); inpValor.value = t ? t.toLocaleString('es-AR') : '0'; inpValor.dispatchEvent(new Event('input', {bubbles:true})); };
-  box.querySelectorAll('.dr-monto').forEach(inp=> inp.addEventListener('input', ()=>{ const r = inp.value.replace(/\D/g,''); inp.value = r ? Number(r).toLocaleString('es-AR') : ''; sumar(); }));
+  const sumar = ()=>{ const t = [...box.querySelectorAll('.dr-monto')].reduce((a,i)=> a + numAR(i.value), 0); inpValor.value = t ? t.toLocaleString('es-AR') : '0'; inpValor.dispatchEvent(new Event('input', {bubbles:true})); };
+  box.querySelectorAll('.dr-monto').forEach(inp=> inp.addEventListener('input', ()=>{ formatearInputDecimal(inp); sumar(); }));
   sumar();
 }
 // reparte los pagos entre los profesionales; "Cobra el profesional" va primero a los profesionales (no áreas)
@@ -1114,16 +1113,16 @@ document.querySelectorAll('.currency-toggle button').forEach(btn=>{
 });
 let montoAutoSync = null; // último monto que autocompletamos en el primer pago, para saber si el usuario lo tocó
 inpValor.addEventListener('input', ()=>{
-  let raw = inpValor.value.replace(/\D/g,"");
-  inpValor.value = raw ? Number(raw).toLocaleString('es-AR') : "";
+  formatearInputDecimal(inpValor);
+  const raw = String(numAR(inpValor.value) || '');
   setTimeout(()=> recalcularPagos(), 0);
 
   const filas = document.querySelectorAll('#pagosLista .pago-row');
   if(filas.length === 1){
     const montoInput = filas[0].querySelector('.pago-monto');
-    const valorActual = montoInput.value.replace(/\D/g,"");
+    const valorActual = montoInput.value ? String(numAR(montoInput.value)) : "";
     if(!valorActual || valorActual === montoAutoSync){
-      montoInput.value = raw ? Number(raw).toLocaleString('es-AR') : "";
+      montoInput.value = inpValor.value;
       montoAutoSync = raw;
     }
   }
@@ -1145,7 +1144,7 @@ btnGuardarMov.onclick = async ()=>{
     document.getElementById('inpNotas').focus();
     return;
   }
-  const valorNum = Number(inpValor.value.replace(/\D/g,""));
+  const valorNum = numAR(inpValor.value);
   if(inpValor.value.trim() === "" && inpValor.classList.contains('con-sugerido')){ alert(`Escribí el total para confirmarlo (sugerido: ${monedaSel==='USD' ? 'USD ' : '$'}${inpValor.placeholder}).`); inpValor.focus(); return; }
   if(inpValor.value.trim() === "" || isNaN(valorNum)){ alert("Ingresá un total (puede ser 0)."); return; }
   const dMov = egreso ? {pct:0, lbl:''} : descMovSel();
@@ -1207,7 +1206,7 @@ btnGuardarMov.onclick = async ()=>{
       partes = g.map(x=>{
         const inp = [...document.querySelectorAll('#deudaReparto .dr-monto')].find(i=> i.dataset.prof===x.prof);
         const fechas = [...new Set(x.deudas.map(d=> d.fechaDisplay))];
-        return {prof: x.prof, valor: Number(((inp&&inp.value)||'').replace(/\D/g,''))||0, deudas: x.deudas.map(d=> ({movId:d.movId, idx:d.idx})),
+        return {prof: x.prof, valor: numAR(inp && inp.value), deudas: x.deudas.map(d=> ({movId:d.movId, idx:d.idx})),
           concepto: x.deudas.length===1 ? `Salda deuda del ${fechas[0]}` : `Salda deudas del ${fechas.join(', ')}`};
       });
       const sumaRep = partes.reduce((a,x)=> a+x.valor, 0);

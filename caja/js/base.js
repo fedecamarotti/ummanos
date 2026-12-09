@@ -186,6 +186,21 @@ function excelSerialToISODate(valor){
   return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,'0')+"-"+String(d.getUTCDate()).padStart(2,'0');
 }
 
+// Montos con decimales en formato argentino: "1.234,56" → 1234.56 (la coma es decimal, el punto es de miles)
+function numAR(v){
+  let t = String(v ?? '').replace(/[^\d,]/g, '');
+  const i = t.indexOf(','); if(i >= 0) t = t.slice(0, i) + '.' + t.slice(i+1).replace(/,/g, '');
+  const n = Number(t); return isFinite(n) ? n : 0;
+}
+// formatea mientras se escribe: miles con punto y hasta 2 decimales con coma (deja la coma si se está escribiendo)
+function formatearInputDecimal(inp){
+  const t = String(inp.value).replace(/[^\d,]/g, '');
+  if(!t){ inp.value = ''; return; }
+  const [ent, ...resto] = t.split(',');
+  const dec = resto.join('').slice(0, 2);
+  const entF = ent ? Number(ent).toLocaleString('es-AR') : '0';
+  inp.value = t.includes(',') ? entF + ',' + dec : entF;
+}
 function formatearMiles(input){
   const raw = input.value.replace(/\D/g,"");
   input.value = raw ? Number(raw).toLocaleString('es-AR') : "";
