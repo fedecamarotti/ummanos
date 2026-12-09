@@ -8,7 +8,7 @@
    - plantilla (agendaBloques/_plan): los bloques fijos de Semana 1–4
    - cambios de un día (agendaBloques con fechaISO): tipo 'agrega' o 'quita'
    ===================================================================== */
-const AG_INI = 8, AG_FIN = 21;          // horario del centro
+const AG_INI = 8, AG_FIN = 20;          // horario del centro
 const AG_SLOT = 30;                     // minutos por fila
 const AG_DIAS = ['Lunes','Martes','Miércoles','Jueves','Viernes'];
 const AG_DIAS_C = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
