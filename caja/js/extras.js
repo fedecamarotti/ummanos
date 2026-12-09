@@ -97,13 +97,10 @@ const VC_ARCA = [
   {cat:'E', tope:36028231.33},
   {cat:'F', tope:45151659.41},
 ];
-// Devuelve el HTML del bloque; marca la categoría en la que cae la facturación anual
-function vcArcaHTML(total, pdf){
-  const idx = VC_ARCA.findIndex(c=> total <= c.tope);
-  const filas = VC_ARCA.map((c, i)=> `<div class="arca-fila${i===idx ? ' arca-aca' : ''}">
-      <span>Categoría ${c.cat}${c.actual ? ' <small>(actual)</small>' : ''}${i===idx ? ' <em>← facturación anual</em>' : ''}</span><b>${vfMonto(c.tope)}</b></div>`).join('');
-  const pasado = idx<0 ? `<div class="arca-fila arca-aca"><span><em>La facturación anual supera la categoría ${VC_ARCA[VC_ARCA.length-1].cat}</em></span><b></b></div>` : '';
-  return `<div class="arca-tit">Categoría ARCA <small>(facturación anual)</small></div>${filas}${pasado}`;
+// Devuelve el HTML del bloque (solo informativo)
+function vcArcaHTML(){
+  const filas = VC_ARCA.map(c=> `<div class="arca-fila"><span>Categoría ${c.cat}${c.actual ? ' <small>(actual)</small>' : ''} <small>${vfMonto(c.tope)}</small></span></div>`).join('');
+  return `<div class="arca-tit">Categoría ARCA <small>(facturación anual)</small></div>${filas}`;
 }
 function vcRenderFact(){
   const f = vcFactDatos();
@@ -116,7 +113,7 @@ function vcRenderFact(){
   btn.style.fontSize = f.mes ? '13px' : '';
   document.getElementById('vcFactAnioLbl').innerHTML = `Facturación anual <span class="vc-cant">${f.rango}</span>`;
   document.getElementById('vcFactAnioVal').textContent = vfMonto(f.total);
-  const arca = document.getElementById('vcArcaWrap'); arca.classList.remove('col-hidden'); arca.innerHTML = vcArcaHTML(f.total);
+  const arca = document.getElementById('vcArcaWrap'); arca.classList.remove('col-hidden'); arca.innerHTML = vcArcaHTML();
 }
 const vcBancTxt = t => [t['$'] || !t['USD'] ? vcMonto(t['$'], '$') : '', t['USD'] ? vcMonto(t['USD'], 'USD') : ''].filter(Boolean).join(' + ');
 // Lo que Victoria le debe a Ummana: movimientos donde ella es la paciente/alumna y quedó "Debe" (de cualquier mes)
@@ -381,7 +378,7 @@ document.getElementById('vcBtnPDF').onclick = ()=>{
     <div class="bal-banc"><span>Cobros bancarizados</span><b>${vcBancTxt(vcBancarizados(lista))}</b></div>
     ${(()=>{ const f = vcFactDatos(); return `<div class="bal-banc"><span>Facturación de ${MESES[mesConta.month-1].toLowerCase()}${f.mes ? ` <small>${vfCantTxt(Number(f.mes.cant)||0)}</small>` : ''}</span><b>${f.mes ? vfMonto(f.mes.total) : 'Sin cargar'}</b></div>
     <div class="bal-banc"><span>Facturación anual <small>${f.rango}</small></span><b>${vfMonto(f.total)}</b></div>
-    <div class="bal-arca">${vcArcaHTML(f.total, true)}</div>`; })()}
+    <div class="bal-arca">${vcArcaHTML()}</div>`; })()}
     <div class="bal-pie"><span>Ummana</span><span>${mesTxt}</span></div>`;
   abrirVistaPDF('Balance contable · Victoria', html, `Balance contable Victoria - ${mesTxt}`, {
     clase: 'pdf-balance', sinFecha: true,

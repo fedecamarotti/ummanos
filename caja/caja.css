@@ -1439,17 +1439,15 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}   /* que el navegador
 .vc-arca{width:calc(100% - 56px);max-width:960px;margin:-14px auto 24px;padding:12px 18px 6px;background:#fffcf5;border:1px solid var(--border);border-radius:12px;}
 .vc-arca .arca-tit,.bal-arca .arca-tit{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:4px;}
 .vc-arca .arca-tit small,.bal-arca .arca-tit small{font-weight:500;text-transform:none;letter-spacing:0;color:#777;font-size:12px;}
-.arca-fila{display:flex;justify-content:space-between;align-items:center;padding:7px 8px;margin:0 -8px;border-radius:8px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;}
+.arca-fila{padding:6px 0;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;}
 .arca-fila b{font-size:14px;letter-spacing:0;}
 .arca-fila small{font-weight:500;text-transform:none;color:#777;font-size:12px;letter-spacing:0;}
-.arca-fila em{font-style:normal;font-weight:600;text-transform:none;letter-spacing:0;color:#6f7f5e;font-size:12px;margin-left:6px;}
-.arca-fila.arca-aca{background:#eef1e8;}
 .bal-arca{margin-top:10px;padding:9px 14px 4px;border:1px solid #d9cfb8;border-radius:8px;}
 .bal-arca .arca-tit{font-size:11px;border-bottom-color:#e6dcc6;}
-.bal-arca .arca-fila{font-size:11px;padding:5px 8px;}
+.bal-arca .arca-fila{font-size:11px;padding:4px 0;}
 .bal-arca .arca-fila b{font-size:12px;}
-.bal-arca small,.bal-arca em{font-size:10px !important;}
-@media (max-width:700px){ .vc-banc,.vc-arca{width:calc(100% - 20px);} .arca-fila em{display:block;margin-left:0;} .vc-fact-der{flex-wrap:wrap;gap:6px;} }
+.bal-arca small{font-size:10px !important;}
+@media (max-width:700px){ .vc-banc,.vc-arca{width:calc(100% - 20px);} .vc-fact-der{flex-wrap:wrap;gap:6px;} }
 
 /* Celular: tablas de Caja grande e Informes de sueros se deslizan de costado (no se pisan las columnas) */
 @media (max-width:700px){
