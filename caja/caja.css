@@ -2188,8 +2188,8 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
   background:#fff;border:1px solid color-mix(in srgb, var(--c) 35%, #fff);border-left:3px solid var(--c);border-radius:5px;padding:2px 4px;overflow:hidden;
   box-shadow:0 1px 2px rgba(58,47,28,.10);display:flex;flex-direction:column;line-height:1.2;}
 .ag-turno:hover{box-shadow:0 2px 6px rgba(58,47,28,.22);z-index:3;}
-/* confirmado: el color del profesional al 45% (el bloque es el color al 10%) */
-.ag-turno{background:color-mix(in srgb, var(--c) 45%, #fffdf8);border-color:color-mix(in srgb, var(--c) 63%, #fff);}
+/* confirmado: el color del profesional al 37% (el bloque es el color al 10%) */
+.ag-turno{background:color-mix(in srgb, var(--c) 37%, #fffdf8);border-color:color-mix(in srgb, var(--c) 52%, #fff);}
 /* a confirmar: rayitas */
 .ag-turno.aconf{background:repeating-linear-gradient(135deg,#fff 0 6px,#faf5e8 6px 12px);border-style:dashed;border-left-style:solid;}
 .ag-t-pac{font-size:10px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
