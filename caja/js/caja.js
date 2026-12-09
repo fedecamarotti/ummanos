@@ -859,8 +859,9 @@ function abrirEdicion(id){
     const cp = document.getElementById('movCargadoPor');
     const ts = m.creadoEn && m.creadoEn.toDate ? m.creadoEn.toDate() : null;
     const quien = m.creadoPor ? nombreCortoUsuario(m.creadoPor) : '';
-    cp.textContent = quien ? `cargado por ${quien}${ts ? ` (${fechaHoraCorta(ts)})` : ''}` : '';
-    cp.classList.toggle('col-hidden', !quien);
+    const cotTxt = m.cotizacionSaldo ? `pagado en ${m.moneda==='USD'?'dólares':m.moneda} a cotización ${fmtMonto(m.cotizacionSaldo, m.equivalenteMoneda||'$')} (equivale a ${fmtMonto(m.equivalenteSaldo, m.equivalenteMoneda||'$')} de la deuda)` : '';
+    cp.textContent = [quien ? `cargado por ${quien}${ts ? ` (${fechaHoraCorta(ts)})` : ''}` : '', cotTxt].filter(Boolean).join(' · ');
+    cp.classList.toggle('col-hidden', !cp.textContent);
   }
 
   selPaciente.value = m.pac;
@@ -1213,8 +1214,6 @@ btnGuardarMov.onclick = async ()=>{
       if(Math.round(sumaRep) !== Math.round(valorNum)){ alert(`El reparto por profesional suma ${fmtMonto(sumaRep, monedaSel)} y el total es ${fmtMonto(valorNum, monedaSel)}. Tienen que coincidir.`); document.getElementById('deudaReparto').scrollIntoView({block:'center'}); return; }
       const rp = repartirPagos(pagos, partes);
       partes.forEach((x, i)=> x.pagos = rp[i]);
-      const resumen = partes.map(x=> `• ${x.prof}: ${fmtMonto(x.valor, monedaSel)}` + (x.pagos.length ? ' (' + x.pagos.map(p=> medioLabelDe(p.medio, p.moneda).replace(/ \$$/,'') + ' ' + fmtMonto(p.valor, monedaSel)).join(' + ') + ')' : '')).join('\n');
-      if(!await ummConfirm(`Se van a guardar ${partes.length} movimientos, uno por profesional:\n\n${resumen}`, {si:'Guardar', no:'Volver'})) return;
     }
   }
   // Pago parcial de deuda: si se paga menos de lo que se debe, la diferencia puede quedar como deuda
@@ -1227,6 +1226,32 @@ btnGuardarMov.onclick = async ()=>{
       restoDeuda = await ummConfirm(`La deuda es de ${fmtMonto(suma, monedaSel)} y se pagan ${fmtMonto(valorNum, monedaSel)}.\n\n¿Queda debiendo ${fmtMonto(suma - valorNum, monedaSel)}?`, {si: 'Sí, queda debiendo', no: 'No, se salda completa'});
       if(restoDeuda) deudasASaldar.forEach(d=>{ const x = info.find(y=> y.movId===d.movId && y.idx===d.idx); d.valor = Number(x.valor)||0; });
     }
+  }
+  // Saldo de deuda pagado en otra moneda: el movimiento va en la moneda en que se pagó (un movimiento por moneda)
+  if(!partes && !restoDeuda && modo!=='editar' && deudasASaldar.length && pagos.some(p=> p.moneda && p.moneda!==monedaSel)){
+    partes = [{prof: selProfesional.value, concepto: selConcepto.value, valor: valorNum, deudas: deudasASaldar.map(d=> ({movId:d.movId, idx:d.idx})), pagos}];
+  }
+  if(partes){
+    // cada profesional se parte por moneda: el total y los pagos quedan en la moneda en que pagó (la cotización queda guardada)
+    const subs = [];
+    partes.forEach(x=>{
+      const porMon = {};
+      x.pagos.forEach(p=>{ const c = p.moneda || monedaSel; (porMon[c] = porMon[c] || []).push(p); });
+      const mons = Object.keys(porMon); if(!mons.length) mons.push(monedaSel), porMon[monedaSel] = [];
+      mons.forEach((c, i)=>{
+        const pg = porMon[c].map(p=>{
+          if(c === monedaSel) return p;
+          const q = {...p, valor: p.montoOriginal, cotizacionPago: p.cotizacion, equivalente: p.valor, equivalenteMoneda: monedaSel};
+          delete q.moneda; delete q.montoOriginal; delete q.cotizacion; return q;
+        });
+        const cot = porMon[c].find(p=> p.cotizacion);
+        subs.push({prof: x.prof, concepto: x.concepto, moneda: c, valor: Math.round(pg.reduce((a,p)=> a + p.valor, 0)*100)/100, pagos: pg,
+          deudas: i===0 ? x.deudas : [], ...(cot ? {cotizacion: cot.cotizacion, equivalente: porMon[c].reduce((a,p)=> a + p.valor, 0)} : {})});
+      });
+    });
+    partes = subs;
+    const resumen = partes.map(x=> `• ${x.prof}: ${fmtMonto(x.valor, x.moneda)}` + (x.pagos.length ? ' (' + x.pagos.map(p=> medioLabelDe(p.medio, x.moneda)).join(' + ') + ')' : '')).join('\n');
+    if(!await ummConfirm(`Se van a guardar ${partes.length} movimientos:\n\n${resumen}`, {si:'Guardar', no:'Volver'})) return;
   }
   const fechaISO = document.getElementById('inpFechaMovimiento').value || hoyISO();
   if(!document.getElementById('inpFechaMovimiento').value){ alert("Elegí una fecha."); return; }
@@ -1287,8 +1312,8 @@ btnGuardarMov.onclick = async ()=>{
         const ref = await db.collection('movimientos').add({
           fechaISO, fechaDisplay, pac: pacValor, prof: x.prof,
           concepto: x.concepto, codigo: CODIGO_POR_CONCEPTO[x.prof+"||"+x.concepto] || "", notas: document.getElementById('inpNotas').value,
-          moneda: monedaSel, valor: x.valor, pagos: x.pagos, tieneDeudaPendiente: false, jornada: movJornada, caja: movCaja,
-          repartoDeuda: repartoId,
+          moneda: x.moneda || monedaSel, valor: x.valor, pagos: x.pagos, tieneDeudaPendiente: false, jornada: movJornada, caja: movCaja,
+          repartoDeuda: repartoId, ...(x.cotizacion ? {cotizacionSaldo: x.cotizacion, equivalenteSaldo: x.equivalente, equivalenteMoneda: monedaSel} : {}),
           creadoPor: currentUser.nombre, creadoEn: firebase.firestore.FieldValue.serverTimestamp(),
           cajaId: cajaActual ? cajaActual.id : 'SIN_CAJA',
           ...(necesitaAut && x.pagos.some(p=> p.medio==='efectivo') ? {pendienteAut: true, autSolicitadaPor: currentUser.nombre, autSolicitadaEn: firebase.firestore.FieldValue.serverTimestamp()} : {}),

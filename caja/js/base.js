@@ -245,7 +245,11 @@ function medioBadgesHTML(m){
   const varios = pagos.length > 1;
   return pagos.map(p=>{
     const otra = p.moneda && p.moneda !== m.moneda;
-    const montoTxt = (varios || otra) ? ` ${fmtMonto(pagoMontoReal(p), pagoMoneda(m, p))}${otra && p.cotizacion ? ` (×${Number(p.cotizacion).toLocaleString('es-AR')})` : ''}` : "";
+    // sin cotización (se ve al editar) y sin repetir la moneda si el medio ya la dice (Efectivo USD 68,67 / Efectivo $5.000)
+    const monP = pagoMoneda(m, p), monto = pagoMontoReal(p);
+    const montoTxt = (varios || otra) ? (p.medio==='efectivo'
+      ? (monP==='USD' ? ' ' + Number(monto).toLocaleString('es-AR') : Number(monto).toLocaleString('es-AR'))
+      : ' ' + fmtMonto(monto, monP)) : "";
     if(p.medio==="debe"){
       if(p.saldada) return `<span class="badge badge-pagado">Pagó ${fmtMonto(pagoMontoReal(p), pagoMoneda(m, p))}${p.fechaSaldadoDisplay ? ' el ' + p.fechaSaldadoDisplay : ''}</span>`;
       return `<span class="badge badge-debe">Debe${montoTxt}</span>`;
