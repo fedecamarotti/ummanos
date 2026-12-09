@@ -790,7 +790,7 @@ function actualizarCampoPacienteSegunTipo(){
   document.getElementById('campoPacienteEgreso').classList.toggle('col-hidden', !egreso);
   document.getElementById('pagosLista').classList.toggle('oculta-quien', egreso);
   if(egreso){
-    document.getElementById('deudasPacienteBox').classList.add('col-hidden');
+    document.getElementById('deudasPacienteBox').classList.add('col-hidden'); renderRepartoDeuda([]);
   } else {
     refreshDeudasPaciente();
   }
@@ -951,7 +951,7 @@ function resetModal(){
   agregarFilaPago();
   document.getElementById('cardNuevoPaciente').classList.add('col-hidden');
   document.getElementById('deudasPacienteBox').classList.add('col-hidden');
-  document.getElementById('deudasPacienteLista').innerHTML = "";
+  document.getElementById('deudasPacienteLista').innerHTML = ""; renderRepartoDeuda([]);
   setMovTipo('ingreso', false);
   modo = 'nuevo'; editingId = null; document.getElementById('movCargadoPor').classList.add('col-hidden');
   modalTitle.textContent = "Nuevo movimiento";
@@ -1059,12 +1059,17 @@ function gruposDeuda(elegidas){
 function renderRepartoDeuda(elegidas){
   const box = document.getElementById('deudaReparto');
   const g = gruposDeuda(elegidas);
+  // con reparto, Profesional y Concepto no se usan (cada movimiento lleva el suyo): se ocultan
+  [selProfesional, selConcepto].forEach(x=> x.closest('.field').classList.toggle('col-hidden', g.length > 1));
   if(g.length < 2){ box.classList.add('col-hidden'); box.innerHTML = ''; return; }
   box.classList.remove('col-hidden');
   box.innerHTML = `<div class="dr-tit">Son deudas de ${g.length} profesionales distintos: se va a guardar un movimiento por cada uno.</div>` +
     g.map(x=> `<div class="dr-fila"><span>${x.prof}</span><input type="text" inputmode="numeric" class="dr-monto" data-prof="${x.prof.replace(/"/g,'&quot;')}" value="${Number(x.suma).toLocaleString('es-AR')}"></div>`).join('') +
     `<div class="dr-ayuda">Si hay descuento, cambiá el monto de cada profesional. La suma tiene que dar el total.</div>`;
-  box.querySelectorAll('.dr-monto').forEach(inp=> inp.addEventListener('input', ()=>{ const r = inp.value.replace(/\D/g,''); inp.value = r ? Number(r).toLocaleString('es-AR') : ''; }));
+  // el total del movimiento = suma del reparto (se actualiza al cambiar los montos)
+  const sumar = ()=>{ const t = [...box.querySelectorAll('.dr-monto')].reduce((a,i)=> a + (Number(i.value.replace(/\D/g,''))||0), 0); inpValor.value = t ? t.toLocaleString('es-AR') : '0'; inpValor.dispatchEvent(new Event('input', {bubbles:true})); };
+  box.querySelectorAll('.dr-monto').forEach(inp=> inp.addEventListener('input', ()=>{ const r = inp.value.replace(/\D/g,''); inp.value = r ? Number(r).toLocaleString('es-AR') : ''; sumar(); }));
+  sumar();
 }
 // reparte los pagos entre los profesionales; "Cobra el profesional" va primero a los profesionales (no áreas)
 function repartirPagos(pagos, partes){
