@@ -68,11 +68,40 @@ function vcDeudores(lista){
   return [...anteriores.sort((a,b)=> a.fechaISO < b.fechaISO ? -1 : 1), ...delMes];
 }
 const vcFechaLarga = iso => { const [y,m,d] = iso.split('-'); return `${d}/${m}/${y.slice(2)}`; };
-// Cobros bancarizados: todo lo que entró por transferencia en el mes
+// Cobros bancarizados: lo que cobró Victoria (como profesional) por transferencia, Mercado Pago o tarjeta.
+// Lo que cobró Ummana (retiros, liquidaciones) no entra.
+const VC_MEDIOS_BANC = ['transferencia', 'mp', 'tarjeta'];
 function vcBancarizados(lista){
   const t = {'$':0, 'USD':0};
-  lista.forEach(m=>{ if(!vcEsDebe(m) && m.tipo!=='egreso' && m.medio==='transferencia') t[m.moneda==='USD' ? 'USD' : '$'] += Number(m.valor)||0; });
+  lista.forEach(m=>{ if(String(m.id||'').startsWith('auto_c_') && VC_MEDIOS_BANC.includes(m.medio)) t[m.moneda==='USD' ? 'USD' : '$'] += Number(m.valor)||0; });
   return t;
+}
+/* Facturación: se carga a mano por mes en contaVictoria/_facturacion {meses: {'AAAA-MM': {cant, total}}} */
+let vcFact = {}, unsubVcFact = null;
+const vcMesClave = ()=> `${mesConta.year}-${String(mesConta.month).padStart(2,'0')}`;
+const vfMonto = v => '$' + (Number(v)||0).toLocaleString('es-AR', {minimumFractionDigits: (Number(v)||0)%1 ? 2 : 0, maximumFractionDigits: 2});
+const vfCantTxt = n => `(${n} ${n===1 ? 'factura' : 'facturas'})`;
+const vfParse = t => Number(String(t||'').replace(/\./g,'').replace(',', '.')) || 0;
+function vcFactDatos(){
+  const mes = vcFact[vcMesClave()] || null;
+  const desde = `${mesConta.year}-01`, hasta = vcMesClave();
+  let total = 0, cant = 0;
+  Object.keys(vcFact).forEach(k=>{ if(k>=desde && k<=hasta){ total += Number(vcFact[k].total)||0; cant += Number(vcFact[k].cant)||0; } });
+  const ultimo = new Date(mesConta.year, mesConta.month, 0).getDate();
+  const aa = String(mesConta.year).slice(2);
+  return { mes, total: Math.round(total*100)/100, cant, rango: `del 1/1/${aa} al ${ultimo}/${mesConta.month}/${aa}` };
+}
+function vcRenderFact(){
+  const f = vcFactDatos();
+  document.getElementById('vcFactMesWrap').classList.remove('col-hidden');
+  document.getElementById('vcFactAnioWrap').classList.remove('col-hidden');
+  document.getElementById('vcFactMesLbl').textContent = `Facturación de ${MESES[mesConta.month-1].toLowerCase()}`;
+  document.getElementById('vcFactMesVal').innerHTML = f.mes ? `${vfMonto(f.mes.total)} <span class="vc-cant">${vfCantTxt(Number(f.mes.cant)||0)}</span>` : '<span class="vc-cant">Sin cargar</span>';
+  const btn = document.getElementById('vcFactBtn');
+  btn.innerHTML = f.mes ? '&#9998;' : '+'; btn.title = f.mes ? 'Editar facturación del mes' : 'Cargar facturación del mes';
+  btn.style.fontSize = f.mes ? '13px' : '';
+  document.getElementById('vcFactAnioLbl').innerHTML = `Facturación anual <span class="vc-cant">${f.rango}</span>`;
+  document.getElementById('vcFactAnioVal').innerHTML = `${vfMonto(f.total)} <span class="vc-cant">${vfCantTxt(f.cant)}</span>`;
 }
 const vcBancTxt = t => [t['$'] || !t['USD'] ? vcMonto(t['$'], '$') : '', t['USD'] ? vcMonto(t['USD'], 'USD') : ''].filter(Boolean).join(' + ');
 // Lo que Victoria le debe a Ummana: movimientos donde ella es la paciente/alumna y quedó "Debe" (de cualquier mes)
@@ -95,6 +124,12 @@ function suscribirConta(){
     unsubVcCfg = db.collection('contaVictoria').doc('_config').onSnapshot(d=>{
       const det = d.exists && d.data().detalles;
       if(det && Array.isArray(det.ingreso) && Array.isArray(det.egreso)) VC_DETALLES = {ingreso: det.ingreso, egreso: det.egreso};
+    }, ()=>{});
+  }
+  if(!unsubVcFact){
+    unsubVcFact = db.collection('contaVictoria').doc('_facturacion').onSnapshot(d=>{
+      vcFact = (d.exists && d.data().meses) || {};
+      renderConta();
     }, ()=>{});
   }
   const clave = vcMesIni();
@@ -137,6 +172,7 @@ function renderConta(){
   const deudas = vcDeudores(lista);
   document.getElementById('vcBancWrap').classList.remove('col-hidden');
   document.getElementById('vcBancVal').textContent = vcBancTxt(vcBancarizados(lista));
+  vcRenderFact();
   if(deudas.length){
     deudWrap.classList.remove('col-hidden');
     document.getElementById('vcDeudTbody').innerHTML = deudas.map(m=> `<tr class="${m.auto ? 'vc-auto' : ''}">
@@ -328,11 +364,48 @@ document.getElementById('vcBtnPDF').onclick = ()=>{
     <div class="bal-cierre"><div><div class="t">Balance de ${mesTxt}</div></div>
       <div class="v ${bal(principal)<0?'neg':''}">${balTxt(principal)}${secundario ? `<small class="${bal(secundario)<0?'neg':''}">${balTxt(secundario)}</small>` : ''}</div></div>
     <div class="bal-banc"><span>Cobros bancarizados</span><b>${vcBancTxt(vcBancarizados(lista))}</b></div>
+    ${(()=>{ const f = vcFactDatos(); return `<div class="bal-banc"><span>Facturación de ${MESES[mesConta.month-1].toLowerCase()}</span><b>${f.mes ? `${vfMonto(f.mes.total)} <small>${vfCantTxt(Number(f.mes.cant)||0)}</small>` : 'Sin cargar'}</b></div>
+    <div class="bal-banc"><span>Facturación anual <small>${f.rango}</small></span><b>${vfMonto(f.total)} <small>${vfCantTxt(f.cant)}</small></b></div>`; })()}
     <div class="bal-pie"><span>Ummana</span><span>${mesTxt}</span></div>`;
   abrirVistaPDF('Balance contable · Victoria', html, `Balance contable Victoria - ${mesTxt}`, {
     clase: 'pdf-balance', sinFecha: true,
     derecha: `<div class="m">${mesTxt}</div><div class="r">del 1 al ${ultimo} de ${MESES[mesConta.month-1].toLowerCase()}</div>`,
   });
+};
+
+/* ---- Facturación del mes (carga manual) ---- */
+const overlayVcFact = document.getElementById('overlayVcFact');
+const cerrarVcFact = ()=> overlayVcFact.classList.remove('show');
+document.getElementById('vcFactBtn').onclick = ()=>{
+  if(!esFede()) return;
+  const f = vcFact[vcMesClave()];
+  document.getElementById('vfTitulo').textContent = `Facturación de ${MESES[mesConta.month-1].toLowerCase()} ${mesConta.year}`;
+  document.getElementById('vfCant').value = f ? String(f.cant||0) : '';
+  document.getElementById('vfTotal').value = f ? (Number(f.total)||0).toLocaleString('es-AR', {maximumFractionDigits:2}) : '';
+  overlayVcFact.classList.add('show');
+  setTimeout(()=> document.getElementById('vfCant').focus(), 50);
+};
+document.getElementById('closeVcFact').onclick = cerrarVcFact;
+document.getElementById('vfCancelar').onclick = cerrarVcFact;
+document.getElementById('vfCant').addEventListener('input', e=>{ e.target.value = e.target.value.replace(/\D/g,''); });
+document.getElementById('vfTotal').addEventListener('input', e=>{
+  // miles con punto, decimales con coma (hasta 2)
+  const v = e.target.value.replace(/[^\d,]/g,''); const [ent, ...dec] = v.split(',');
+  const e2 = ent ? Number(ent).toLocaleString('es-AR') : (dec.length ? '0' : '');
+  e.target.value = e2 + (v.includes(',') ? ',' + dec.join('').slice(0,2) : '');
+});
+document.getElementById('vfGuardar').onclick = async ()=>{
+  if(!esFede()) return;
+  const cantTxt = document.getElementById('vfCant').value.trim(), totTxt = document.getElementById('vfTotal').value.trim();
+  if(!cantTxt){ alert('Ingresá la cantidad de facturas.'); return; }
+  if(!totTxt){ alert('Ingresá el total.'); return; }
+  const datos = { cant: parseInt(cantTxt, 10) || 0, total: vfParse(totTxt), actualizadoEn: new Date().toISOString() };
+  const btn = document.getElementById('vfGuardar'); btn.disabled = true;
+  try{
+    await db.collection('contaVictoria').doc('_facturacion').set({meses: {[vcMesClave()]: datos}}, {merge:true});
+    cerrarVcFact();
+  }catch(e){ alert('No se pudo guardar: ' + e.message); }
+  btn.disabled = false;
 };
 
 document.querySelectorAll('#fedeTabs [data-ir]').forEach(b=> b.onclick = ()=>{

@@ -1429,7 +1429,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}   /* que el navegador
 .vc-banc b{font-size:15px;letter-spacing:0;}
 .bal-banc{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:9px 14px;border:1px solid #d9cfb8;border-radius:8px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
 .bal-banc b{font-size:13px;letter-spacing:0;}
-@media (max-width:700px){ .vc-banc{width:calc(100% - 20px);} }
+.bal-banc small{font-size:10px;font-weight:500;text-transform:none;letter-spacing:0;color:#777;margin-left:3px;}
+.vc-fact{margin-top:-14px;}
+.vc-fact-der{display:flex;align-items:center;gap:10px;}
+.vc-fact-der b{font-size:15px;letter-spacing:0;}
+.vc-fact-btn{width:26px;height:26px;border-radius:50%;border:1px solid var(--border);background:#fff;font-size:17px;line-height:1;font-weight:600;cursor:pointer;color:#6f7f5e;padding:0;}
+.vc-fact-btn:hover{background:#6f7f5e;color:#fff;}
+.vc-cant{font-weight:500;font-size:12px;text-transform:none;letter-spacing:0;color:#777;margin-left:4px;}
+@media (max-width:700px){ .vc-banc{width:calc(100% - 20px);} .vc-fact .vc-cant{display:block;margin-left:0;margin-top:2px;} .vc-fact b{text-align:right;} }
 
 /* Celular: tablas de Caja grande e Informes de sueros se deslizan de costado (no se pisan las columnas) */
 @media (max-width:700px){
