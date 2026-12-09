@@ -2380,3 +2380,9 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .ag-turno.ag-arrastrando{z-index:6;opacity:.92;box-shadow:0 6px 16px rgba(58,47,28,.28);cursor:grabbing;user-select:none;overflow:visible;}
 .ag-turno.ag-arrastrando::after{content:attr(data-hora);position:absolute;right:4px;top:-18px;background:#3f4a3c;color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;white-space:nowrap;}
 .ag-grid{-webkit-user-select:none;user-select:none;}   /* arrastrar en la agenda no selecciona texto */
+/* reparto de deuda entre profesionales (09/12/2026) */
+.deuda-reparto{margin-top:8px;padding:10px 12px;border:1px solid #e2d8bf;border-radius:10px;background:#fffaf0;}
+.deuda-reparto .dr-tit{font-size:11.5px;font-weight:600;color:var(--accent-dk);margin-bottom:6px;}
+.deuda-reparto .dr-fila{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:4px 0;font-size:12px;font-weight:600;}
+.deuda-reparto .dr-monto{width:130px;text-align:right;}
+.deuda-reparto .dr-ayuda{font-size:10.5px;color:var(--muted);margin-top:4px;}

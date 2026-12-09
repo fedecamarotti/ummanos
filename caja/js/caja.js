@@ -1038,9 +1038,10 @@ function refreshDeudasPaciente(){
   // se compara el nombre sin importar mayúsculas, tildes ni espacios de más (si no, a veces la deuda no aparecía para marcar)
   const pendientes = movimientosDeuda.filter(d=> mismoPaciente(d.pac, selPaciente.value) && d.movId!==editingId);
   if(!selPaciente.value || !pendientes.length){
-    box.classList.add('col-hidden'); lista.innerHTML=""; return;
+    box.classList.add('col-hidden'); lista.innerHTML=""; renderRepartoDeuda([]); return;
   }
   box.classList.remove('col-hidden');
+  renderRepartoDeuda([]);
   lista.innerHTML = (pendientes.length > 1 ? '<div class="deuda-ayuda">Podés marcar varias. El total puede quedar en 0 si se saldaron de otra forma (explicalo en el detalle).</div>' : '') + pendientes.map(d=>`
     <div class="deuda-mini">
       <label><input type="checkbox" name="saldarDeuda" value="${d.movId}::${d.idx}"> Saldar "${d.concepto}" del ${d.fechaDisplay} — ${fmtMonto(d.valor, d.moneda)}</label>
@@ -1049,12 +1050,44 @@ function refreshDeudasPaciente(){
   `).join('');
 }
 
+/* ---- Saldar deudas de profesionales distintos: se guarda un movimiento por profesional (09/12/2026) ---- */
+function gruposDeuda(elegidas){
+  const g = [];
+  elegidas.forEach(d=>{ let x = g.find(y=> y.prof===d.prof); if(!x){ x = {prof:d.prof, deudas:[], suma:0}; g.push(x); } x.deudas.push(d); x.suma += Number(d.valor)||0; });
+  return g;
+}
+function renderRepartoDeuda(elegidas){
+  const box = document.getElementById('deudaReparto');
+  const g = gruposDeuda(elegidas);
+  if(g.length < 2){ box.classList.add('col-hidden'); box.innerHTML = ''; return; }
+  box.classList.remove('col-hidden');
+  box.innerHTML = `<div class="dr-tit">Son deudas de ${g.length} profesionales distintos: se va a guardar un movimiento por cada uno.</div>` +
+    g.map(x=> `<div class="dr-fila"><span>${x.prof}</span><input type="text" inputmode="numeric" class="dr-monto" data-prof="${x.prof.replace(/"/g,'&quot;')}" value="${Number(x.suma).toLocaleString('es-AR')}"></div>`).join('') +
+    `<div class="dr-ayuda">Si hay descuento, cambiá el monto de cada profesional. La suma tiene que dar el total.</div>`;
+  box.querySelectorAll('.dr-monto').forEach(inp=> inp.addEventListener('input', ()=>{ const r = inp.value.replace(/\D/g,''); inp.value = r ? Number(r).toLocaleString('es-AR') : ''; }));
+}
+// reparte los pagos entre los profesionales; "Cobra el profesional" va primero a los profesionales (no áreas)
+function repartirPagos(pagos, partes){
+  const rest = pagos.map(p=> ({...p}));
+  const res = partes.map(()=> []), falta = partes.map(x=> x.valor);
+  const tomar = (gi, pi)=>{
+    const p = rest[pi]; const t = Math.min(falta[gi], p.valor); if(t <= 0) return;
+    const q = {...p, valor: t}; if(p.montoOriginal != null) q.montoOriginal = Math.round(p.montoOriginal * t / p.valor * 100)/100;
+    if(p.montoOriginal != null) p.montoOriginal = Math.round((p.montoOriginal - q.montoOriginal)*100)/100;
+    p.valor = Math.round((p.valor - t)*100)/100; falta[gi] = Math.round((falta[gi] - t)*100)/100; res[gi].push(q);
+  };
+  partes.forEach((x, gi)=>{ const esProf = x.prof.includes(','); rest.forEach((p, pi)=>{ if((p.cobradoPor==='profesional') === esProf) tomar(gi, pi); }); });
+  partes.forEach((x, gi)=> rest.forEach((p, pi)=> tomar(gi, pi)));
+  return res;
+}
+
 document.getElementById('deudasPacienteLista').addEventListener('change', (e)=>{
   if(!e.target.matches('input[name="saldarDeuda"]')) return;
   const elegidas = [...document.querySelectorAll('input[name="saldarDeuda"]:checked')].map(inp=>{
     const [movId, idxStr] = inp.value.split('::');
     return movimientosDeuda.find(d=> d.movId===movId && d.idx===Number(idxStr));
   }).filter(Boolean);
+  renderRepartoDeuda(elegidas);
   if(!elegidas.length) return;
   selProfesional.value = elegidas[0].prof;
   actualizarSoloConceptos();
@@ -1158,9 +1191,30 @@ btnGuardarMov.onclick = async ()=>{
     const [movId, idxStr] = inp.value.split('::');
     return {movId, idx: Number(idxStr)};
   });
+  // Deudas de profesionales distintos: un movimiento por profesional con el monto del reparto
+  let partes = null;
+  if(modo!=='editar' && deudasASaldar.length){
+    const infoD = deudasASaldar.map(d=> movimientosDeuda.find(x=> x.movId===d.movId && x.idx===d.idx)).filter(Boolean);
+    const g = gruposDeuda(infoD);
+    if(g.length > 1){
+      if(!infoD.every(x=> (x.moneda||'$')===monedaSel)){ alert('Hay deudas en otra moneda: cargá un movimiento por cada profesional.'); return; }
+      partes = g.map(x=>{
+        const inp = [...document.querySelectorAll('#deudaReparto .dr-monto')].find(i=> i.dataset.prof===x.prof);
+        const fechas = [...new Set(x.deudas.map(d=> d.fechaDisplay))];
+        return {prof: x.prof, valor: Number(((inp&&inp.value)||'').replace(/\D/g,''))||0, deudas: x.deudas.map(d=> ({movId:d.movId, idx:d.idx})),
+          concepto: x.deudas.length===1 ? `Salda deuda del ${fechas[0]}` : `Salda deudas del ${fechas.join(', ')}`};
+      });
+      const sumaRep = partes.reduce((a,x)=> a+x.valor, 0);
+      if(Math.round(sumaRep) !== Math.round(valorNum)){ alert(`El reparto por profesional suma ${fmtMonto(sumaRep, monedaSel)} y el total es ${fmtMonto(valorNum, monedaSel)}. Tienen que coincidir.`); document.getElementById('deudaReparto').scrollIntoView({block:'center'}); return; }
+      const rp = repartirPagos(pagos, partes);
+      partes.forEach((x, i)=> x.pagos = rp[i]);
+      const resumen = partes.map(x=> `• ${x.prof}: ${fmtMonto(x.valor, monedaSel)}` + (x.pagos.length ? ' (' + x.pagos.map(p=> medioLabelDe(p.medio, p.moneda).replace(/ \$$/,'') + ' ' + fmtMonto(p.valor, monedaSel)).join(' + ') + ')' : '')).join('\n');
+      if(!await ummConfirm(`Se van a guardar ${partes.length} movimientos, uno por profesional:\n\n${resumen}`, {si:'Guardar', no:'Volver'})) return;
+    }
+  }
   // Pago parcial de deuda: si se paga menos de lo que se debe, la diferencia puede quedar como deuda
   let restoDeuda = false;
-  if(deudasASaldar.length && valorNum > 0){
+  if(!partes && deudasASaldar.length && valorNum > 0){
     const info = deudasASaldar.map(d=> movimientosDeuda.find(x=> x.movId===d.movId && x.idx===d.idx)).filter(Boolean);
     const mismaMoneda = info.length===deudasASaldar.length && info.every(x=> (x.moneda||'$')===monedaSel);
     const suma = info.reduce((a,x)=> a + (Number(x.valor)||0), 0);
@@ -1222,6 +1276,21 @@ btnGuardarMov.onclick = async ()=>{
           : "Está cargando un movimiento en un día que ya tiene su caja cerrada, ¿está seguro de continuar?")) return;
       }catch(e){ console.error(e); }
     }
+    if(partes){
+      const repartoId = 'R' + Date.now().toString(36);
+      for(const x of partes){
+        const ref = await db.collection('movimientos').add({
+          fechaISO, fechaDisplay, pac: pacValor, prof: x.prof,
+          concepto: x.concepto, codigo: CODIGO_POR_CONCEPTO[x.prof+"||"+x.concepto] || "", notas: document.getElementById('inpNotas').value,
+          moneda: monedaSel, valor: x.valor, pagos: x.pagos, tieneDeudaPendiente: false, jornada: movJornada, caja: movCaja,
+          repartoDeuda: repartoId,
+          creadoPor: currentUser.nombre, creadoEn: firebase.firestore.FieldValue.serverTimestamp(),
+          cajaId: cajaActual ? cajaActual.id : 'SIN_CAJA',
+          ...(necesitaAut && x.pagos.some(p=> p.medio==='efectivo') ? {pendienteAut: true, autSolicitadaPor: currentUser.nombre, autSolicitadaEn: firebase.firestore.FieldValue.serverTimestamp()} : {}),
+        });
+        x.movId = ref.id;
+      }
+    } else {
     const nuevoRef = await db.collection('movimientos').add({
       fechaISO, fechaDisplay, pac: pacValor, prof: selProfesional.value,
       concepto: selConcepto.value, codigo, notas: document.getElementById('inpNotas').value,
@@ -1234,8 +1303,13 @@ btnGuardarMov.onclick = async ()=>{
       ...(necesitaAut ? {pendienteAut: true, autSolicitadaPor: currentUser.nombre, autSolicitadaEn: firebase.firestore.FieldValue.serverTimestamp()} : {}),
     });
     nuevoMovId = nuevoRef.id;
+    }
   }
 
+  // con reparto: cada profesional salda sus deudas con su propio movimiento
+  const lotes = partes ? partes.map(x=> ({movId: x.movId, deudas: x.deudas})) : [{movId: nuevoMovId, deudas: deudasASaldar}];
+  for(const lote of lotes){
+  const nuevoMovId = lote.movId, deudasASaldar = lote.deudas;
   if(deudasASaldar.length){
     // se agrupan por movimiento (un mismo registro puede tener varias partes en "Debe")
     // con pago parcial: lo pagado cubre las deudas en orden; la que queda a medias se divide (parte saldada + resto en "Debe")
@@ -1273,6 +1347,7 @@ btnGuardarMov.onclick = async ()=>{
     }
     // guardamos en el movimiento nuevo qué deudas saldó, para poder revertirlas si este movimiento se borra
     if(saldadas.length) await db.collection('movimientos').doc(nuevoMovId).update({ saldaDeuda: saldadas[0], saldaDeudas: saldadas });
+  }
   }
 
   cerrarModal();
