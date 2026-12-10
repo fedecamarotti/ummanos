@@ -2442,3 +2442,12 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .ag-turno.ancho{left:calc(3px + (200% - 4px) * var(--l) / var(--n));width:calc((200% - 4px) / var(--n) - 1px);}
 .agt-form:not(:has(.ga-cons-t)) .ga-sala{grid-area:cons;}   /* sin consultorio a elegir, "Se aplica en" va a la izquierda */
 .ag-fantasma.ancho{right:calc(-100% + 2px);z-index:3;}
+/* sueroterapia: carriles por sala + cascada (opción 3, 10/12/2026) */
+.ag-turno.ancho{left:calc(3px + (200% - 4px) * var(--x, 0));width:calc((200% - 4px) * var(--wf, 1) - 3px);}
+.ag-turno.ancho.con-sala{border-left-color:var(--sc);}
+.ag-turno.ancho[style*="z-index:3"], .ag-turno.ancho[style*="z-index:4"], .ag-turno.ancho[style*="z-index:5"]{box-shadow:0 2px 6px rgba(58,47,28,.22);}
+.ag-t-sala{display:inline-block;background:var(--sc, #999);color:#fff;font-weight:800;font-size:.85em;border-radius:7px;padding:0 5px;margin-right:4px;line-height:1.35;vertical-align:1px;}
+/* en la semana los carriles de sueroterapia son angostos: sin íconos, solo la sala y el nombre */
+.ag-grid:not(.un-dia) .ag-turno.ancho.con-sala .ag-ic{display:none;}
+.ag-grid:not(.un-dia) .ag-turno.ancho{padding:2px 3px;}
+.ag-grid:not(.un-dia) .ag-turno.ancho .ag-t-sala{font-size:.8em;padding:0 3px;margin-right:2px;}

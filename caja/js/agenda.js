@@ -327,15 +327,15 @@ function agRenderCal(){
         ancho.forEach(t=> t._ancho = true);
         lista = [...agDelDia(iso,'C1').filter(t=> !enAncho(t)), ...ancho];
       } else lista = agDelDia(iso, c).filter(t=> !enAncho(t));
-      const turnos = [...agLanes(lista.filter(t=> !t._ancho && agVisible(t.prof))), ...agLanes(lista.filter(t=> t._ancho && agVisible(t.prof)))].map(t=>{
+      const turnos = [...agLanes(lista.filter(t=> !t._ancho && agVisible(t.prof))), ...agCarrilesSala(lista.filter(t=> t._ancho && agVisible(t.prof)))].map(t=>{
         const a = agMin(t.desde), b = agMin(t.hasta);
         const k = agPintados.push(t) - 1;
         const top = (a-AG_INI*60)/AG_SLOT, h = Math.max(b-a, 15)/AG_SLOT;
         const corto = (b-a) <= 30;
         const bajo = bVis.some(x=> agMin(x.d)===a);   // empieza junto con el bloque: deja ver el nombre del bloque arriba
         const w = t._ancho ? ' ancho' : '';
-        if(agEsBloqueo(t)) return `<div class="ag-turno ag-bloqueo${w}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h};--c:${agColor({...t, consul:c})};--l:${t._lane};--n:${t._n}" title="${agEsc('Bloqueo · '+t.desde+'–'+t.hasta+' · '+(t.detalle||'')+(t.recurrente?' · '+AG_REPITE[t.repite]:''))}"><span class="ag-t-pac">${t.recurrente?'↻ ':''}${agEsc(t.detalle||'Bloqueo')}${unDia?` <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}`:''}</span>${corto?'':`<span class="ag-t-h">Bloqueo</span>`}</div>`;
-        return `<div class="ag-turno${w}${t.estado==='aconfirmar'?' aconf':''}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h};--c:${agColor(t)};--l:${t._lane};--n:${t._n}" title="${agEsc((t.sala?t.sala+' - ':'')+(t.paciente||'(sin nombre)')+' '+t.desde+' hs'+(t.trat?' - '+t.trat:'')+(t.nota?' ('+t.nota+')':'')+'\n'+t.desde+'–'+t.hasta+(t.prof?' · '+t.prof:'')+(t.estado==='aconfirmar'?' · a confirmar':''))}"><span class="ag-t-pac">${agIconos(t, agColor(t))}${t.sala?`<b class="ag-t-sala">${agEsc(t.sala)}</b> - `:''}${agEsc(t.paciente||'(sin nombre)')} <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.trat?' - '+agEsc(t.trat):''}${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}</span></div>`;
+        if(agEsBloqueo(t)) return `<div class="ag-turno ag-bloqueo${w}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h};--c:${agColor({...t, consul:c})};--l:${t._lane};--n:${t._n}${agPosAncho(t)}" title="${agEsc('Bloqueo · '+t.desde+'–'+t.hasta+' · '+(t.detalle||'')+(t.recurrente?' · '+AG_REPITE[t.repite]:''))}"><span class="ag-t-pac">${t.recurrente?'↻ ':''}${agEsc(t.detalle||'Bloqueo')}${unDia?` <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}`:''}</span>${corto?'':`<span class="ag-t-h">Bloqueo</span>`}</div>`;
+        return `<div class="ag-turno${w}${t.sala&&t._ancho?' con-sala':''}${t.estado==='aconfirmar'?' aconf':''}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h};--c:${agColor(t)};--l:${t._lane};--n:${t._n}${agPosAncho(t)}${t.sala?';--sc:'+(AG_SALA_COL[t.sala]||'#999'):''}" title="${agEsc((t.sala?t.sala+' - ':'')+(t.paciente||'(sin nombre)')+' '+t.desde+' hs'+(t.trat?' - '+t.trat:'')+(t.nota?' ('+t.nota+')':'')+'\n'+t.desde+'–'+t.hasta+(t.prof?' · '+t.prof:'')+(t.estado==='aconfirmar'?' · a confirmar':''))}"><span class="ag-t-pac">${agIconos(t, agColor(t))}${t.sala?`<b class="ag-t-sala">${agEsc(t.sala)}</b>`:''}${agEsc(t.paciente||'(sin nombre)')} <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.trat?' - '+agEsc(t.trat):''}${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}</span></div>`;
       }).join('');
       return `<div class="ag-col${c==='C2'?' c2':''}" data-f="${iso}" data-c="${c}">${bloques}${turnos}<div class="ag-fantasma"></div></div>`;
     }).join('');
@@ -384,6 +384,27 @@ function agRenderCal(){
     });
   });
 }
+
+/* sueroterapia (bloque de los dos consultorios): un carril fijo por sala, de izquierda a derecha C1 | C2 | C3 | BL.
+   Turnos de distintas salas no se achican entre sí; si coinciden en la misma sala, van en cascada (corridos). */
+const AG_SALA_COL = {C1:'#3E7CB1', C2:'#4E9A6B', C3:'#8E6CB0', BL:'#C9892B'};
+function agCarrilesSala(lista){
+  const res = [];
+  const bqs = lista.filter(t=> agEsBloqueo(t));
+  bqs.forEach(t=>{ t._lane = 0; t._n = 1; t._x = 0; t._wf = 1; res.push(t); });
+  AG_SALAS.forEach((sala, i)=>{
+    const grupo = agLanes(lista.filter(t=> !agEsBloqueo(t) && ((t.sala || (t.consul==='C2' ? 'C2' : 'C1')) === sala)));
+    const lw = 1/AG_SALAS.length;
+    grupo.forEach(t=>{
+      const n = t._n || 1;
+      const paso = n>1 ? Math.min(lw*0.28, lw*0.5/(n-1)) : 0;
+      t._x = i*lw + t._lane*paso; t._wf = lw - paso*(n-1);
+      res.push(t);
+    });
+  });
+  return res;
+}
+const agPosAncho = t=> t._ancho && t._x!=null ? `;--x:${t._x};--wf:${t._wf};z-index:${2 + (t._lane||0)}` : '';
 
 /* ---------- WhatsApp al paciente desde el turno (textos pendientes: los pasa Fede) ---------- */
 const AG_MSG_WA = {
