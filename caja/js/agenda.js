@@ -564,7 +564,7 @@ async function agGuardarTurno(){
   const consul = (document.querySelector('#agtCons .on')||{}).dataset?.c || 'C1';
   const desde = document.getElementById('agtDesde').value;
   const hasta = document.getElementById('agtHasta').value;
-  const texto = document.getElementById('agtPac').value.trim();
+  let texto = document.getElementById('agtPac').value.trim();
   const prof = document.getElementById('agtProf').value.trim();
   const nota = document.getElementById('agtNota').value.trim();
   const trat = document.getElementById('agtTrat').value.trim();
@@ -575,6 +575,13 @@ async function agGuardarTurno(){
   const repiteHasta = repite!=='no' ? document.getElementById('agtRepHasta').value : '';
   if(!fechaISO || !desde || !hasta){ alert('Completá fecha y horario.'); return; }
   if(!texto){ alert(bq ? 'Escribí el detalle del bloqueo (ej. congreso).' : 'Escribí el nombre del paciente.'); return; }
+  if(!bq){
+    // solo pacientes de la lista (los nuevos se crean con el "+", con teléfono)
+    const orig = agEditId ? (agTurnos.find(x=> x.id===agEditId)||{}).paciente : null;
+    const enLista = pacienteRegistry.some(n=> mismoPaciente(n, texto));
+    if(!enLista && !(orig && mismoPaciente(orig, texto))){ alert('Ese paciente no está en la lista. Si es nuevo, tocá el "+" al lado de Paciente para crearlo.'); document.getElementById('agtPac').focus(); return; }
+    const exacto = pacienteRegistry.find(n=> mismoPaciente(n, texto)); if(exacto) texto = exacto;
+  }
   if(!bq && !visitas.length){ document.getElementById('agtVisita').classList.add('falta'); alert('Marcá si el paciente es primera vez, control y/o derivado (al menos uno).'); return; }
   if(!bq && visitas.includes('derivado') && !await ummConfirm('Recuerde poner en NOTA quién deriva.', {no:'Volver a la nota', si:'Guardar'})){ document.getElementById('agtNota').focus(); return; }
   if(agMin(hasta) <= agMin(desde)){ alert('El "hasta" tiene que ser después del "desde".'); return; }
@@ -756,6 +763,14 @@ async function agGuardarBloque(quitar){
     const dd = e.target.closest('.ac-wrap')?.querySelector('.ac-dropdown'); if(dd) dd.classList.remove('show');
   });
   attachAutocomplete($('agtPac'), ()=> agTipo==='bloqueo' ? [] : pacienteRegistry);
+  // "+" nuevo paciente: abre la ficha de paciente nuevo; al crearlo queda puesto en el turno
+  $('agtPacNuevo').onclick = ()=>{
+    const escrito = $('agtPac').value.trim();
+    window.pfAlCrear = nombre=>{ $('agtPac').value = nombre; $('agtPac').focus(); };
+    abrirFichaPaciente(null);
+    if(escrito && escrito.includes(',')){ const [ap, ...no] = escrito.split(','); $('pfApellido').value = ap.trim(); $('pfNombreIn').value = no.join(',').trim(); }
+    else if(escrito) $('pfApellido').value = escrito;
+  };
   document.querySelectorAll('#agtTipo [data-t]').forEach(b=> b.onclick = ()=> agSetTipo(b.dataset.t));
   $('agtRepite').onchange = agPintarRep;
   attachAutocomplete($('agtProf'), agProfs);

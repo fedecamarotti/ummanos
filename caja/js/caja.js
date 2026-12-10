@@ -997,7 +997,6 @@ document.getElementById('cancelPaciente').onclick = ()=> document.getElementById
 // Si falta teléfono, DNI, fecha de nacimiento o método de llegada, se avisa (y se puede seguir igual)
 async function confirmarDatosFaltantes(d){
   const falta = [];
-  if(!String(d.tel||'').trim()) falta.push('teléfono');
   if(!String(d.dni||'').trim()) falta.push('DNI');
   if(!String(d.fnac||'').trim()) falta.push('fecha de nacimiento');
   if(!String(d.medio||'').trim()) falta.push('método de llegada');
@@ -1010,6 +1009,7 @@ document.getElementById('guardarPaciente').onclick = async ()=>{
   const nom = document.getElementById('npNombre').value.trim();
   const tel = document.getElementById('npTelefono').value.trim();
   if(!ape || !nom){ alert("Apellido y nombre son obligatorios."); return; }
+  if(!tel){ alert("El teléfono es obligatorio para crear un paciente."); document.getElementById('npTelefono').focus(); return; }
   if(!await confirmarDatosFaltantes({tel, dni: document.getElementById('npDni').value, fnac: document.getElementById('npFnac').value, medio: document.getElementById('npMedio').value})) return;
   const nombreCompleto = `${ape.toUpperCase()}, ${nom}`;
   await db.collection('pacientes').add({

@@ -528,8 +528,8 @@ document.getElementById('btnPacientes').onclick = ()=>{
   overlayPacientes.classList.add('show');
   buscarPacienteInput.focus();
 };
-document.getElementById('closePacientes').onclick = ()=> overlayPacientes.classList.remove('show');
-document.getElementById('cerrarPacientes').onclick = ()=> overlayPacientes.classList.remove('show');
+document.getElementById('closePacientes').onclick = ()=>{ window.pfAlCrear = null; overlayPacientes.classList.remove('show'); };
+document.getElementById('cerrarPacientes').onclick = ()=>{ window.pfAlCrear = null; overlayPacientes.classList.remove('show'); };
 document.getElementById('btnNuevoPaciente').onclick = ()=> abrirFichaPaciente(null);
 buscarPacienteInput.addEventListener('input', renderPacientesBusqueda);
 
@@ -597,6 +597,7 @@ function abrirFichaPaciente(id){
   document.getElementById('pfNombre').textContent = nuevo ? 'Nuevo paciente' : (p.nombreCompleto || `${p.apellido}, ${p.nombre}`);
   document.getElementById('pfEditarNombre').classList.toggle('col-hidden', nuevo);
   document.getElementById('pfNombreCampos').classList.toggle('col-hidden', !nuevo);
+  document.getElementById('pfTelOblig').classList.toggle('col-hidden', !nuevo);   // al crear, el teléfono es obligatorio
   document.getElementById('pfApellido').value = p ? (p.apellido||'') : '';
   document.getElementById('pfNombreIn').value = p ? (p.nombre||'') : '';
   document.getElementById('pfTelefono').value = p ? (p.telefono||'') : '';
@@ -715,7 +716,7 @@ document.getElementById('pfHistChips').addEventListener('click', e=>{
   const b = e.target.closest('[data-area]'); if(!b) return;
   pfHistFiltro = b.dataset.area || null; renderPfHist();
 });
-document.getElementById('pfCerrar').onclick = ()=> overlayPacientes.classList.remove('show');
+document.getElementById('pfCerrar').onclick = ()=>{ window.pfAlCrear = null; overlayPacientes.classList.remove('show'); };
 document.getElementById('pfGuardar').onclick = async ()=>{
   const nuevo = !pfPaciente;
   const apellido = mayus(document.getElementById('pfApellido').value.trim());
@@ -733,6 +734,7 @@ document.getElementById('pfGuardar').onclick = async ()=>{
   };
   if(nuevo){
     if(pacientesFullList.some(x=> mayus(x.nombreCompleto||'')===datos.nombreCompleto)){ alert("Ya existe un paciente con ese apellido y nombre."); return; }
+    if(!datos.telefono){ alert("El teléfono es obligatorio para crear un paciente."); document.getElementById('pfTelefono').focus(); return; }
     if(!await confirmarDatosFaltantes({tel: datos.telefono, dni: datos.dni, fnac: datos.fnac, medio})) return;
   }
   const btn = document.getElementById('pfGuardar'); const txt = btn.textContent;
@@ -742,6 +744,8 @@ document.getElementById('pfGuardar').onclick = async ()=>{
       const ref = await db.collection('pacientes').add({...datos, creadoEn: firebase.firestore.FieldValue.serverTimestamp(), ...marcaPac()});
       if(!pacientesFullList.some(x=> x.id===ref.id)) pacientesFullList.push({id: ref.id, ...datos});
       pacienteRegistry = pacientesFullList.map(x=> x.nombreCompleto);
+      // creado desde el "+" de la agenda: vuelve al turno con el paciente puesto
+      if(typeof window.pfAlCrear === 'function'){ const f = window.pfAlCrear; window.pfAlCrear = null; btn.disabled = false; btn.textContent = txt; overlayPacientes.classList.remove('show'); f(datos.nombreCompleto); return; }
       pfPaciente = pacientesFullList.find(x=> x.id===ref.id);
       abrirFichaPaciente(ref.id);
     } else {
@@ -1848,7 +1852,7 @@ document.getElementById('pBtnNuevoPac').onclick = ()=>{
   if(!puedeCrearPacientes()) return;
   const card = document.getElementById('pNuevoPacCard');
   card.classList.toggle('col-hidden');
-  ['pNpApellido','pNpNombre','pNpFnac'].forEach(id=> document.getElementById(id).value = '');
+  ['pNpApellido','pNpNombre','pNpFnac','pNpTel'].forEach(id=> document.getElementById(id).value = '');
   if(!card.classList.contains('col-hidden')) npApellido.focus();
 };
 document.getElementById('pNpCancelar').onclick = ()=> document.getElementById('pNuevoPacCard').classList.add('col-hidden');
@@ -1858,12 +1862,14 @@ document.getElementById('pNpGuardar').onclick = async ()=>{
   const nom = mayus(document.getElementById('pNpNombre').value.trim());
   const fnac = document.getElementById('pNpFnac').value || '';
   if(!ape || !nom){ alert("Completá apellido y nombre."); return; }
+  const tel = document.getElementById('pNpTel').value.trim();
+  if(!tel){ alert("El teléfono es obligatorio para crear un paciente."); document.getElementById('pNpTel').focus(); return; }
   const nombreCompleto = `${ape}, ${nom}`;
   const existente = pacientesFullList.find(p=> mayus(p.nombreCompleto||'')===nombreCompleto);
   if(existente){ alert("Ese paciente ya existe. Se abre su ficha."); document.getElementById('pNuevoPacCard').classList.add('col-hidden'); abrirFichaHC(existente.id); return; }
   const btn = document.getElementById('pNpGuardar'); btn.disabled = true;
   try{
-    const datos = { apellido: ape, nombre: nom, nombreCompleto, creadoEn: firebase.firestore.FieldValue.serverTimestamp(), ...marcaPac() };
+    const datos = { apellido: ape, nombre: nom, nombreCompleto, telefono: tel, creadoEn: firebase.firestore.FieldValue.serverTimestamp(), ...marcaPac() };
     if(fnac) datos.fnac = fnac;
     const ref = await db.collection('pacientes').add(datos);
     document.getElementById('pNuevoPacCard').classList.add('col-hidden');

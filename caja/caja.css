@@ -2386,3 +2386,10 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .deuda-reparto .dr-fila{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:4px 0;font-size:12px;font-weight:600;}
 .deuda-reparto .dr-monto{width:130px;text-align:right;}
 .deuda-reparto .dr-ayuda{font-size:10.5px;color:var(--muted);margin-top:4px;}
+/* "+" nuevo paciente en el turno (10/12/2026) */
+.agt-pac-fila{display:flex;gap:6px;align-items:stretch;}
+.agt-pac-fila .ac-wrap{flex:1;min-width:0;}
+.agt-pac-mas{flex:0 0 34px;border:1px solid var(--line,#ddd0b0);background:#fff;border-radius:8px;font-size:18px;font-weight:600;color:var(--accent-dk,#6f7f5e);cursor:pointer;line-height:1;}
+.agt-pac-mas:hover{background:#f6f0e0;}
+.ag-modal-turno .agt-form:has(#agtTipo [data-t=bloqueo].on) .agt-pac-mas{display:none;}
+.pf-oblig{color:#c62828;}
