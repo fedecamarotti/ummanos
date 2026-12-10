@@ -2470,3 +2470,5 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 /* texto de los turnos siempre arriba (también en los cortos) — 10/12/2026 */
 .ag-turno, .ag-turno.corto, .ag-turno.bajo.corto{justify-content:flex-start;}
 .ag-turno.corto{padding-top:2px;}
+/* sueroterapia: la línea izquierda de cada turno es la naranja de sueroterapia (el fondo sigue con el color de la sala) — 10/12/2026 */
+.ag-turno.ancho.con-sala, .ag-turno.ancho.con-sala.aconf{border-left-color:var(--c);}
