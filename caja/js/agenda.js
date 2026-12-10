@@ -317,7 +317,7 @@ function agRenderCal(){
         const E = agEstilo(b);
         const top = (agMin(b.d)-AG_INI*60)/AG_SLOT, h = (agMin(b.h)-agMin(b.d))/AG_SLOT;
         const k = agBloquesPintados.push({...b, fechaISO: iso}) - 1;
-        return `<div class="ag-bloque${b._src==='dia'?' cambio':''}${b.c==='ambos'?' ancho':''}" style="--t:${top};--h:${h};--c:${E.c}"><button type="button" class="ag-b-nom" data-b="${k}" title="${agEsc(agEtiqueta(b)+' · '+agHoraTxt(b.d)+'–'+agHoraTxt(b.h)+' · tocá para modificar el bloque')}">${agEsc(agEtiqueta(b))}</button></div>`;
+        return `<div class="ag-bloque${b._src==='dia'?' cambio':''}${b.c==='ambos'?' ancho':''}${b.c==='ambos'&&b.p===AG_SUE?' carriles':''}" style="--t:${top};--h:${h};--c:${E.c}">${b.c==='ambos'&&b.p===AG_SUE?`<div class="ag-salas">${AG_SALAS.map(x=> `<span style="color:${AG_SALA_COL[x]}">${x}</span>`).join('')}</div>`:''}<button type="button" class="ag-b-nom" data-b="${k}" title="${agEsc(agEtiqueta(b)+' · '+agHoraTxt(b.d)+'–'+agHoraTxt(b.h)+' · tocá para modificar el bloque')}">${agEsc(agEtiqueta(b))}</button></div>`;
       }).join('');
       // turnos dentro de un bloque de los dos consultorios: van todos juntos en C1, repartidos a lo ancho
       let lista;
@@ -354,7 +354,8 @@ function agRenderCal(){
   </div>`;
   // en PC las filas se estiran para que entre todo el día sin scroll
   const grid = cont.querySelector('.ag-grid');
-  if(!movil){ const cab = grid.querySelector('.ag-horas').getBoundingClientRect().top - cont.getBoundingClientRect().top; const hf = Math.max(22, Math.floor((cont.clientHeight - cab - 2)/filas)); grid.style.setProperty('--hf', hf+'px'); }
+  if(!movil){ const cab = grid.querySelector('.ag-horas').getBoundingClientRect().top - cont.getBoundingClientRect().top; const hayAncho = unDia && dias.some(d=> agBloquesDe(d).some(b=> b.c==='ambos'));
+    const hf = Math.max(hayAncho ? 40 : 22, Math.floor((cont.clientHeight - cab - 2)/filas));   /* con sueroterapia, en el día cada media hora mide al menos 40px */ grid.style.setProperty('--hf', hf+'px'); }
   agAjustarTextos(cont);
   cont.querySelectorAll('.ag-cabdia[data-f]').forEach(h=> h.onclick = ()=>{ agFecha = agDeISO(h.dataset.f); agVista = agVista==='dia' ? 'semana' : 'dia'; agMostrar(); });
   cont.querySelectorAll('.ag-diatab').forEach(b=> b.onclick = ()=>{ agFecha = agDeISO(b.dataset.f); agMostrar(); });
@@ -387,25 +388,19 @@ function agRenderCal(){
   });
 }
 
-/* sueroterapia (bloque de los dos consultorios), opción B estilo Google Calendar (10/12/2026):
-   los que arrancan a la misma hora se reparten el ancho (ordenados C1, C2, C3, BL); si arrancan mientras otro sigue,
-   se corren un poco a la derecha y quedan encima, así siempre se lee el nombre de arriba. Alto = duración real. */
+/* sueroterapia (bloque de los dos consultorios), opción C con colores de la B (10/12/2026):
+   un carril fijo por sala, de izquierda a derecha C1 | C2 | C3 | BL; nadie achica a otra sala.
+   Si coinciden en la misma sala se dividen ese carril. Alto = duración real; nombre y horario en 2 líneas. */
 const AG_SALA_COL = {C1:'#3E7CB1', C2:'#4E9A6B', C3:'#8E6CB0', BL:'#C9892B'};
 function agCarrilesSala(lista){
   const res = [];
   lista.filter(t=> agEsBloqueo(t)).forEach(t=>{ t._lane = 0; t._n = 1; t._x = 0; t._wf = 1; t._z = 1; res.push(t); });
-  const tur = lista.filter(t=> !agEsBloqueo(t));
-  const grupos = {};
-  tur.forEach(t=> (grupos[t.desde] = grupos[t.desde] || []).push(t));
-  const orden = s=> { const i = AG_SALAS.indexOf(s); return i<0 ? 9 : i; };
-  const puestos = [];
-  Object.keys(grupos).sort((a,b)=> agMin(a)-agMin(b)).forEach((desde, gi)=>{
-    const g = grupos[desde].sort((a,b)=> orden(a.sala)-orden(b.sala) || String(a.paciente).localeCompare(String(b.paciente)));
-    const a = agMin(desde), fin = Math.max(...g.map(t=> agMin(t.hasta)));
-    const prof = puestos.filter(p=> p.a < a && a < p.b).reduce((m,p)=> Math.max(m, p.depth+1), 0);
-    const ind = Math.min(prof*0.07, 0.3), w = (1-ind)/g.length;
-    g.forEach((t, i)=>{ t._lane = 0; t._n = 1; t._x = ind + i*w; t._wf = w; t._z = 2 + gi; res.push(t); });
-    puestos.push({a, b: fin, depth: prof});
+  const lw = 1/AG_SALAS.length;
+  AG_SALAS.forEach((sala, i)=>{
+    agLanes(lista.filter(t=> !agEsBloqueo(t) && ((t.sala || (t.consul==='C2' ? 'C2' : 'C1')) === sala))).forEach(t=>{
+      const n = t._n || 1;
+      t._x = i*lw + t._lane*lw/n; t._wf = lw/n; t._z = 2; res.push(t);
+    });
   });
   return res;
 }
