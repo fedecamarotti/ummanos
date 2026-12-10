@@ -2503,3 +2503,12 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .cg-cuadro table.cg-tabla{min-width:720px;}
 .cg-tabla td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .cg-tabla td.left{white-space:normal;overflow-wrap:anywhere;line-height:1.35;}
+@media (max-width:1100px){
+  .cg-tabla col:nth-child(2){width:48px !important;}
+  .cg-tabla col:nth-child(4){width:74px !important;}
+  .cg-tabla col:nth-child(5), .cg-tabla col:nth-child(6){width:96px !important;}
+  .cg-tabla col:nth-child(7){width:106px !important;}
+  .cg-tabla td, .cg-tabla th{padding-left:6px;padding-right:6px;}
+  .cg-cuadro{margin:0 12px 14px !important;}
+  .cg-cuadro table.cg-tabla{min-width:620px;}
+}
