@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612100951">
+<link rel="manifest" href="/manifest.webmanifest?v=202612101019">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612100951">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612101019">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +37,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612100951">
+<link rel="stylesheet" href="caja.css?v=202612101019">
 </head>
 <body>
 <div id="ummLoader" aria-hidden="true"><div class="ul-logo"><img class="ul-base" src="images/logo.png" alt=""><img class="ul-fill" src="images/logo.png" alt=""></div></div>
@@ -395,6 +395,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
       <div class="field ga-hasta col-hidden" id="agtHastaWrap"><label>Hasta</label><select id="agtHasta"></select></div>
       <div class="field ga-vis" id="agtVisitaWrap"><label>Paciente es</label><div class="ag-seg ag-seg-visita" id="agtVisita"><button type="button" data-v="primera" title="Primera vez"><span class="ag-ic ag-ic-v" data-ic="primera"></span></button><button type="button" data-v="control" title="Control"><span class="ag-ic ag-ic-v" data-ic="control"></span></button><button type="button" data-v="derivado" title="Derivado"><span class="ag-ic ag-ic-v" data-ic="derivado"></span></button></div></div>
       <div class="field ga-vis col-hidden" id="agtConsWrap"><label>Consultorio</label><div class="ag-seg" id="agtCons"><button type="button" data-c="C1" class="on">C1</button><button type="button" data-c="C2">C2</button><button type="button" data-c="ambos">Ambos</button></div></div>
+      <div class="field ga-sala col-hidden" id="agtSalaWrap"><label>Se aplica en</label><div class="ag-seg ag-seg-sala" id="agtSala"><button type="button" data-s="C1">C1</button><button type="button" data-s="C2">C2</button><button type="button" data-s="C3">C3</button><button type="button" data-s="BL">BL</button></div></div>
       <div class="field ga-trat" id="agtTratWrap"><label>Tratamiento</label><div class="ac-wrap"><input type="text" id="agtTrat" data-ac-libre autocomplete="off" placeholder="Escribí o elegí de la lista"></div></div>
       <div class="field ga-nota"><label>Nota <span class="opt">(opcional)</span></label><input type="text" id="agtNota" autocomplete="off"></div>
     </div>
@@ -1244,6 +1245,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
           <div class="ag-seg ag-vistas" id="agVistas"><button type="button" data-v="semana" class="on">Semana</button><button type="button" data-v="mes">Mes</button></div>
         </div>
         <div class="ag-acciones" id="agAcciones">
+          <button type="button" class="btn ag-nuevo-bloque" id="agNuevoTurno" title="Dar un turno eligiendo fecha, hora y consultorio">+ Turno</button>
           <button type="button" class="btn ag-nuevo-bloque" id="agNuevoBloqueo" title="Bloquear un horario para no dar turnos">+ Bloqueo</button>
           <button type="button" class="btn ag-nuevo-bloque" id="agNuevoBloque" title="Abrir o cambiar el bloque de un profesional">+ Bloque</button>
         </div>
@@ -2274,14 +2276,14 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612100951"></script>
-<script src="js/caja.js?v=202612100951"></script>
-<script src="js/sueros.js?v=202612100951"></script>
-<script src="js/cremas.js?v=202612100951"></script>
-<script src="js/paneles.js?v=202612100951"></script>
-<script src="js/pedidos.js?v=202612100951"></script>
-<script src="js/liquidaciones.js?v=202612100951"></script>
-<script src="js/agenda.js?v=202612100951"></script>
-<script src="js/extras.js?v=202612100951"></script>
+<script src="js/base.js?v=202612101019"></script>
+<script src="js/caja.js?v=202612101019"></script>
+<script src="js/sueros.js?v=202612101019"></script>
+<script src="js/cremas.js?v=202612101019"></script>
+<script src="js/paneles.js?v=202612101019"></script>
+<script src="js/pedidos.js?v=202612101019"></script>
+<script src="js/liquidaciones.js?v=202612101019"></script>
+<script src="js/agenda.js?v=202612101019"></script>
+<script src="js/extras.js?v=202612101019"></script>
 </body>
 </html>

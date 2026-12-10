@@ -2415,3 +2415,29 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .agt-wa-btn{display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;padding:8px 10px;color:#1f7a45;border-color:#bfe3cc;background:#f3fbf6;}
 .agt-wa-btn:hover{background:#e4f6ea;}
 .agt-wa-btn .wa-ico{width:17px;height:17px;color:#25d366;flex:none;}
+/* sueroterapia y "+ Turno" (10/12/2026) */
+.agt-form{grid-template-areas:
+   "tipo tipo tipo tipo fecha fecha fecha fecha estado estado estado estado"
+   "pac pac pac pac pac pac prof prof prof prof prof prof"
+   "cons cons cons cons sala sala sala sala sala . . ."
+   "desde desde desde dur dur dur dur vis vis vis hasta hasta"
+   "trat trat trat trat trat trat nota nota nota nota nota nota";}
+@media (max-width:760px){
+  .agt-form{grid-template-areas:
+   "tipo tipo tipo tipo tipo tipo fecha fecha fecha fecha fecha fecha"
+   "pac pac pac pac pac pac prof prof prof prof prof prof"
+   "cons cons cons cons cons cons sala sala sala sala sala sala"
+   "desde desde desde desde dur dur dur dur hasta hasta hasta hasta"
+   "vis vis vis vis vis vis estado estado estado estado estado estado"
+   "trat trat trat trat trat trat nota nota nota nota nota nota";}
+}
+.agt-form{row-gap:0;}
+.agt-form > .field:not(.col-hidden){margin-bottom:10px;}
+.ga-sala{grid-area:sala}
+.agt-form .ga-cons-t{grid-area:cons}
+.ag-seg-sala.falta{outline:2px solid #c62828;outline-offset:1px;border-radius:8px;}
+.ag-t-sala{font-weight:800;}
+/* bloque de los dos consultorios: se dibuja en C1 y ocupa también C2 */
+.ag-bloque.ancho{right:calc(-100% - 1px);z-index:0;}
+.ag-turno.ancho{left:calc(3px + (200% - 4px) * var(--l) / var(--n));width:calc((200% - 4px) / var(--n) - 1px);}
+.agt-form:not(:has(.ga-cons-t)) .ga-sala{grid-area:cons;}   /* sin consultorio a elegir, "Se aplica en" va a la izquierda */
