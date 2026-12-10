@@ -350,6 +350,29 @@ function agRenderCal(){
   });
 }
 
+/* ---------- WhatsApp al paciente desde el turno (textos pendientes: los pasa Fede) ---------- */
+const AG_MSG_WA = {
+  agendado: '',       // "Enviar turno agendado"
+  confirmacion: '',   // "Enviar confirmación"
+};
+function agEnviarWA(tipo){
+  const nombre = document.getElementById('agtPac').value.trim();
+  if(!nombre){ alert('Elegí primero el paciente.'); return; }
+  const p = pacientesFullList.find(x=> mismoPaciente(x.nombreCompleto, nombre));
+  if(!p){ alert('Ese paciente no está en la lista de pacientes.'); return; }
+  const num = telWhatsApp(p.telefono);
+  if(!num){ alert(`${p.nombreCompleto} no tiene teléfono cargado. Cargalo en su ficha.`); return; }
+  const plantilla = AG_MSG_WA[tipo];
+  if(!plantilla){ alert('Todavía no está cargado el texto de este mensaje.'); return; }
+  const f = document.getElementById('agtFecha').value, d = document.getElementById('agtDesde').value;
+  const fecha = f ? new Date(f+'T12:00').toLocaleDateString('es-AR', {weekday:'long', day:'numeric', month:'long'}) : '';
+  const texto = plantilla.replace(/\{paciente\}/g, p.nombre ? p.nombre.charAt(0)+p.nombre.slice(1).toLowerCase() : nombre)
+    .replace(/\{fecha\}/g, fecha).replace(/\{hora\}/g, d)
+    .replace(/\{profesional\}/g, document.getElementById('agtProf').value.trim())
+    .replace(/\{tratamiento\}/g, document.getElementById('agtTrat').value.trim());
+  window.open(`https://wa.me/${num}?text=${encodeURIComponent(texto)}`, '_blank');
+}
+
 /* ---------- mover un turno arrastrándolo (arriba / abajo, mismo día y consultorio) ---------- */
 let agArrastreHecho = false;
 function agEmpezarArrastre(e, col, filas){
@@ -509,6 +532,7 @@ function agSetTipo(tp){
   document.getElementById('agtPacLabel').textContent = bq ? 'Detalle del bloqueo' : 'Paciente';
   document.getElementById('agtPac').placeholder = bq ? 'Ej. congreso' : 'Apellido, nombre';
   document.getElementById('agtEstadoWrap').classList.toggle('col-hidden', bq);
+  document.getElementById('agtWaWrap').classList.toggle('col-hidden', bq);
   document.getElementById('agtTratWrap').classList.toggle('col-hidden', bq);
   document.getElementById('agtVisitaWrap').classList.toggle('col-hidden', bq);
   document.getElementById('agtConsWrap').classList.toggle('col-hidden', !bq);
@@ -763,6 +787,8 @@ async function agGuardarBloque(quitar){
     const dd = e.target.closest('.ac-wrap')?.querySelector('.ac-dropdown'); if(dd) dd.classList.remove('show');
   });
   attachAutocomplete($('agtPac'), ()=> agTipo==='bloqueo' ? [] : pacienteRegistry);
+  $('agtWaAgendado').onclick = ()=> agEnviarWA('agendado');
+  $('agtWaConfirmar').onclick = ()=> agEnviarWA('confirmacion');
   // "+" nuevo paciente: abre la ficha de paciente nuevo; al crearlo queda puesto en el turno
   $('agtPacNuevo').onclick = ()=>{
     const escrito = $('agtPac').value.trim();

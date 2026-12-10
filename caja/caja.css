@@ -2393,3 +2393,25 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .agt-pac-mas:hover{background:#f6f0e0;}
 .ag-modal-turno .agt-form:has(#agtTipo [data-t=bloqueo].on) .agt-pac-mas{display:none;}
 .pf-oblig{color:#c62828;}
+/* modal de turno más angosto (10/12/2026): Turno/Bloqueo · Fecha · Estado | Paciente + · Profesional | Desde · Duración · Paciente es | Tratamiento · Nota | WhatsApp */
+.ag-modal-turno{max-width:640px;}
+.agt-form{grid-template-areas:
+   "tipo tipo tipo tipo fecha fecha fecha fecha estado estado estado estado"
+   "pac pac pac pac pac pac prof prof prof prof prof prof"
+   "desde desde desde dur dur dur dur vis vis vis hasta hasta"
+   "trat trat trat trat trat trat nota nota nota nota nota nota";}
+.agt-form:has(#agtTipoWrap.col-hidden) .ga-fecha{grid-area:tipo;}
+.agt-form:has(#agtTipoWrap.col-hidden) .ga-estado{grid-area:fecha;}
+@media (max-width:760px){
+  .agt-form{grid-template-areas:
+   "tipo tipo tipo tipo tipo tipo fecha fecha fecha fecha fecha fecha"
+   "pac pac pac pac pac pac prof prof prof prof prof prof"
+   "desde desde desde desde dur dur dur dur hasta hasta hasta hasta"
+   "vis vis vis vis vis vis estado estado estado estado estado estado"
+   "trat trat trat trat trat trat nota nota nota nota nota nota";}
+  .agt-form:has(#agtTipoWrap.col-hidden) .ga-estado{grid-area:estado;}
+}
+.agt-wa{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 6px;}
+.agt-wa-btn{display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;padding:8px 10px;color:#1f7a45;border-color:#bfe3cc;background:#f3fbf6;}
+.agt-wa-btn:hover{background:#e4f6ea;}
+.agt-wa-btn .wa-ico{width:17px;height:17px;color:#25d366;flex:none;}
