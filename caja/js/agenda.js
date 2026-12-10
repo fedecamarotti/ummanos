@@ -284,7 +284,8 @@ function agAjustarTextos(cont){
     const tu = el.parentElement, cs = getComputedStyle(tu);
     const alto = tu.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     const lh = parseFloat(getComputedStyle(el).lineHeight) || 12;
-    const lineas = Math.max(1, Math.floor((alto - (tu.querySelector('.ag-t-h') ? lh : 0) + 1) / lh));
+    const ics = tu.querySelector('.ag-t-ics');
+    const lineas = Math.max(1, Math.floor((alto - (tu.querySelector('.ag-t-h') ? lh : 0) - (ics ? ics.offsetHeight : 0) + 1) / lh));
     el.style.webkitLineClamp = lineas; el.style.lineClamp = lineas;
   });
 }
@@ -347,7 +348,8 @@ function agRenderCal(){
         const bpos = `;--bt:${agBT(a)};--bh:${agBH(a, b)}`;   // empieza junto con el bloque: deja ver el nombre del bloque arriba
         const w = t._ancho ? ' ancho' : '';
         if(agEsBloqueo(t)) return `<div class="ag-turno ag-bloqueo${w}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h}${bpos};--c:${agColor({...t, consul:c})};--l:${t._lane};--n:${t._n}${agPosAncho(t)}" title="${agEsc('Bloqueo · '+t.desde+'–'+t.hasta+' · '+(t.detalle||'')+(t.recurrente?' · '+AG_REPITE[t.repite]:''))}"><span class="ag-t-pac">${t.recurrente?'↻ ':''}${agEsc(t.detalle||'Bloqueo')}${unDia?` <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}`:''}</span>${corto?'':`<span class="ag-t-h">Bloqueo</span>`}</div>`;
-        return `<div class="ag-turno${w}${t.sala&&t._ancho?' con-sala':''}${t.estado==='aconfirmar'?' aconf':''}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h}${bpos};--c:${agColor(t)};--l:${t._lane};--n:${t._n}${agPosAncho(t)}${t.sala?';--sc:'+(AG_SALA_COL[t.sala]||'#999'):''}" title="${agEsc((t.sala?t.sala+' - ':'')+(t.paciente||'(sin nombre)')+' '+t.desde+' hs'+(t.trat?' - '+t.trat:'')+(t.nota?' ('+t.nota+')':'')+'\n'+t.desde+'–'+t.hasta+(t.prof?' · '+t.prof:'')+(t.estado==='aconfirmar'?' · a confirmar':''))}">${`<span class="ag-t-pac">${agIconos(t, agColor(t))}${t.sala?`<b class="ag-t-sala">${agEsc(t.sala)}</b>`:''}${agEsc(t.paciente||'(sin nombre)')} <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.trat?' - '+agEsc(t.trat):''}${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}</span>`}</div>`;
+        const angosto = t._ancho && (t._n||1) > 1;   // dos turnos en la misma sala: íconos arriba y el nombre abajo
+        return `<div class="ag-turno${w}${t.sala&&t._ancho?' con-sala':''}${angosto?' angosto':''}${t.estado==='aconfirmar'?' aconf':''}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h}${bpos};--c:${agColor(t)};--l:${t._lane};--n:${t._n}${agPosAncho(t)}${t.sala?';--sc:'+(AG_SALA_COL[t.sala]||'#999'):''}" title="${agEsc((t.sala?t.sala+' - ':'')+(t.paciente||'(sin nombre)')+' '+t.desde+' hs'+(t.trat?' - '+t.trat:'')+(t.nota?' ('+t.nota+')':'')+'\n'+t.desde+'–'+t.hasta+(t.prof?' · '+t.prof:'')+(t.estado==='aconfirmar'?' · a confirmar':''))}">${angosto?`<div class="ag-t-ics">${agIconos(t, agColor(t))}</div>`:''}${`<span class="ag-t-pac">${angosto?'':agIconos(t, agColor(t))}${agEsc(t.paciente||'(sin nombre)')} <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.trat?' - '+agEsc(t.trat):''}${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}</span>`}</div>`;
       }).join('');
       return `<div class="ag-col${c==='C2'?' c2':''}" data-f="${iso}" data-c="${c}">${bloques}${turnos}<div class="ag-fantasma"></div></div>`;
     }).join('');

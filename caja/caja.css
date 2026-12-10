@@ -2491,3 +2491,10 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .ag-hora:first-child, .ag-hora-banda + .ag-hora{transform:none;padding-top:1px;}
 .ag-b-nom{line-height:12px;padding-top:1px;}
 .ag-bloque.ancho .ag-salas{top:1px;line-height:12px;}
+
+/* sueroterapia (10/12/2026): sin pastilla de sala en el turno (la columna ya lo dice); títulos de sala centrados;
+   turnos que se pisan en la misma sala ("angosto"): íconos en la primera línea y el nombre debajo */
+.ag-t-sala{display:none !important;}
+.ag-bloque.ancho .ag-salas span{text-align:center;padding-right:0;}
+.ag-turno.angosto .ag-t-ics{display:flex;align-items:center;gap:2px;line-height:1;flex:none;min-height:0;}
+.ag-turno.angosto .ag-t-ics:empty{display:none;}
