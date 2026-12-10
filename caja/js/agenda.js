@@ -10,6 +10,12 @@
    ===================================================================== */
 const AG_INI = 8, AG_FIN = 20;          // horario del centro
 const AG_SLOT = 30;                     // minutos por fila
+// cortes de los bloques (8, 12 y 16 hs): antes de cada uno hay una franja fina para el título del bloque,
+// así los títulos no achican ni tapan los turnos
+const AG_CORTES = [8*60, 12*60, 16*60];
+const agBT = min=> AG_CORTES.filter(c=> c <= min).length;                 // franjas por encima de ese horario
+const agBH = (a, b)=> AG_CORTES.filter(c=> c > a && c < b).length;       // franjas que cruza un turno
+const agEsCorte = min=> AG_CORTES.includes(min);
 const AG_DIAS = ['Lunes','Martes','Miércoles','Jueves','Viernes'];
 const AG_DIAS_C = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 const AG_MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -304,7 +310,10 @@ function agRenderCal(){
     return `<div class="ag-cabdia${iso===hoy?' hoy':''}" data-f="${iso}" title="Ver solo este día" style="grid-column:span 2"><span class="ag-cd-n">${AG_DIAS_C[(d.getDay()+6)%7]} <b>${d.getDate()}</b></span></div>`; }).join('');
   const cabCons = dias.map(()=> `<div class="ag-cabc">C1</div><div class="ag-cabc">C2</div>`).join('');
   let horas = '';
-  for(let i=0;i<filas;i++){ const m = AG_INI*60 + i*AG_SLOT; horas += `<div class="ag-hora${m%60?' media':''}">${m%60 ? '' : agHora(m)}</div>`; }
+  for(let i=0;i<filas;i++){ const m = AG_INI*60 + i*AG_SLOT; if(agEsCorte(m)) horas += `<div class="ag-hora-banda"></div>`; horas += `<div class="ag-hora${m%60?' media':''}">${m%60 ? '' : agHora(m)}</div>`; }
+  // fondo de la grilla por tramos (entre franjas de título)
+  const tramos = AG_CORTES.map((c, i)=> [c, AG_CORTES[i+1] || AG_FIN*60]).filter(([a])=> a < AG_FIN*60).map(([a, b], i)=>
+    `<div class="ag-banda" style="--t:${(a-AG_INI*60)/AG_SLOT};--bt:${i}"></div><div class="ag-tramo" style="--t:${(a-AG_INI*60)/AG_SLOT};--bt:${i+1};--h:${(b-a)/AG_SLOT}"></div>`).join('');
   const cols = dias.map(d=>{
     const iso = agISO(d);
     return ['C1','C2'].map(c=>{
@@ -316,8 +325,10 @@ function agRenderCal(){
       const bloques = bVis.filter(b=> b.c!=='ambos' || c==='C1').map(b=>{
         const E = agEstilo(b);
         const top = (agMin(b.d)-AG_INI*60)/AG_SLOT, h = (agMin(b.h)-agMin(b.d))/AG_SLOT;
+        const da = agMin(b.d), dbb = agMin(b.h), corte = agEsCorte(da);
+        const bt = agBT(da) - (corte ? 1 : 0), bh = agBH(da, dbb) + (corte ? 1 : 0);   // si arranca en un corte, el bloque incluye su franja de título
         const k = agBloquesPintados.push({...b, fechaISO: iso}) - 1;
-        return `<div class="ag-bloque${b._src==='dia'?' cambio':''}${b.c==='ambos'?' ancho':''}${b.c==='ambos'&&b.p===AG_SUE?' carriles':''}" style="--t:${top};--h:${h};--c:${E.c}">${b.c==='ambos'&&b.p===AG_SUE?`<div class="ag-salas">${AG_SALAS.map(x=> `<span style="color:${AG_SALA_COL[x]}">${x}</span>`).join('')}</div>`:''}<button type="button" class="ag-b-nom" data-b="${k}" title="${agEsc(agEtiqueta(b)+' · '+agHoraTxt(b.d)+'–'+agHoraTxt(b.h)+' · tocá para modificar el bloque')}">${agEsc(agEtiqueta(b))}</button></div>`;
+        return `<div class="ag-bloque${b._src==='dia'?' cambio':''}${b.c==='ambos'?' ancho':''}${b.c==='ambos'&&b.p===AG_SUE?' carriles':''}" style="--t:${top};--h:${h};--bt:${bt};--bh:${bh};--c:${E.c}">${b.c==='ambos'&&b.p===AG_SUE?`<div class="ag-salas">${AG_SALAS.map(x=> `<span style="color:${AG_SALA_COL[x]}">${x}</span>`).join('')}</div>`:''}<button type="button" class="ag-b-nom" data-b="${k}" title="${agEsc(agEtiqueta(b)+' · '+agHoraTxt(b.d)+'–'+agHoraTxt(b.h)+' · tocá para modificar el bloque')}">${agEsc(agEtiqueta(b))}</button></div>`;
       }).join('');
       // turnos dentro de un bloque de los dos consultorios: van todos juntos en C1, repartidos a lo ancho
       let lista;
@@ -332,10 +343,11 @@ function agRenderCal(){
         const k = agPintados.push(t) - 1;
         const top = (a-AG_INI*60)/AG_SLOT, h = Math.max(b-a, 15)/AG_SLOT;
         const corto = (b-a) <= 30;
-        const bajo = bVis.some(x=> agMin(x.d)===a);   // empieza junto con el bloque: deja ver el nombre del bloque arriba
+        const bajo = bVis.some(x=> agMin(x.d)===a && !agEsCorte(a));   // en los cortes el título del bloque va en su franja
+        const bpos = `;--bt:${agBT(a)};--bh:${agBH(a, b)}`;   // empieza junto con el bloque: deja ver el nombre del bloque arriba
         const w = t._ancho ? ' ancho' : '';
-        if(agEsBloqueo(t)) return `<div class="ag-turno ag-bloqueo${w}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h};--c:${agColor({...t, consul:c})};--l:${t._lane};--n:${t._n}${agPosAncho(t)}" title="${agEsc('Bloqueo · '+t.desde+'–'+t.hasta+' · '+(t.detalle||'')+(t.recurrente?' · '+AG_REPITE[t.repite]:''))}"><span class="ag-t-pac">${t.recurrente?'↻ ':''}${agEsc(t.detalle||'Bloqueo')}${unDia?` <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}`:''}</span>${corto?'':`<span class="ag-t-h">Bloqueo</span>`}</div>`;
-        return `<div class="ag-turno${w}${t.sala&&t._ancho?' con-sala':''}${t.estado==='aconfirmar'?' aconf':''}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h};--c:${agColor(t)};--l:${t._lane};--n:${t._n}${agPosAncho(t)}${t.sala?';--sc:'+(AG_SALA_COL[t.sala]||'#999'):''}" title="${agEsc((t.sala?t.sala+' - ':'')+(t.paciente||'(sin nombre)')+' '+t.desde+' hs'+(t.trat?' - '+t.trat:'')+(t.nota?' ('+t.nota+')':'')+'\n'+t.desde+'–'+t.hasta+(t.prof?' · '+t.prof:'')+(t.estado==='aconfirmar'?' · a confirmar':''))}">${`<span class="ag-t-pac">${agIconos(t, agColor(t))}${t.sala?`<b class="ag-t-sala">${agEsc(t.sala)}</b>`:''}${agEsc(t.paciente||'(sin nombre)')} <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.trat?' - '+agEsc(t.trat):''}${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}</span>`}</div>`;
+        if(agEsBloqueo(t)) return `<div class="ag-turno ag-bloqueo${w}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h}${bpos};--c:${agColor({...t, consul:c})};--l:${t._lane};--n:${t._n}${agPosAncho(t)}" title="${agEsc('Bloqueo · '+t.desde+'–'+t.hasta+' · '+(t.detalle||'')+(t.recurrente?' · '+AG_REPITE[t.repite]:''))}"><span class="ag-t-pac">${t.recurrente?'↻ ':''}${agEsc(t.detalle||'Bloqueo')}${unDia?` <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}`:''}</span>${corto?'':`<span class="ag-t-h">Bloqueo</span>`}</div>`;
+        return `<div class="ag-turno${w}${t.sala&&t._ancho?' con-sala':''}${t.estado==='aconfirmar'?' aconf':''}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h}${bpos};--c:${agColor(t)};--l:${t._lane};--n:${t._n}${agPosAncho(t)}${t.sala?';--sc:'+(AG_SALA_COL[t.sala]||'#999'):''}" title="${agEsc((t.sala?t.sala+' - ':'')+(t.paciente||'(sin nombre)')+' '+t.desde+' hs'+(t.trat?' - '+t.trat:'')+(t.nota?' ('+t.nota+')':'')+'\n'+t.desde+'–'+t.hasta+(t.prof?' · '+t.prof:'')+(t.estado==='aconfirmar'?' · a confirmar':''))}">${`<span class="ag-t-pac">${agIconos(t, agColor(t))}${t.sala?`<b class="ag-t-sala">${agEsc(t.sala)}</b>`:''}${agEsc(t.paciente||'(sin nombre)')} <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.trat?' - '+agEsc(t.trat):''}${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}</span>`}</div>`;
       }).join('');
       return `<div class="ag-col${c==='C2'?' c2':''}" data-f="${iso}" data-c="${c}">${bloques}${turnos}<div class="ag-fantasma"></div></div>`;
     }).join('');
@@ -343,22 +355,28 @@ function agRenderCal(){
   let ahora = '';
   const idx = dias.findIndex(d=> agISO(d)===hoy);
   const n = new Date(), mn = n.getHours()*60+n.getMinutes();
-  if(idx>=0 && mn>=AG_INI*60 && mn<=AG_FIN*60) ahora = `<div class="ag-ahora" style="--t:${(mn-AG_INI*60)/AG_SLOT};--i:${idx};--k:${dias.length}"></div>`;
-  cont.innerHTML = `${tabsDia}<div class="ag-grid${unDia?' un-dia':''}" style="--dias:${dias.length};--filas:${filas}">
+  if(idx>=0 && mn>=AG_INI*60 && mn<=AG_FIN*60) ahora = `<div class="ag-ahora" style="--t:${(mn-AG_INI*60)/AG_SLOT};--bt:${agBT(mn)};--i:${idx};--k:${dias.length}"></div>`;
+  cont.innerHTML = `${tabsDia}<div class="ag-grid${unDia?' un-dia':''}" style="--dias:${dias.length};--filas:${filas};--nb:${AG_CORTES.filter(c=> c < AG_FIN*60).length}">
     <div class="ag-esq"></div>${cabDias}
     <div class="ag-esq2"></div>${cabCons}
     <div class="ag-horas">${horas}</div>
-    <div class="ag-cuerpo">${cols}${ahora}</div>
+    <div class="ag-cuerpo">${tramos}${cols}${ahora}</div>
   </div>`;
   // en PC las filas se estiran para que entre todo el día sin scroll
   const grid = cont.querySelector('.ag-grid');
-  if(!movil){ const cab = grid.querySelector('.ag-horas').getBoundingClientRect().top - cont.getBoundingClientRect().top; const hf = Math.max(22, Math.floor((cont.clientHeight - cab - 2)/filas)); grid.style.setProperty('--hf', hf+'px'); }
+  if(!movil){ const cab = grid.querySelector('.ag-horas').getBoundingClientRect().top - cont.getBoundingClientRect().top; const band = parseFloat(getComputedStyle(grid).getPropertyValue('--band')) || 14;
+    const hf = Math.max(22, Math.floor((cont.clientHeight - cab - 2 - band*AG_CORTES.length)/filas)); grid.style.setProperty('--hf', hf+'px'); }
   agAjustarTextos(cont);
   cont.querySelectorAll('.ag-cabdia[data-f]').forEach(h=> h.onclick = ()=>{ agFecha = agDeISO(h.dataset.f); agVista = agVista==='dia' ? 'semana' : 'dia'; agMostrar(); });
   cont.querySelectorAll('.ag-diatab').forEach(b=> b.onclick = ()=>{ agFecha = agDeISO(b.dataset.f); agMostrar(); });
   cont.querySelectorAll('.ag-col').forEach(col=>{
     const fan = col.querySelector('.ag-fantasma');
-    const slotDe = e=>{ const r = col.getBoundingClientRect(); const i = Math.floor((e.clientY - r.top) / (r.height/filas)); return Math.max(0, Math.min(filas-1, i)); };
+    const slotDe = e=>{
+      const r = col.getBoundingClientRect(), y = e.clientY - r.top;
+      const gs = getComputedStyle(col.closest('.ag-grid')), hf = parseFloat(gs.getPropertyValue('--hf')) || 24, band = parseFloat(gs.getPropertyValue('--band')) || 14;
+      let i = 0; for(let k=0;k<filas;k++){ const m = AG_INI*60 + k*AG_SLOT; if(k*hf + agBT(m)*band <= y) i = k; }
+      return i;
+    };
     col.addEventListener('mousemove', e=>{
       if(e.target.closest('.ag-turno, .ag-b-nom')){ fan.style.display='none'; return; }
       const i = slotDe(e), mins = AG_INI*60 + i*AG_SLOT;
@@ -368,7 +386,7 @@ function agRenderCal(){
       const dest = an ? f1 : fan;
       [fan, f1].forEach(x=>{ if(x && x!==dest) x.style.display='none'; });
       dest.classList.toggle('ancho', an);
-      dest.style.display='block'; dest.style.setProperty('--t', i);
+      dest.style.display='block'; dest.style.setProperty('--t', i); dest.style.setProperty('--bt', agBT(mins));
       dest.textContent = '+ ' + agHora(mins);
     });
     col.addEventListener('mouseleave', ()=>{ fan.style.display='none'; const f1 = col.parentElement.querySelector(`.ag-col[data-f="${col.dataset.f}"][data-c="C1"] .ag-fantasma`); if(f1) f1.style.display='none'; });
@@ -433,7 +451,7 @@ function agEmpezarArrastre(e, col, filas){
   const el = e.target.closest('.ag-turno'); if(!el) return;
   const t = agPintados[Number(el.dataset.k)]; if(!t || !t.id || t.recurrente) return;   // las series no se arrastran
   e.preventDefault();   // que no seleccione texto al arrastrar
-  const slotPx = col.getBoundingClientRect().height / filas;
+  const slotPx = parseFloat(getComputedStyle(col.closest('.ag-grid')).getPropertyValue('--hf')) || (col.getBoundingClientRect().height / filas);
   const a0 = agMin(t.desde), dur = agMin(t.hasta) - a0;
   const t0 = parseFloat(el.style.getPropertyValue('--t'));
   const y0 = e.clientY; let delta = 0, moviendo = false;
@@ -444,6 +462,7 @@ function agEmpezarArrastre(e, col, filas){
     const min = (AG_INI*60 - a0)/AG_SLOT, max = (AG_FIN*60 - dur - a0)/AG_SLOT;
     delta = Math.max(min, Math.min(max, d));
     el.style.setProperty('--t', t0 + delta);
+    el.style.setProperty('--bt', agBT(a0 + delta*AG_SLOT)); el.style.setProperty('--bh', agBH(a0 + delta*AG_SLOT, a0 + delta*AG_SLOT + dur));
     el.dataset.hora = agHHMM(a0 + delta*AG_SLOT) + ' – ' + agHHMM(a0 + delta*AG_SLOT + dur);
   };
   const soltar = async ()=>{

@@ -2472,3 +2472,22 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .ag-turno.corto{padding-top:2px;}
 /* sueroterapia: la línea izquierda de cada turno es la naranja de sueroterapia (el fondo sigue con el color de la sala) — 10/12/2026 */
 .ag-turno.ancho.con-sala, .ag-turno.ancho.con-sala.aconf{border-left-color:var(--c);}
+
+/* franjas de título antes de 8, 12 y 16 hs (10/12/2026): los títulos de los bloques no tapan ni achican turnos */
+.ag-grid{--band:14px;}
+.ag-cuerpo{background-image:none !important;}
+.ag-col{height:calc(var(--filas)*var(--hf) + var(--nb,3)*var(--band));}
+.ag-bloque{top:calc(var(--t)*var(--hf) + var(--bt,0)*var(--band));height:calc(var(--h)*var(--hf) + var(--bh,0)*var(--band));}
+.ag-turno{top:calc(var(--t)*var(--hf) + var(--bt,0)*var(--band) + 1px);height:calc(var(--h)*var(--hf) + var(--bh,0)*var(--band) - 2px);}
+.ag-turno.bajo{top:calc(var(--t)*var(--hf) + var(--bt,0)*var(--band) + 13px);height:calc(var(--h)*var(--hf) + var(--bh,0)*var(--band) - 14px);}
+.ag-turno.bajo.corto{top:calc(var(--t)*var(--hf) + var(--bt,0)*var(--band) + 11px);height:calc(var(--h)*var(--hf) + var(--bh,0)*var(--band) - 11px);}
+.ag-fantasma{top:calc(var(--t)*var(--hf) + var(--bt,0)*var(--band));}
+.ag-ahora{top:calc(var(--t)*var(--hf) + var(--bt,0)*var(--band));}
+.ag-tramo, .ag-banda{position:absolute;left:0;right:0;pointer-events:none;}
+.ag-tramo{top:calc(var(--t)*var(--hf) + var(--bt)*var(--band));height:calc(var(--h)*var(--hf));
+  background-image:repeating-linear-gradient(to bottom, #eee5cf 0 1px, transparent 1px calc(var(--hf)*2)), repeating-linear-gradient(to bottom, #f6f0e0 0 1px, transparent 1px var(--hf));}
+.ag-banda{top:calc(var(--t)*var(--hf) + var(--bt)*var(--band));height:var(--band);background:rgba(240,229,204,.35);border-top:1px solid #e6d9bb;}
+.ag-hora-banda{height:var(--band);}
+.ag-hora:first-child, .ag-hora-banda + .ag-hora{transform:none;padding-top:1px;}
+.ag-b-nom{line-height:12px;padding-top:1px;}
+.ag-bloque.ancho .ag-salas{top:1px;line-height:12px;}
