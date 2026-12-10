@@ -2498,3 +2498,8 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .ag-bloque.ancho .ag-salas span{text-align:center;padding-right:0;}
 .ag-turno.angosto .ag-t-ics{display:flex;align-items:center;gap:2px;line-height:1;flex:none;min-height:0;}
 .ag-turno.angosto .ag-t-ics:empty{display:none;}
+/* Caja grande: con la ventana angosta el detalle baja de renglón y nada se pisa */
+.cg-cuadro{overflow-x:auto;}
+.cg-cuadro table.cg-tabla{min-width:720px;}
+.cg-tabla td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cg-tabla td.left{white-space:normal;overflow-wrap:anywhere;line-height:1.35;}
