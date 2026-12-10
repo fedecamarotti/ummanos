@@ -1565,6 +1565,7 @@ function renderAsistencias(){
   const act = asisData.hasta ? asisData.hasta.split('-').reverse().join('/') : '';
   document.getElementById('asisNota').textContent = `${T.nota}, actualizados al ${act}. ${T.toca}`;
 }
+const AUM_CADA = 4;   // los aumentos de secretaría se hacen cada 4 meses (último: oct 2026 → próximo feb 2027)
 /* ---- Informes · Aumentos (valor hora secretaría vs IPC INDEC) — adminCharts/aumentos {valores:{'AAAA-MM':valor}, ipc:{'AAAA-MM':%}} ---- */
 let aumData = null;
 
@@ -1576,8 +1577,10 @@ async function cargarAumentos(){
     // IPC del INDEC: se completa solo con data/ipc.json (lo actualiza una tarea programada cada mes);
     // lo que ya estaba cargado en el sistema tiene prioridad
     try{ const r = await fetch('data/ipc.json?d=' + hoyISO(), {cache:'no-store'}); if(r.ok){ const j = await r.json(); aumData.ipc = {...(j.ipc||{}), ...(aumData.ipc||{})}; } }catch(_){}
-    // El valor hora sigue hasta el mes actual aunque no haya aumento (se repite el último), así la comparación con el IPC no se corta
-    { const ks = Object.keys(aumData.valores).sort(); let k = ks[ks.length-1], v = aumData.valores[k]; const act = hoyISO().slice(0,7);
+    // El valor hora sigue hasta el último mes cerrado aunque no haya aumento (se repite el último), así la comparación con el IPC no se corta.
+    // El mes en curso no se muestra (Fede, 10/12/2026)
+    { const ks = Object.keys(aumData.valores).sort(); let k = ks[ks.length-1], v = aumData.valores[k];
+      const act = (()=>{ let [y,m] = hoyISO().slice(0,7).split('-').map(Number); m--; if(m<1){ m=12; y--; } return `${y}-${String(m).padStart(2,'0')}`; })();
       while(k < act){ let [y,m] = k.split('-').map(Number); m++; if(m>12){ m=1; y++; } k = `${y}-${String(m).padStart(2,'0')}`; aumData.valores[k] = v; } }
     const meses = Object.keys(aumData.valores).sort();
     const lbl = ym => { const [y,m] = ym.split('-'); return `${MESES[+m-1]} ${y}`; };
@@ -1610,6 +1613,12 @@ function renderAumentos(){
   const ks = todos.filter(k=> k>=d && k<=h);
   if(!ks.length) return;
   const pag = ks.map(k=> V[k]);
+  // Próximo aumento: cada 4 meses desde el último. Si se mira hasta el último mes cargado, el eje sigue hasta ese mes (sin líneas) y se marca abajo
+  const sumarMes = (k, n)=>{ let [yy,mm] = k.split('-').map(Number); mm += n; while(mm>12){ mm-=12; yy++; } return `${yy}-${String(mm).padStart(2,'0')}`; };
+  const ultAum = Object.keys(hitos).sort().pop();
+  const prox = ultAum ? sumarMes(ultAum, AUM_CADA) : null;
+  const ejes = [...ks];
+  if(prox && h === todos[todos.length-1]) while(ejes[ejes.length-1] < prox) ejes.push(sumarMes(ejes[ejes.length-1], 1));
   // "Valor según IPC": el primer valor hora cargado ajustado mes a mes por IPC, siempre desde el comienzo
   // (aunque se mire un período más corto), para que se compare de verdad con lo pagado
   const ajTodos = {}; { let ind = V[todos[0]]; todos.forEach((k,j)=>{ ajTodos[k] = (j===0 || IPC[todos[j-1]]!=null) ? ind : null; ind *= 1 + (Number(IPC[k])||0)/100; }); }
@@ -1619,12 +1628,12 @@ function renderAumentos(){
   const W = chico ? 560 : 780, H = chico ? 380 : 300, z = chico ? 1.5 : 1, L = chico ? 72 : 56, R = 20, T = chico ? 60 : 34, B = chico ? 36 : 30;
   const vals = [...pag, ...ajOk.map(a=> a[1])];
   const paso = 1000, min = Math.floor(Math.min(...vals)*0.97/paso)*paso, max = Math.max(...vals)*1.06;
-  const n = ks.length, x = j=> L + (n>1 ? j*(W-L-R)/(n-1) : (W-L-R)/2), y = v=> H-B-(v-min)/(max-min)*(H-B-T);
+  const n = ejes.length, x = j=> L + (n>1 ? j*(W-L-R)/(n-1) : (W-L-R)/2), y = v=> H-B-(v-min)/(max-min)*(H-B-T);
   const $ = v=> '$' + Math.round(v).toLocaleString('es-AR'), pct = v=> v.toFixed(1).replace('.',',') + '%';
   let g = '';
   for(let t = min; t <= max; t += paso) g += `<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="#efe7d3"/><text x="${L-8}" y="${y(t)+3}" text-anchor="end" fill="#9c9179" font-size="${10*z}">${$(t)}</text>`;
   const cada = n > (chico ? 12 : 26) ? 2 : 1;
-  ks.forEach((k,j)=>{ if(j%cada===0 || j===n-1){ const [yy,mm] = k.split('-'); g += `<text x="${x(j)}" y="${H-10}" font-size="${chico?13:9.5}" text-anchor="middle" fill="#9c9179">${ASIS_MES[+mm-1]}${mm==='01' || j===0 ? ' ' + yy.slice(2) : ''}</text>`; } });
+  ejes.forEach((k,j)=>{ if(j%cada===0 || j===n-1 || k===prox){ const [yy,mm] = k.split('-'); g += `<text x="${x(j)}" y="${H-10}" font-size="${chico?13:9.5}" text-anchor="middle" fill="#9c9179">${ASIS_MES[+mm-1]}${mm==='01' || j===0 ? ' ' + yy.slice(2) : ''}</text>`; } });
   if(ajOk.length > 1) g += `<polyline points="${ajOk.map(([j,v])=> `${x(j)},${y(v)}`).join(' ')}" fill="none" stroke="#4f7397" stroke-width="2" stroke-dasharray="6 4"/>`;
   let st = `M${x(0)},${y(pag[0])}`; pag.forEach((v,j)=>{ if(j) st += ` L${x(j)},${y(pag[j-1])} L${x(j)},${y(v)}`; });
   g += `<path d="${st}" fill="none" stroke="#c0705a" stroke-width="2.6"/>`;
@@ -1635,6 +1644,13 @@ function renderAumentos(){
       + `<text x="${cx-8}" y="${cy-38*z}" font-size="${11*z}" font-weight="700" text-anchor="end" fill="#2b2b2b" ${halo}>${$(V[k])}</text>`
       + `<text x="${cx-8}" y="${cy-25*z}" font-size="${9.5*z}" font-weight="700" text-anchor="end" fill="#2f7a2f" ${halo}>↑ ${pct(hi.aum)}</text>`
       + `<text x="${cx-8}" y="${cy-13*z}" font-size="${9*z}" text-anchor="end" fill="#4f7397" ${halo}>IPC ${pct(hi.ipc)}</text>`; });
+  const jp = prox ? ejes.indexOf(prox) : -1;
+  if(jp >= 0){
+    const px = x(jp);
+    g += `<line x1="${px}" x2="${px}" y1="${T}" y2="${H-B}" stroke="#2f7a2f" stroke-width="1" stroke-dasharray="3 4" opacity=".45"/>`
+      + `<circle cx="${px}" cy="${H-B}" r="4.5" fill="#fffcf5" stroke="#2f7a2f" stroke-width="2"/>`
+      + `<text x="${px-6}" y="${H-B-8}" font-size="${9.5*z}" font-weight="700" text-anchor="end" fill="#2f7a2f" paint-order="stroke" stroke="#fffcf5" stroke-width="3.5">Próximo aumento</text>`;
+  }
   document.getElementById('aumGraf').innerHTML = `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
   const ultIpc = Object.keys(IPC).sort().pop();
   document.getElementById('aumNota').textContent = `En cada aumento: el % de aumento contra el valor anterior y la inflación del INDEC acumulada (mes a mes, encadenada) desde el aumento anterior hasta el mes previo. IPC cargado hasta ${ultIpc ? (()=>{ const [y,m] = ultIpc.split('-'); return MESES[+m-1].toLowerCase() + ' ' + y; })() : '—'}.`;
