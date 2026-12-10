@@ -361,10 +361,17 @@ function agRenderCal(){
     const slotDe = e=>{ const r = col.getBoundingClientRect(); const i = Math.floor((e.clientY - r.top) / (r.height/filas)); return Math.max(0, Math.min(filas-1, i)); };
     col.addEventListener('mousemove', e=>{
       if(e.target.closest('.ag-turno, .ag-b-nom')){ fan.style.display='none'; return; }
-      const i = slotDe(e); fan.style.display='block'; fan.style.setProperty('--t', i);
-      fan.textContent = '+ ' + agHora(AG_INI*60 + i*AG_SLOT);
+      const i = slotDe(e), mins = AG_INI*60 + i*AG_SLOT;
+      // dentro de un bloque de los dos consultorios (sueroterapia) el "+" ocupa todo el ancho
+      const an = agBloquesDe(agDeISO(col.dataset.f)).some(b=> b.c==='ambos' && mins >= agMin(b.d) && mins < agMin(b.h));
+      const f1 = col.parentElement.querySelector(`.ag-col[data-f="${col.dataset.f}"][data-c="C1"] .ag-fantasma`);
+      const dest = an ? f1 : fan;
+      [fan, f1].forEach(x=>{ if(x && x!==dest) x.style.display='none'; });
+      dest.classList.toggle('ancho', an);
+      dest.style.display='block'; dest.style.setProperty('--t', i);
+      dest.textContent = '+ ' + agHora(mins);
     });
-    col.addEventListener('mouseleave', ()=> fan.style.display='none');
+    col.addEventListener('mouseleave', ()=>{ fan.style.display='none'; const f1 = col.parentElement.querySelector(`.ag-col[data-f="${col.dataset.f}"][data-c="C1"] .ag-fantasma`); if(f1) f1.style.display='none'; });
     col.addEventListener('pointerdown', e=> agEmpezarArrastre(e, col, filas));
     col.addEventListener('click', e=>{
       if(agArrastreHecho){ agArrastreHecho = false; return; }   // fue un arrastre, no un clic
@@ -575,9 +582,16 @@ function agSetTipo(tp){
   document.getElementById('agtCancelarTurno').textContent = bq ? 'Quitar bloqueo' : 'Cancelar turno';
   agPintarRep();
 }
+let agDurTocada = false;
 function agPintarSala(){
   const sue = agTipo!=='bloqueo' && document.getElementById('agtProf').value.trim()===AG_SUE;
   document.getElementById('agtSalaWrap').classList.toggle('col-hidden', !sue);
+  // sueroterapia: en vez de Consultorio C1/C2 se elige dónde se aplica (C1, C2, C3, BL)
+  document.getElementById('agtConsWrap').classList.toggle('col-hidden', agTipo!=='bloqueo' && (!agConsLibre || sue));
+  document.getElementById('agtConsWrap').classList.toggle('ga-cons-t', agTipo!=='bloqueo' && agConsLibre && !sue);
+  // sueroterapia: turnos de 45' por defecto (30 / 45 / 60 / otro)
+  document.querySelector('#agtDur [data-d="45"]').classList.toggle('col-hidden', !sue && agDur!==45);
+  if(!agEditId && !agDurTocada){ if(sue && agDur!==45) agSetDur(45); else if(!sue && agDur===45) agSetDur(60); }
 }
 function agPintarRep(){
   const r = document.getElementById('agtRepite').value;
@@ -610,7 +624,8 @@ function agAbrirTurno(t, pre){
   document.getElementById('agtRepite').value = (t && t.repite) || 'no';
   document.getElementById('agtRepHasta').value = (t && t.repiteHasta) || '';
   let dur = 60;
-  if(t){ const x = agMin(t.hasta)-agMin(t.desde); dur = (x===30||x===60) ? x : 'otro'; }
+  if(t){ const x = agMin(t.hasta)-agMin(t.desde); dur = (x===30||x===45||x===60) ? x : 'otro'; }
+  agDurTocada = false;
   document.getElementById('agtHasta').innerHTML = agOpcionesHasta(d.desde, t ? t.hasta : '');
   agSetDur(dur);
   document.getElementById('agtTipoWrap').classList.toggle('col-hidden', !!t);   // al editar no se cambia de tipo
@@ -820,7 +835,7 @@ async function agGuardarBloque(quitar){
   const profDeBloque = ()=>{ if(!agEditId && !$('agtProf').dataset.tocado){ $('agtProf').value = agProfDelBloque($('agtFecha').value, (document.querySelector('#agtCons .on')||{dataset:{}}).dataset.c||'C1', $('agtDesde').value); agPintarSala(); } };
   document.querySelectorAll('#agtCons [data-c]').forEach(b=> b.onclick = ()=>{ document.querySelectorAll('#agtCons [data-c]').forEach(x=> x.classList.toggle('on', x===b)); if(b.dataset.c!=='ambos') profDeBloque(); });
   document.querySelectorAll('#agtEstado [data-e]').forEach(b=> b.onclick = ()=> document.querySelectorAll('#agtEstado [data-e]').forEach(x=> x.classList.toggle('on', x===b)));
-  document.querySelectorAll('#agtDur [data-d]').forEach(b=> b.onclick = ()=> agSetDur(b.dataset.d==='otro' ? 'otro' : Number(b.dataset.d)));
+  document.querySelectorAll('#agtDur [data-d]').forEach(b=> b.onclick = ()=>{ agDurTocada = true; agSetDur(b.dataset.d==='otro' ? 'otro' : Number(b.dataset.d)); });
   $('agtProf').addEventListener('input', ()=> $('agtProf').dataset.tocado = '1');
   $('agtDesde').onchange = ()=>{ agSetDur(agDur); profDeBloque(); };
   $('agtFecha').onchange = profDeBloque;

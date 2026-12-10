@@ -2441,3 +2441,4 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .ag-bloque.ancho{right:calc(-100% - 1px);z-index:0;}
 .ag-turno.ancho{left:calc(3px + (200% - 4px) * var(--l) / var(--n));width:calc((200% - 4px) / var(--n) - 1px);}
 .agt-form:not(:has(.ga-cons-t)) .ga-sala{grid-area:cons;}   /* sin consultorio a elegir, "Se aplica en" va a la izquierda */
+.ag-fantasma.ancho{right:calc(-100% + 2px);z-index:3;}
