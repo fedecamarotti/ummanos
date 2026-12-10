@@ -1616,7 +1616,7 @@ function renderAumentos(){
   const aj = ks.map(k=> ajTodos[k]);
   const ajOk = aj.map((v,j)=> v!=null ? [j,v] : null).filter(Boolean);
   const chico = window.innerWidth < 700;
-  const W = chico ? 560 : 1030, H = chico ? 380 : 310, z = chico ? 1.5 : 1, L = chico ? 72 : 56, R = 20, T = chico ? 60 : 34, B = chico ? 36 : 30;
+  const W = chico ? 560 : 780, H = chico ? 380 : 300, z = chico ? 1.5 : 1, L = chico ? 72 : 56, R = 20, T = chico ? 60 : 34, B = chico ? 36 : 30;
   const vals = [...pag, ...ajOk.map(a=> a[1])];
   const paso = 1000, min = Math.floor(Math.min(...vals)*0.97/paso)*paso, max = Math.max(...vals)*1.06;
   const n = ks.length, x = j=> L + (n>1 ? j*(W-L-R)/(n-1) : (W-L-R)/2), y = v=> H-B-(v-min)/(max-min)*(H-B-T);
