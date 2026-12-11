@@ -291,6 +291,7 @@ function agAjustarTextos(cont){
 }
 window.addEventListener('resize', ()=>{ const c = document.querySelector('.ag-grid'); if(c) agAjustarTextos(c.parentElement); });
 
+const agNumBloque = (i, nom=true)=> `<span class="ag-b-num">BLOQUE ${i+1}</span>${nom?' - ':''}`;
 function agRenderCal(){
   if(agVista==='mes') return agRenderMes();
   const unDia = agVista==='dia' && !agMovil();
@@ -329,7 +330,15 @@ function agRenderCal(){
         const da = agMin(b.d), dbb = agMin(b.h), corte = agEsCorte(da);
         const bt = agBT(da) - (corte ? 1 : 0), bh = agBH(da, dbb) + (corte ? 1 : 0);   // si arranca en un corte, el bloque incluye su franja de título
         const k = agBloquesPintados.push({...b, fechaISO: iso}) - 1;
-        return `<div class="ag-bloque${b._src==='dia'?' cambio':''}${b.c==='ambos'?' ancho':''}${b.c==='ambos'&&b.p===AG_SUE?' carriles':''}" style="--t:${top};--h:${h};--bt:${bt};--bh:${bh};--c:${E.c}">${b.c==='ambos'&&b.p===AG_SUE?`<div class="ag-salas">${AG_SALAS.map(x=> `<span style="color:${AG_SALA_COL[x]}">${x}</span>`).join('')}</div>`:''}<button type="button" class="ag-b-nom" data-b="${k}" title="${agEsc(agEtiqueta(b)+' · '+agHoraTxt(b.d)+'–'+agHoraTxt(b.h)+' · tocá para modificar el bloque')}">${agEsc(agEtiqueta(b))}</button></div>`;
+        return `<div class="ag-bloque${b._src==='dia'?' cambio':''}${b.c==='ambos'?' ancho':''}${b.c==='ambos'&&b.p===AG_SUE?' carriles':''}" style="--t:${top};--h:${h};--bt:${bt};--bh:${bh};--c:${E.c}">${b.c==='ambos'&&b.p===AG_SUE?`<div class="ag-salas">${AG_SALAS.map(x=> `<span style="color:${AG_SALA_COL[x]}">${x}</span>`).join('')}</div>`:''}<button type="button" class="ag-b-nom" data-b="${k}" title="${agEsc(agEtiqueta(b)+' · '+agHoraTxt(b.d)+'–'+agHoraTxt(b.h)+' · tocá para modificar el bloque')}">${corte?agNumBloque(AG_CORTES.indexOf(da)):''}${agEsc(agEtiqueta(b))}</button></div>`;
+      }).join('');
+      // franjas de título: "BLOQUE 1/2/3" en cada consultorio; si un bloque viene de antes, lleva su nombre
+      const titulos = AG_CORTES.filter(a=> a < AG_FIN*60).map((a, i)=>{
+        const cubre = b=> agMin(b.d) <= a && agMin(b.h) > a;
+        if(c==='C2' && anchos.some(b=> cubre(b) && (agVisible(b.p) || agMin(b.d)===a))) return '';   // lo dice el de C1 a todo el ancho
+        const b = bVis.filter(b=> b.c!=='ambos' || c==='C1').find(cubre);
+        if(b && agMin(b.d)===a) return '';   // el bloque arranca acá: su título ya va en la franja
+        return `<div class="ag-banda-tit${b&&b.c==='ambos'?' ancho':''}" style="--t:${(a-AG_INI*60)/AG_SLOT};--bt:${i}${b?';--c:'+agEstilo(b).c:''}">${agNumBloque(i, !!b)}${b?agEsc(agEtiqueta(b)):''}</div>`;
       }).join('');
       // turnos dentro de un bloque de los dos consultorios: van todos juntos en C1, repartidos a lo ancho
       let lista;
@@ -351,7 +360,7 @@ function agRenderCal(){
         const angosto = t._ancho && (t._n||1) > 1;   // dos turnos en la misma sala: íconos arriba y el nombre abajo
         return `<div class="ag-turno${w}${t.sala&&t._ancho?' con-sala':''}${angosto?' angosto':''}${t.estado==='aconfirmar'?' aconf':''}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h}${bpos};--c:${agColor(t)};--l:${t._lane};--n:${t._n}${agPosAncho(t)}${t.sala?';--sc:'+(AG_SALA_COL[t.sala]||'#999'):''}" title="${agEsc((t.sala?t.sala+' - ':'')+(t.paciente||'(sin nombre)')+' '+t.desde+' hs'+(t.trat?' - '+t.trat:'')+(t.nota?' ('+t.nota+')':'')+'\n'+t.desde+'–'+t.hasta+(t.prof?' · '+t.prof:'')+(t.estado==='aconfirmar'?' · a confirmar':''))}">${angosto?`<div class="ag-t-ics">${agIconos(t, agColor(t))}</div>`:''}${`<span class="ag-t-pac">${angosto?'':agIconos(t, agColor(t))}${agEsc(t.paciente||'(sin nombre)')} <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.trat?' - '+agEsc(t.trat):''}${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}</span>`}</div>`;
       }).join('');
-      return `<div class="ag-col${c==='C2'?' c2':''}" data-f="${iso}" data-c="${c}">${bloques}${turnos}<div class="ag-fantasma"></div></div>`;
+      return `<div class="ag-col${c==='C2'?' c2':''}" data-f="${iso}" data-c="${c}">${bloques}${titulos}${turnos}<div class="ag-fantasma"></div></div>`;
     }).join('');
   }).join('');
   let ahora = '';

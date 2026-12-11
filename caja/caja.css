@@ -2525,3 +2525,17 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .tabla-cremas.c-sin-prof .c-col-indica, .tabla-cremas.c-sin-prof .c-col-prof{display:none;}
 .tabla-cremas.c-sin-prof{min-width:900px;}
 .lq-fila input.sug{color:#b5aa90 !important;font-style:italic;}
+
+/* franjas de título más finas, con "BLOQUE 1/2/3 - " sin negrita (11/12/2026) */
+.ag-grid{--band:12px;}
+.ag-b-nom{font-size:8px;line-height:10px;padding-top:1px;}
+.ag-grid.un-dia .ag-b-nom{font-size:9px;}
+.ag-b-num{font-weight:400;color:#7a705c;letter-spacing:.3px;}
+.ag-banda-tit{position:absolute;left:6px;right:3px;top:calc(var(--t)*var(--hf) + var(--bt)*var(--band));height:var(--band);line-height:11px;padding-top:1px;
+  font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.2px;color:color-mix(in srgb, var(--c, #7a705c) 75%, #333);opacity:.85;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:1;}
+.ag-grid.un-dia .ag-banda-tit{font-size:9px;}
+.ag-banda-tit.ancho{right:calc(-100% + 2px);}
+.ag-bloque.ancho .ag-salas{line-height:10px;}
+.ag-bloque.ancho .ag-salas span{font-size:8px;}
+.ag-turno.bajo{top:calc(var(--t)*var(--hf) + var(--bt,0)*var(--band) + 11px);height:calc(var(--h)*var(--hf) + var(--bh,0)*var(--band) - 12px);}
