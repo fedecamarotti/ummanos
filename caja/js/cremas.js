@@ -22,16 +22,17 @@ const parseDecimal = v => { const n = Number(String(v||'').replace(/\./g,'').rep
 function esGel(prof){ return /(^|[^a-z])gel(es)?([^a-z]|$)/.test(normBusqueda(prof)); }
 function tipoProductoCrema(prof){
   const n = normBusqueda(prof);
+  if(n.includes('libro')) return 'libro';
   if(n.includes('biohelper')) return 'biohelper';
   if(n.includes('ysonut')) return 'ysonut';
   return n.includes('colag') ? 'colageno' : (esGel(prof) ? 'gel' : 'crema');
 }
-function esColageno(prof){ const n = normBusqueda(prof); return n.includes('colag') || esGel(prof) || n.includes('biohelper') || n.includes('ysonut'); }   // "en pesos"
-function esProfCremas(prof){ const n = normBusqueda(prof); return n.includes('crema') || n.includes('colag') || esGel(prof) || n.includes('biohelper') || n.includes('ysonut'); }
+function esColageno(prof){ const n = normBusqueda(prof); return n.includes('libro') || n.includes('colag') || esGel(prof) || n.includes('biohelper') || n.includes('ysonut'); }   // "en pesos"
+function esProfCremas(prof){ const n = normBusqueda(prof); return n.includes('libro') || n.includes('crema') || n.includes('colag') || esGel(prof) || n.includes('biohelper') || n.includes('ysonut'); }
 // Sup. Biohelper y Sup. Ysonut se compran por adelantado: el stock entra con las compras (cremas/_compras)
 const esPrepago = t => t==='biohelper' || t==='ysonut';
 const PROF_DE_TIPO = {biohelper:'SUP. BIOHELPER', ysonut:'SUP. YSONUT'};
-const NOMBRE_TIPO = {crema:'cremas', colageno:'colágenos', gel:'geles', biohelper:'Sup. Biohelper', ysonut:'Sup. Ysonut'};
+const NOMBRE_TIPO = {crema:'cremas', colageno:'colágenos', gel:'geles', biohelper:'Sup. Biohelper', ysonut:'Sup. Ysonut', libro:'libros'};
 let cremasCompras = [];   // cremas/_compras → items: [{id, fechaISO, tipo, proveedor, lineas:[{clave, nombre, cant, unit}], total, creadoMs}]
 function lineasCompras(){
   const res = [];
@@ -144,8 +145,9 @@ function renderCremas(){
   document.getElementById('cMesLabel').textContent = `${MESES[mesCremas.month-1]} ${mesCremas.year}`;
   document.getElementById('cMesNext').disabled = mesCremas.year===hoyRef.getFullYear() && mesCremas.month===(hoyRef.getMonth()+1);
   document.getElementById('cMesPrev').disabled = cMesInicio() <= CREMAS_DESDE.slice(0,8) + '01';   // arranca en agosto 2026
-  const esMovs = cTab!=='stock' && cTab!=='informes';
-  document.getElementById('cMesSel').style.visibility = esMovs ? '' : 'hidden';   // Stock e Informes no van por mes
+  const esLibros = cTab==='libro';
+  const esMovs = cTab!=='stock' && cTab!=='informes' && !esLibros;
+  document.getElementById('cMesSel').style.visibility = esMovs || esLibros ? '' : 'hidden';   // Stock e Informes no van por mes
   document.querySelectorAll('.c-tab[data-ctab]').forEach(b=> b.classList.toggle('active', b.dataset.ctab===cTab));
   // pelotita roja en Cremas / Colágenos / Geles cuando hay ventas sin pagar al proveedor (recordatorio)
   if(cremasVentas!=null){
@@ -161,6 +163,7 @@ function renderCremas(){
   document.getElementById('cPanelMovs').classList.toggle('col-hidden', !esMovs);
   document.getElementById('cPanelStock').classList.toggle('col-hidden', cTab!=='stock');
   document.getElementById('cPanelInf').classList.toggle('col-hidden', cTab!=='informes');
+  document.getElementById('cPanelLibros').classList.toggle('col-hidden', !esLibros);
   document.getElementById('cBtnLinea').classList.add('col-hidden');   // reemplazado por el + (Cargar pago)
   document.getElementById('cBtnStockIni').classList.add('col-hidden');   // ya no se usa
   const fab = document.getElementById('cBtnPagoNuevo');
@@ -175,6 +178,7 @@ function renderCremas(){
   document.getElementById('cBtnPagados').classList.add('col-hidden');   // ya no se usa: la tabla va por mes
   if(cremasVentas==null) cargarVentasCremas();
   if(esMovs) renderCremasMovs();
+  else if(esLibros) renderLibros();
   else if(cTab==='stock'){ renderCremasStock(); sincronizarPreciosConceptos(); }
   else renderInformeProductos();
 }
@@ -874,7 +878,7 @@ function renderCremasStock(){
       && (!fv('cfsStock') || contiene(stockPlano, fv('cfsStock')));
   });
   // ordenado por área (cremas, colágenos, geles, suplementos) y nombre
-  const ordenTipo = {crema:0, colageno:1, gel:2, biohelper:3, ysonut:4};
+  const ordenTipo = {crema:0, colageno:1, gel:2, biohelper:3, ysonut:4, libro:5};
   lista.sort((a,b)=> (ordenTipo[tipoProductoCrema(a.prof)] - ordenTipo[tipoProductoCrema(b.prof)]) || (a.nombre||a.codigo).localeCompare(b.nombre||b.codigo, 'es', {numeric:true}));
   if(!lista.length){ tb.innerHTML = `<tr><td colspan="9" class="empty-state">${ocultos.size && !cVerOcultos ? 'No hay productos a la vista (hay ocultos: tocá el ojito de arriba para verlos).' : 'No hay productos en la Lista de precios.'}</td></tr>`; document.getElementById('cStockFoot').innerHTML = ''; return; }
   const guion = '<td><span class="pend">—</span></td>';
@@ -1171,4 +1175,25 @@ function renderInformeProductos(){
         <td class="monto ${r.umm<0?'neg':''}">${r.n > r.pend ? fmtPesos(r.umm) : guion}</td></tr>`).join('') : '<tr><td colspan="6" class="empty-state">No hay ventas en estas fechas.</td></tr>'}</tbody>
       ${filas.length ? `<tfoot><tr><td class="left">TOTALES</td><td>${ventas.length}</td><td class="monto">${fmtPesos(tPago)}</td><td class="monto">${conCosto ? fmtPesos(tIns) : guion}</td><td class="monto">${conCosto ? fmtPesos(tProf) : guion}</td><td class="monto">${conCosto ? fmtPesos(tUmm) : guion}</td></tr></tfoot>` : ''}
     </table></div>`;
+}
+
+/* ---- Libros: se venden en la caja (área LIBROS); 90% para Mariela Herrero (va a su liquidación) y 10% Ummana ---- */
+const LIBROS_PCT_MARIE = 90;
+const libroMarie = v => Math.round((Number(v)||0) * LIBROS_PCT_MARIE / 100);
+['lfFecha','lfPaciente','lfConcepto'].forEach(id=> document.getElementById(id).addEventListener('input', ()=> renderLibros()));
+function renderLibros(){
+  const tb = document.getElementById('lTbody'), tf = document.getElementById('lTfoot');
+  if(cremasVentas==null){ tb.innerHTML = '<tr><td colspan="7" class="empty-state">Cargando ventas…</td></tr>'; tf.innerHTML = ''; return; }
+  const f = id => document.getElementById(id).value;
+  const ventas = ventasCremasTodas().filter(m=> tipoProductoCrema(m.prof)==='libro' && m.fechaISO >= cMesInicio() && m.fechaISO < cMesFin())
+    .filter(m=> (!f('lfFecha') || contiene(isoToDisplay(m.fechaISO), f('lfFecha'))) && (!f('lfPaciente') || contiene(m.pac, f('lfPaciente'))) && (!f('lfConcepto') || contiene(m.concepto, f('lfConcepto'))));
+  const valor = m => m.moneda==='USD' ? null : (Number(m.valor)||0);
+  tb.innerHTML = ventas.map(m=>{
+    const v = valor(m), mar = v==null ? null : libroMarie(v);
+    return `<tr><td>${isoToDisplay(m.fechaISO)}</td><td class="left">${escHtml(m.pac||'')}</td><td class="concepto">${escHtml(m.concepto||'')}</td><td>1</td>
+      <td class="monto">${v==null ? 'US$ ' + Number(m.valor||0).toLocaleString('es-AR') : fmtPesos(v)}</td><td class="monto">${celdaMonto(mar)}</td><td class="monto">${celdaMonto(v==null ? null : v - mar)}</td></tr>`;
+  }).join('') || `<tr><td colspan="7" class="empty-state">No hay ventas de libros en este mes.</td></tr>`;
+  const tot = ventas.reduce((a,m)=>{ const v = valor(m); if(v!=null){ a.v += v; a.m += libroMarie(v); } return a; }, {v:0, m:0});
+  tf.innerHTML = ventas.length ? `<tr><td colspan="3" class="left">TOTALES <span class="tot-cant">(${ventas.length} ${ventas.length===1?'libro':'libros'})</span></td><td>${ventas.length}</td>
+    <td class="monto">${fmtPesos(tot.v)}</td><td class="monto">${fmtPesos(tot.m)}</td><td class="monto">${fmtPesos(tot.v - tot.m)}</td></tr>` : '';
 }

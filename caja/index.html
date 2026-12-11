@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612102356">
+<link rel="manifest" href="/manifest.webmanifest?v=202612110907">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612102356">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612110907">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +37,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612102356">
+<link rel="stylesheet" href="caja.css?v=202612110907">
 </head>
 <body>
 <div id="ummLoader" aria-hidden="true"><div class="ul-logo"><img class="ul-base" src="images/logo.png" alt=""><img class="ul-fill" src="images/logo.png" alt=""></div></div>
@@ -1062,6 +1062,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
         <button class="s-tab c-tab" data-ctab="gel" role="tab">Geles</button>
         <button class="s-tab c-tab" data-ctab="biohelper" role="tab">Sup. Biohelper</button>
         <button class="s-tab c-tab" data-ctab="ysonut" role="tab">Sup. Ysonut</button>
+        <button class="s-tab c-tab" data-ctab="libro" role="tab">Libros</button>
         <button class="s-tab c-tab" data-ctab="stock" role="tab">Stock</button>
         <button class="s-tab c-tab" data-ctab="informes" role="tab">Informes</button>
       </div>
@@ -1097,6 +1098,27 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
           </thead>
           <tbody id="cTbody"></tbody>
           <tfoot id="cTfoot"></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <div class="s-panel col-hidden" id="cPanelLibros">
+      <div class="sheet-wrap" style="flex:0 1 auto;width:calc(100% - 56px);max-width:1100px;margin:14px auto 20px;">
+        <table class="tabla-mov tabla-cremas tabla-libros">
+          <colgroup><col style="width:70px"><col style="width:220px"><col><col style="width:56px"><col style="width:110px"><col style="width:110px"><col style="width:110px"></colgroup>
+          <thead>
+            <tr>
+              <th><input type="text" class="th-search" id="lfFecha" placeholder="Fecha" autocomplete="off"></th>
+              <th><input type="text" class="th-search th-search-left" id="lfPaciente" placeholder="Paciente / alumno" autocomplete="off"></th>
+              <th><input type="text" class="th-search" id="lfConcepto" placeholder="Concepto" autocomplete="off"></th>
+              <th><div class="th-search">Cant.</div></th>
+              <th><div class="th-search">Valor</div></th>
+              <th><div class="th-search">90% Marie</div></th>
+              <th><div class="th-search">10% Ummana</div></th>
+            </tr>
+          </thead>
+          <tbody id="lTbody"></tbody>
+          <tfoot id="lTfoot"></tfoot>
         </table>
       </div>
     </div>
@@ -2276,14 +2298,14 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612102356"></script>
-<script src="js/caja.js?v=202612102356"></script>
-<script src="js/sueros.js?v=202612102356"></script>
-<script src="js/cremas.js?v=202612102356"></script>
-<script src="js/paneles.js?v=202612102356"></script>
-<script src="js/pedidos.js?v=202612102356"></script>
-<script src="js/liquidaciones.js?v=202612102356"></script>
-<script src="js/agenda.js?v=202612102356"></script>
-<script src="js/extras.js?v=202612102356"></script>
+<script src="js/base.js?v=202612110907"></script>
+<script src="js/caja.js?v=202612110907"></script>
+<script src="js/sueros.js?v=202612110907"></script>
+<script src="js/cremas.js?v=202612110907"></script>
+<script src="js/paneles.js?v=202612110907"></script>
+<script src="js/pedidos.js?v=202612110907"></script>
+<script src="js/liquidaciones.js?v=202612110907"></script>
+<script src="js/agenda.js?v=202612110907"></script>
+<script src="js/extras.js?v=202612110907"></script>
 </body>
 </html>

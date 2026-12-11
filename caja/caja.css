@@ -2512,3 +2512,5 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
   .cg-cuadro{margin:0 12px 14px !important;}
   .cg-cuadro table.cg-tabla{min-width:620px;}
 }
+.tabla-cremas.tabla-libros{min-width:760px;width:100%;table-layout:fixed;}
+.tabla-libros tfoot td{font-weight:700;}

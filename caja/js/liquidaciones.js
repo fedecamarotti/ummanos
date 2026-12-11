@@ -143,10 +143,59 @@ const lqCantTxt = it=>{
 };
 
 /* ---------- Vista ---------- */
+/* ---------- Libros: el 90% de cada venta va a la liquidación de Mariela Herrero ----------
+   Lo vendido en un mes va en la liquidación del mes siguiente (como las clases), en "Pago a profesional". */
+const LQ_LIBROS_PERSONA = 'MARIELA HERRERO';
+let lqLibros = [], lqLibrosUnsub = null, lqLibrosListo = false;
+function lqTituloCorto(t){
+  const s = String(t||'').trim();
+  if(s.length <= 24) return s;
+  let r = '';
+  for(const w of s.split(/\s+/)){ if((r + ' ' + w).trim().length > 20) break; r = (r + ' ' + w).trim(); }
+  return (r || s.slice(0,20)).replace(/[,;:.]+$/,'') + '…';
+}
+function lqItemsLibros(mes){
+  const per = lqSumMes(mes, -1);
+  return lqLibros.filter(m=> !m.eliminado && !m.migrado && (m.fechaISO||'').slice(0,7)===per && m.moneda!=='USD' && !esGastoMov(m) && !/salda deuda/i.test(m.concepto||'') && !m.saldaDeuda && !(m.saldaDeudas||[]).length)
+    .sort((a,b)=> a.fechaISO.localeCompare(b.fechaISO))
+    .map(m=> ({c: `VENTA LIBRO (${lqTituloCorto(m.concepto)})`, imp: Math.round((Number(m.valor)||0) * 0.9), cat:'libro', libroId: m.id}));
+}
+// Pone en la liquidación las ventas de libros del período (agrega, actualiza y saca las borradas). Devuelve si cambió.
+function lqSyncLibros(liq){
+  if(!lqLibrosListo || !liq || liq.persona!==LQ_LIBROS_PERSONA || liq.saldada) return false;
+  const antes = JSON.stringify((liq.prof||[]).filter(it=> it.cat==='libro'));
+  const nuevos = lqItemsLibros(liq.mes);
+  if(JSON.stringify(nuevos)===antes) return false;
+  const resto = (liq.prof||[]).filter(it=> it.cat!=='libro');
+  const iOtro = resto.findIndex(it=> /^OTRO/.test(it.c||''));
+  liq.prof = iOtro>=0 ? [...resto.slice(0,iOtro), ...nuevos, ...resto.slice(iOtro)] : [...resto, ...nuevos];
+  return true;
+}
+// Liquidación ya guardada de Mariela: se actualiza sola cuando hay ventas nuevas
+async function lqSyncLibrosGuardadas(){
+  for(const l of lqTodas.filter(x=> x.persona===LQ_LIBROS_PERSONA && !x.saldada)){
+    if(lqEd && lqEd.id===l.id) continue;   // abierta en el editor: se actualiza ahí
+    const c = JSON.parse(JSON.stringify(l));
+    if(!lqSyncLibros(c)) continue;
+    const t = lqTotales(c);
+    try{ await db.collection('liquidaciones').doc(l.id).update({prof: c.prof, totU: t.totU, totP: t.totP, saldo: t.saldo}); }
+    catch(e){ console.warn('No se pudieron sumar los libros a la liquidación', e); }
+  }
+}
+function lqSuscribirLibros(){
+  if(lqLibrosUnsub) return;
+  lqLibrosUnsub = db.collection('movimientos').where('prof','==','LIBROS').onSnapshot(snap=>{
+    lqLibros = snap.docs.map(d=> ({id:d.id, ...d.data()})); lqLibrosListo = true;
+    lqSyncLibrosGuardadas();
+    if(lqEd && lqSyncLibros(lqEd)) lqRenderEditor();
+  }, err=> console.warn('No se pudieron leer las ventas de libros', err));
+}
 function lqSuscribir(){
   if(lqUnsub || !puedeVerLiq()) return;
+  lqSuscribirLibros();
   lqUnsub = db.collection('liquidaciones').onSnapshot(snap=>{
     lqTodas = snap.docs.filter(d=> !d.id.startsWith('_')).map(d=> ({id:d.id, ...d.data()})).filter(l=> !l.eliminado);
+    lqSyncLibrosGuardadas();
     if(vistaActual==='liq' && !lqEd) lqRenderResumen();
     lqHsSincronizar();
   }, err=>{ document.getElementById('lqLista').innerHTML = `<div class="inf-proximamente">No se pudieron leer las liquidaciones: ${escHtml(err.message)}</div>`; });
@@ -315,6 +364,7 @@ function lqNueva(nombre, mes){
     liq.prof.unshift({c:'HORAS SECRETARIA · VER ANEXO', anexo: 0, cat:'sueldo'});
     if(!liq.prof.some(it=> /BONUS/.test(it.c||''))) liq.prof.push({c:'BONUS CLASES', imp:0});
   }
+  lqSyncLibros(liq);   // Mariela: ventas de libros del período
   return liq;
 }
 
@@ -322,6 +372,7 @@ function lqNueva(nombre, mes){
 function lqAbrir(liq){
   liq.ummana = liq.ummana || []; liq.prof = liq.prof || []; liq.anexos = liq.anexos || [];
   lqEd = liq; lqEdOriginal = JSON.stringify(liq);
+  if(liq.id && lqSyncLibros(liq)) lqEdOriginal = '';   // hay libros nuevos: queda para guardar
   // Mantenimiento cargado con el formato viejo (horas por fila): pasa al formato por días (se guarda al tocar Guardar)
   const pp = lqPersona(liq.persona);
   if(pp && /MANTEN/.test(pp.area)) liq.anexos.forEach((a, ai)=>{

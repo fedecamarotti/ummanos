@@ -718,7 +718,7 @@ async function cargarStockCremasForm(){
   if(overlay.classList.contains('show') && esProfCremas(selProfesional.value||'')) actualizarSoloConceptos();
 }
 function actualizarIndicaVisible(){
-  const ok = movTipo==='ingreso' && esProfCremas(selProfesional.value||'');
+  const ok = movTipo==='ingreso' && esProfCremas(selProfesional.value||'') && tipoProductoCrema(selProfesional.value||'')!=='libro';   // libros: no lleva "indica"
   document.getElementById('indicaWrap').classList.toggle('col-hidden', !ok);
 }
 // "GUARDA EN CAJA GRANDE" solo con estos nombres (las chicas de recepción, Pedro y Fede)
