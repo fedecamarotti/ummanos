@@ -391,7 +391,11 @@ function lqNueva(nombre, mes){
   const ant = nombre && lqTodas.filter(l=> l.persona===nombre && l.mes < mes).sort((a,b)=> b.mes.localeCompare(a.mes))[0];
   if(ant){
     // solo los alquileres fijos por día de la semana (no las horas extra ni los días con fecha, que cambian cada mes)
-    liq.ummana = (ant.ummana||[]).filter(it=> it.cat==='alq' && !/EXTRA/.test(it.c||'') && !/\d{1,2}\/\d{1,2}/.test(it.dia||'')).map(it=> ({...it}));
+    liq.ummana = (ant.ummana||[]).filter(it=> it.cat==='alq' && !/EXTRA/.test(it.c||'') && !/\d{1,2}\/\d{1,2}/.test(it.dia||'')).map(it=>{
+      // veces = cuántas veces cae ese día de la semana en el mes del alquiler; veces, horas y valor quedan como sugeridos (en gris) hasta confirmarlos
+      const v = lqVecesDia(it.dia, liq.periodo);
+      return {...it, ...(v ? {veces: v} : {}), sug: {veces:1, horas:1, val:1}};
+    });
     liq.prof = (ant.prof||[]).filter(it=> it.fijo).map(it=> ({...it}));
     liq._copiado = ant.mes;
   }
@@ -411,6 +415,14 @@ function lqNueva(nombre, mes){
   return liq;
 }
 
+// Cuántas veces cae un día de la semana (LUNES, MIERCOLES (PRP)…) en el mes AAAA-MM
+function lqVecesDia(dia, mes){
+  const d = LQ_DIAS.findIndex(x=> normBusqueda(String(dia||'')).toUpperCase().startsWith(x));
+  if(d<0 || !mes) return 0;
+  const [y, m] = mes.split('-').map(Number), dow = d + 1;   // LUNES = 1
+  let n = 0; for(let i=1; i<=new Date(y, m, 0).getDate(); i++) if(new Date(y, m-1, i).getDay()===dow) n++;
+  return n;
+}
 /* ---------- Editor ---------- */
 function lqAbrir(liq){
   liq.ummana = liq.ummana || []; liq.prof = liq.prof || []; liq.anexos = liq.anexos || [];
@@ -441,10 +453,10 @@ function lqFilaHTML(lado, it, i){
   const consul = it.cat==='alq' ? `<select class="lq-consul" data-f="consul" title="Consultorio">${['01','02','03'].map(c=> `<option ${it.consul===c?'selected':''}>${c}</option>`).join('')}</select>` : '';
   return `<div class="lq-fila ${ro ? 'anexo' : ''} ${it.cat==='alq' ? 'alq' : ''}" data-lado="${lado}" data-i="${i}">
     <div class="lq-c">${consul}<input type="text" data-f="${it.cat==='alq' ? 'dia' : 'c'}" value="${escHtml(it.cat==='alq' ? (it.dia||'') : (it.c||''))}" placeholder="${it.cat==='alq' ? 'Día o fecha (ej. MIERCOLES, 21/10, HORA EXTRA 21/10)' : 'Concepto'}" ${it.cat==='alq' ? 'list="lqDiasList"' : ''}>${ro ? '<span class="lq-tag">ANEXO</span>' : ''}${it.fijo ? '<span class="lq-tag fijo" title="Se copia todos los meses">FIJO</span>' : ''}</div>
-    <input class="n" type="text" inputmode="numeric" data-f="veces" value="${it.veces||''}" placeholder="—" ${ro?'disabled':''} title="Cantidad de veces">
-    <input class="n" type="text" inputmode="decimal" data-f="horas" value="${it.horas||''}" placeholder="—" ${ro?'disabled':''} title="Horas">
-    <input class="n" type="text" inputmode="numeric" data-f="val" value="${Number(it.val)>0 ? Number(it.val).toLocaleString('es-AR') : ''}" placeholder="—" ${ro?'disabled':''} title="Valor (hora o unidad)">
-    <input class="n imp ${auto ? 'auto' : ''}" type="text" inputmode="numeric" data-f="imp" value="${imp ? Number(imp).toLocaleString('es-AR') : ''}" placeholder="0" ${auto ? 'readonly tabindex="-1"' : ''} title="${auto ? 'Se calcula solo' : 'Importe'}">
+    <input class="n ${it.sug && it.sug.veces ? 'sug' : ''}" type="text" inputmode="numeric" data-f="veces" value="${it.veces||''}" placeholder="—" ${ro?'disabled':''} title="Cantidad de veces">
+    <input class="n ${it.sug && it.sug.horas ? 'sug' : ''}" type="text" inputmode="decimal" data-f="horas" value="${it.horas||''}" placeholder="—" ${ro?'disabled':''} title="Horas">
+    <input class="n ${it.sug && it.sug.val ? 'sug' : ''}" type="text" inputmode="numeric" data-f="val" value="${Number(it.val)>0 ? Number(it.val).toLocaleString('es-AR') : ''}" placeholder="—" ${ro?'disabled':''} title="Valor (hora o unidad)">
+    <input class="n imp ${auto ? 'auto' : ''} ${it.sug && Object.keys(it.sug).length ? 'sug' : ''}" type="text" inputmode="numeric" data-f="imp" value="${imp ? Number(imp).toLocaleString('es-AR') : ''}" placeholder="0" ${auto ? 'readonly tabindex="-1"' : ''} title="${auto ? 'Se calcula solo' : 'Importe'}">
     <button type="button" class="lq-x" data-quitar title="Quitar">✕</button>
   </div>`;
 }
@@ -582,6 +594,20 @@ function lqRecalc(){
 
 /* --- eventos del editor --- */
 const lqEditorEl = document.getElementById('lqEditor');
+// Valor sugerido (gris): al escribirlo o confirmarlo con Enter pasa a estar cargado
+function lqConfirmarSug(fila, it, f){
+  if(!it.sug || !it.sug[f]) return;
+  delete it.sug[f];
+  const el = fila.querySelector(`[data-f="${f}"]`); if(el) el.classList.remove('sug');
+  if(!Object.keys(it.sug).length){ delete it.sug; const imp = fila.querySelector('[data-f="imp"]'); if(imp) imp.classList.remove('sug'); }
+}
+lqEditorEl.addEventListener('keydown', e=>{
+  if(e.key!=='Enter' || !lqEd) return;
+  const el = e.target, fila = el.closest && el.closest('.lq-fila');
+  if(!fila || !el.dataset.f) return;
+  const it = lqEd[fila.dataset.lado][+fila.dataset.i];
+  if(it && it.sug && it.sug[el.dataset.f]){ e.preventDefault(); lqConfirmarSug(fila, it, el.dataset.f); }
+});
 lqEditorEl.addEventListener('input', e=>{
   const el = e.target; if(!lqEd) return;
   if(el.id==='lqArea'){ lqEd.area = el.value; return; }
@@ -589,6 +615,7 @@ lqEditorEl.addEventListener('input', e=>{
   const fila = el.closest('.lq-fila');
   if(fila && el.dataset.f){
     const it = lqEd[fila.dataset.lado][+fila.dataset.i]; const f = el.dataset.f;
+    lqConfirmarSug(fila, it, f);
     if(f==='c' || f==='dia') it[f] = el.value;
     else if(f==='horas') it.horas = el.value.replace(/[^\d,.]/g,'');
     else if(f==='veces') it.veces = Number(el.value.replace(/\D/g,'')) || '';
