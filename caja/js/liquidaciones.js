@@ -14,7 +14,7 @@
 const LQ_BU_CONS = ['alq','extra','otroU'], LQ_BP_MED = ['jornada','supl','otroP'], LQ_BU_PROF = ['alq','otroU'], LQ_BP_PROF = ['clases','taller','otroP'];
 const LQ_PERSONAS = [
   {n:'VICTORIA BARBIERI',  area:'DERMATOLOGIA / MED. FUNCIONAL', grupo:'consultorio', adelantado:true, bu:['alq','extra','insumos','harmony','honorarios','ctaCte','otroU'], bp:LQ_BP_MED},
-  {n:'GABRIELA BASLINI',   area:'GINECOLOGIA / MED. FUNCIONAL',  grupo:'consultorio', adelantado:true, bu:['alq','extra','otroU'], bp:['jornada','supl','pctSuero','gelesCostoP','gelesPctP','otroP']},
+  {n:'GABRIELA BASLINI',   area:'GINECOLOGIA / MED. FUNCIONAL',  grupo:'consultorio', adelantado:true, bu:['alq','extra','otroU'], bp:['jornada','supl','pctSuero','gelesCostoP','gelesPctP','resPat','otroP']},
   {n:'CECILIA RYNKIEWICZ', area:'MED. DEL DOLOR',                grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:LQ_BP_MED},
   {n:'LUCIA CAMPOS',       area:'GASTROENTEROLOGIA',             grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:LQ_BP_MED},
   {n:'LUCIANA REAL',       area:'MED. DEL SUEÑO',                grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:LQ_BP_MED},
@@ -44,10 +44,10 @@ const LQ_BOTONES = {
   gelesCosto:'Venta geles costo', gelesPct:'Venta geles % Gaby', pctPx:'% Ummana pacientes', ctaCte:'Cta cte', consultaOnline:'Consulta online', otroU:'Otro',
   pctSuero:'% Sueroterapia', gelesCostoP:'Venta geles costo', gelesPctP:'% Venta geles',
   jornada:'% Jornada tratamientos', supl:'% Suplementación', orientacion:'Pacientes orientación', asist:'% Asist. jornada tratamientos',
-  sueldo:'Sueldo', sueldoAdm:'Sueldo administración', clases:'Clases', grupo:'Grupo estudio', taller:'Talleres', horas:'Horas', bonus:'Bonus clases', supPx:'Px suplementación', otroP:'Otro',
+  sueldo:'Sueldo', sueldoAdm:'Sueldo administración', clases:'Clases', grupo:'Grupo estudio', taller:'Talleres', horas:'Horas', bonus:'Bonus clases', supPx:'Px suplementación', resPat:'Res. patológicos', otroP:'Otro',
 };
 const LQ_BU_TODOS = ['alq','extra','insumos','harmony','honorarios','gelesCosto','gelesPct','pctPx','ctaCte','consultaOnline','otroU'];
-const LQ_BP_TODOS = ['sueldo','sueldoAdm','clases','taller','grupo','jornada','asist','supl','pctSuero','gelesCostoP','gelesPctP','orientacion','horas','bonus','supPx','otroP'];
+const LQ_BP_TODOS = ['sueldo','sueldoAdm','clases','taller','grupo','jornada','asist','supl','pctSuero','gelesCostoP','gelesPctP','resPat','orientacion','horas','bonus','supPx','otroP'];
 const LQ_GRUPOS = [['consultorio','Consultorios'], ['profesor','Profesores y talleres'], ['personal','Personal']];
 // Valor hora de consultorio: turnos cortos / jornadas de 8 h o más / Consultorio 03 (psicología)
 const LQ_VH = {corto:30250, largo:27500, c03:16500};
@@ -722,6 +722,7 @@ function lqAgregar(tipo){
   if(tipo==='pctSuero') l.prof.push({c:'% SUEROTERAPIA', imp:''});
   if(tipo==='gelesCostoP') l.prof.push({c:'VENTA GELES COSTO', imp:''});
   if(tipo==='gelesPctP') l.prof.push({c:'% VENTA GELES', imp:''});
+  if(tipo==='resPat') l.prof.push({c:'RESIDUOS PATOLOGICOS ', imp:''});
   if(tipo==='bonus')  l.prof.push({c:'BONUS CLASES', imp:0});
   if(tipo==='sueldo') l.prof.push({c:'SUELDO', imp:'', fijo:true, cat:'sueldo'});
   if(tipo==='sueldoAdm') l.prof.push({c:'SUELDO ADMINISTRACION', imp:'', fijo:true, cat:'sueldo'});
