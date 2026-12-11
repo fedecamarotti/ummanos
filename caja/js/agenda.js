@@ -224,8 +224,8 @@ function agListaOjo(){
 /* ---------- calendario ---------- */
 function agColor(t){
   const b = agBloquesDe(agDeISO(t.fechaISO)).find(b=> (agEnCons(b, t.consul) || (t.consul==='ambos')) && agMin(t.desde) >= agMin(b.d) && agMin(t.desde) < agMin(b.h));
-  // turno de otro profesional cargado en este bloque: va con el color de SU profesional (ayuda a ver errores de carga)
-  if(t.prof && (!b || t.prof !== b.p)) return agEstilo({p:t.prof}).c;
+  // el turno siempre va con el color de SU profesional, aunque el bloque tenga otro color (ej. JORNADA TTOS verde: Victoria rosa, Florencia el suyo)
+  if(t.prof) return agEstilo({p:t.prof}).c;
   return b ? agEstilo(b).c : '#b69a62';
 }
 function agLanes(lista){
