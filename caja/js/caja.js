@@ -1541,7 +1541,10 @@ document.getElementById('bkExcel').onclick = async ()=>{
     hoja(bkFilas(chica).map(f=>{ const {Caja, ...x} = f; return x; }), 'Caja chica', anchosMov, 'Sin movimientos de caja chica en el mes');
     // en caja grande, lo que llega desde la caja chica es un ingreso (en la chica figura como egreso)
     hoja(bkFilas(grande).map((f, i)=>{ const {Caja, ...x} = f; const deChica = !esCajaGrande(grande[i]);
-      return {...x, ...(deChica ? {'Tipo': 'Ingreso', 'Total': Math.abs(x.Total)} : {}), 'Origen': deChica ? 'DESDE CAJA CHICA' : 'CAJA GRANDE'}; }), 'Caja grande', [...anchosMov, 18], 'Sin movimientos de caja grande en el mes');
+      const n = netoCajaGrande(grande[i]), guarda = deChica && esGastoMov(grande[i]);
+      return {...x, ...(guarda ? {'Tipo': 'Ingreso', 'Total': Math.abs(x.Total)} : {}), 'Origen': deChica ? 'DESDE CAJA CHICA' : 'CAJA GRANDE',
+        'Grande efectivo $': n['$'] || '', 'Grande efectivo USD': n['USD'] || '', 'Grande MP $': n['MP'] || '', 'Grande MP USD': n['MPUSD'] || ''}; }),
+      'Caja grande', [...anchosMov, 18, 14, 14, 12, 12], 'Sin movimientos de caja grande en el mes');
     hoja(await bkCajas(r.ym), 'Cajas', [10,14,16,13,12,16,16,13,13,13,12,12,12,36,36], 'Sin cajas en el mes');
     XLSX.writeFile(wb, `backup-${r.ym}.xlsx`);
   }catch(e){ alert('No se pudo generar el Excel: ' + e.message); }
