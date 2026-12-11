@@ -2514,3 +2514,11 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 }
 .tabla-cremas.tabla-libros{min-width:760px;width:100%;table-layout:fixed;}
 .tabla-libros tfoot td{font-weight:700;}
+
+/* Varios productos en un movimiento (cremas, colágenos, geles, suplementos, libros) */
+.btn-mas-prod{margin-top:6px;border:1px dashed var(--border);background:transparent;color:var(--accent,#6f7f5e);font-size:11.5px;font-weight:600;border-radius:8px;padding:4px 10px;cursor:pointer;}
+.btn-mas-prod:hover{background:#f6f1e3;}
+.prod-extra{display:flex;gap:6px;align-items:center;margin-top:6px;}
+.prod-extra .ac-wrap{flex:1;}
+.prod-extra .prod-x{border:none;background:none;color:#c62828;opacity:.6;cursor:pointer;font-size:13px;padding:0 4px;}
+.prod-extra .prod-x:hover{opacity:1;}

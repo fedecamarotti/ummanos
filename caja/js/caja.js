@@ -752,6 +752,7 @@ function actualizarSoloConceptos(){
     selConcepto.placeholder = selProfesional.value.trim() ? (esProfCremas(selProfesional.value) && movTipo==='ingreso' ? "No hay productos con stock" : "Sin conceptos de este tipo") : "Elegí primero un profesional/área…";
     conceptosDisponiblesActual = [];
   }
+  if(typeof actualizarBtnMasProducto==='function') actualizarBtnMasProducto();
 }
 function actualizarConceptosDesdeProfesional(){
   if(esProfCremas(selProfesional.value||'') && stockFormListo===false && !cargandoVentasCremas) cargarStockCremasForm();
@@ -759,6 +760,39 @@ function actualizarConceptosDesdeProfesional(){
   actualizarCampoPacienteSegunTipo();
 }
 attachAutocomplete(selConcepto, ()=> conceptosDisponiblesActual.map(c=>c.concepto));
+
+// ---- Varios productos en un mismo movimiento (áreas de Productos): "+ Otro producto", siempre de la misma área.
+// Al guardar se crea un movimiento por producto (mismo grupoVenta), así el stock, el costo y las liquidaciones siguen por producto.
+const esProductoReal = c => c && !/^(salda deuda|otros)$/i.test(String(c.concepto||'').trim());
+function prodExtrasPosible(){
+  return movTipo==='ingreso' && modo!=='editar' && esProfCremas(selProfesional.value||'') && !document.querySelector('input[name="saldarDeuda"]:checked');
+}
+function limpiarProdExtras(){ document.getElementById('prodExtras').innerHTML = ''; }
+function actualizarBtnMasProducto(){
+  const box = document.getElementById('prodExtras');
+  if(box.dataset.prof && box.dataset.prof !== (selProfesional.value||'')) limpiarProdExtras();   // cambió el área: se sacan los otros productos
+  box.dataset.prof = selProfesional.value || '';
+  const ok = prodExtrasPosible() && esProductoReal(conceptoCatActual());
+  document.getElementById('btnMasProducto').classList.toggle('col-hidden', !ok);
+  if(!prodExtrasPosible()) limpiarProdExtras();
+}
+function conceptosExtra(){
+  return [...document.querySelectorAll('#prodExtras .prod-extra-inp')].map(i=> i.value.trim()).filter(Boolean)
+    .map(n=> (CONCEPTOS[selProfesional.value]||[]).find(c=> c.concepto===n) || {concepto:n, _noExiste:true});
+}
+function agregarProdExtra(){
+  const fila = document.createElement('div');
+  fila.className = 'prod-extra';
+  fila.innerHTML = '<div class="ac-wrap"><input type="text" class="prod-extra-inp" placeholder="Otro producto…" autocomplete="off"></div><button type="button" class="prod-x" title="Quitar este producto">✕</button>';
+  document.getElementById('prodExtras').appendChild(fila);
+  const inp = fila.querySelector('input');
+  attachAutocomplete(inp, ()=> conceptosDisponiblesActual.filter(esProductoReal).map(c=> c.concepto), ()=> sugerirTotalMov(false));
+  inp.addEventListener('input', ()=> sugerirTotalMov(false));
+  fila.querySelector('.prod-x').onclick = ()=>{ fila.remove(); sugerirTotalMov(false); };
+  inp.focus();
+}
+document.getElementById('btnMasProducto').onclick = agregarProdExtra;
+selConcepto.addEventListener('input', ()=> actualizarBtnMasProducto());
 
 // Caja: CHICA (la del cierre diario, por defecto) o GRANDE (seguimiento aparte, ver "Caja grande")
 let movCaja = 'chica';
@@ -937,6 +971,7 @@ function resetModal(){
   selConcepto.placeholder = "Elegí primero un profesional/área…";
   selConcepto.disabled = true;
   conceptosDisponiblesActual = [];
+  limpiarProdExtras(); document.getElementById('btnMasProducto').classList.add('col-hidden');
   document.getElementById('inpNotas').value = "";
   inpValor.value = "";
   document.getElementById('selDescMov').value = "";
@@ -1093,6 +1128,7 @@ document.getElementById('deudasPacienteLista').addEventListener('change', (e)=>{
     return movimientosDeuda.find(d=> d.movId===movId && d.idx===Number(idxStr));
   }).filter(Boolean);
   renderRepartoDeuda(elegidas);
+  actualizarBtnMasProducto();
   if(!elegidas.length) return;
   selProfesional.value = elegidas[0].prof;
   actualizarSoloConceptos();
@@ -1262,6 +1298,31 @@ btnGuardarMov.onclick = async ()=>{
   const codigo = CODIGO_POR_CONCEPTO[selProfesional.value+"||"+selConcepto.value] || "";
   const pendienteDeuda = tieneDeudaPendiente(pagos);
 
+  // Varios productos: se reparte el total (y los pagos) por producto según su precio y se guarda un movimiento por cada uno
+  let prodsMulti = null;
+  if(modo!=='editar' && !partes && !egreso && !deudasASaldar.length && conceptosExtra().length && esProfCremas(selProfesional.value||'')){
+    const extras = conceptosExtra();
+    if(extras.some(x=> x._noExiste || !esProductoReal(x) || !conceptosDisponiblesActual.some(c=> c.concepto===x.concepto))){ alert('Revisá los productos agregados: tienen que ser de la lista de esta área y con stock.'); return; }
+    const cats = [cMov, ...extras];
+    if(!esProductoReal(cMov)){ alert('El primer concepto tiene que ser un producto.'); return; }
+    // stock: no se puede vender más unidades de las que hay
+    if(stockFormListo){
+      const cuenta = {};
+      cats.forEach(x=>{ const k = claveConceptoCrema(selProfesional.value, x); cuenta[k] = (cuenta[k]||0) + 1; });
+      const falta = Object.entries(cuenta).find(([k, n])=> (stockProducto(k) || 0) < n);
+      if(falta){ alert(`No hay stock suficiente de ${cats.find(x=> claveConceptoCrema(selProfesional.value, x)===falta[0]).concepto} (quedan ${stockProducto(falta[0]) || 0}).`); return; }
+    }
+    const cot = cotCremaNum();
+    const lista = cats.map(x=> x.valor && x.valorMoneda==='USD' && monedaSel==='$' && cot ? Math.ceil(x.valor * cot / 1000) * 1000 : (x.valor && (x.valorMoneda||'$')===monedaSel ? Number(x.valor) : null));
+    const pesos = lista.every(v=> v) ? lista : cats.map(()=> 1);
+    const sumaPesos = pesos.reduce((a,v)=> a+v, 0);
+    const dec = monedaSel==='USD' ? 100 : 1;
+    let resto = valorNum;
+    const valores = pesos.map((w, i)=>{ if(i===pesos.length-1) return Math.round(resto*dec)/dec; const v = Math.round(valorNum * w / sumaPesos * dec)/dec; resto -= v; return v; });
+    const rp = repartirPagos(pagos, valores.map(v=> ({valor: v, prof: selProfesional.value})));
+    prodsMulti = cats.map((x, i)=> ({cat: x, valor: valores[i], pagos: rp[i], lista: lista[i]}));
+    if(!await ummConfirm(`Se van a cargar ${cats.length} productos (un renglón por cada uno):\n\n` + prodsMulti.map(p=> `• ${p.cat.concepto}: ${fmtMonto(p.valor, monedaSel)}`).join('\n') + `\n\nTotal: ${fmtMonto(valorNum, monedaSel)}`, {si:'Cargar'})) return;
+  }
   let nuevoMovId = null;
   if(modo==='editar'){
     if(!await ummConfirm("¿Está seguro de editar este registro? Esta opción no tiene vuelta atrás.")) return;
@@ -1318,6 +1379,25 @@ btnGuardarMov.onclick = async ()=>{
           ...(necesitaAut && x.pagos.some(p=> p.medio==='efectivo') ? {pendienteAut: true, autSolicitadaPor: currentUser.nombre, autSolicitadaEn: firebase.firestore.FieldValue.serverTimestamp()} : {}),
         });
         x.movId = ref.id;
+      }
+    } else if(prodsMulti){
+      const grupo = 'V' + Date.now().toString(36);
+      const indica = !document.getElementById('indicaWrap').classList.contains('col-hidden') ? {indicaCrema: document.getElementById('selIndica').value || 'PARTICULAR'} : {};
+      for(const pm of prodsMulti){
+        const pp = pm.pagos.filter(p=> p.valor > 0);
+        const ref = await db.collection('movimientos').add({
+          fechaISO, fechaDisplay, pac: pacValor, prof: selProfesional.value,
+          concepto: pm.cat.concepto, codigo: CODIGO_POR_CONCEPTO[selProfesional.value+"||"+pm.cat.concepto] || "", notas: document.getElementById('inpNotas').value,
+          moneda: monedaSel, valor: pm.valor, pagos: pp, tieneDeudaPendiente: tieneDeudaPendiente(pp), jornada: movJornada, caja: movCaja,
+          grupoVenta: grupo, grupoVentaTotal: valorNum,
+          ...(dMov.pct ? {descuentoPct: dMov.pct, descuentoLbl: dMov.lbl, ...(pm.lista!=null ? {valorLista: pm.lista} : {})} : {}),
+          ...(datosCot ? {cotizacionCrema: datosCot.cotizacionCrema, valorListaUsd: pm.cat.valor} : {}),
+          ...indica,
+          creadoPor: currentUser.nombre, creadoEn: firebase.firestore.FieldValue.serverTimestamp(),
+          cajaId: cajaActual ? cajaActual.id : 'SIN_CAJA',
+          ...(necesitaAut && pp.some(p=> p.medio==='efectivo') ? {pendienteAut: true, autSolicitadaPor: currentUser.nombre, autSolicitadaEn: firebase.firestore.FieldValue.serverTimestamp()} : {}),
+        });
+        if(!nuevoMovId) nuevoMovId = ref.id;
       }
     } else {
     const nuevoRef = await db.collection('movimientos').add({
@@ -1601,6 +1681,26 @@ function sugerirTotalMov(cambioConcepto){
   const egreso = movTipo==='egreso';
   document.getElementById('movDescWrap').classList.toggle('col-hidden', egreso);
   const c = egreso ? null : conceptoCatActual();
+  // Varios productos: el total sugerido es la suma de los precios
+  const extras = egreso || !c ? [] : conceptosExtra().filter(x=> !x._noExiste);
+  if(extras.length){
+    const cats = [c, ...extras];
+    const todosUsd = esCremaProf(selProfesional.value) && cats.every(x=> x.valor && x.valorMoneda==='USD');
+    const wrapCot = document.getElementById('cotCremaWrap');
+    wrapCot.classList.toggle('col-hidden', !(todosUsd && monedaSel==='$'));
+    let suma = null;
+    if(todosUsd && monedaSel==='$'){
+      const usd = cats.reduce((a,x)=> a + Number(x.valor), 0), cot = cotCremaNum(), eq = document.getElementById('cotCremaEq');
+      document.getElementById('cotCremaUsd').textContent = `USD ${usd.toLocaleString('es-AR')}`;
+      if(cot){ suma = cats.reduce((a,x)=> a + Math.ceil(x.valor * cot / 1000) * 1000, 0); eq.innerHTML = `= <b>$${suma.toLocaleString('es-AR')}</b>`; }
+      else eq.textContent = 'Cargá la cotización';
+    } else if(cats.every(x=> x.valor && (x.valorMoneda||'$')===monedaSel)){
+      suma = cats.reduce((a,x)=> a + Number(x.valor), 0);
+    }
+    if(suma!=null){ inp.placeholder = Number(totalConDescuento(suma, descMovSel().pct, monedaSel)).toLocaleString('es-AR'); inp.classList.add('con-sugerido'); }
+    else { inp.placeholder = '0'; inp.classList.remove('con-sugerido'); }
+    return;
+  }
   // Cremas con precio en dólares: en pesos se pide la cotización del día; en USD sigue como siempre
   const cremaUsd = !!(c && c.valor && c.valorMoneda==='USD' && esCremaProf(selProfesional.value));
   const wrapCot = document.getElementById('cotCremaWrap');
