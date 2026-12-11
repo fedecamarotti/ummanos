@@ -330,7 +330,10 @@ function agRenderCal(){
         const da = agMin(b.d), dbb = agMin(b.h), corte = agEsCorte(da);
         const bt = agBT(da) - (corte ? 1 : 0), bh = agBH(da, dbb) + (corte ? 1 : 0);   // si arranca en un corte, el bloque incluye su franja de título
         const k = agBloquesPintados.push({...b, fechaISO: iso}) - 1;
-        return `<div class="ag-bloque${b._src==='dia'?' cambio':''}${b.c==='ambos'?' ancho':''}${b.c==='ambos'&&b.p===AG_SUE?' carriles':''}" style="--t:${top};--h:${h};--bt:${bt};--bh:${bh};--c:${E.c}">${b.c==='ambos'&&b.p===AG_SUE?`<div class="ag-salas">${AG_SALAS.map(x=> `<span style="color:${AG_SALA_COL[x]}">${x}</span>`).join('')}</div>`:''}<button type="button" class="ag-b-nom" data-b="${k}" title="${agEsc(agEtiqueta(b)+' · '+agHoraTxt(b.d)+'–'+agHoraTxt(b.h)+' · tocá para modificar el bloque')}">${corte?agNumBloque(AG_CORTES.indexOf(da)):''}${agEsc(agEtiqueta(b))}</button></div>`;
+        // en el corte, si el bloque anterior es del mismo profesional no se repite el nombre (solo la actividad, si cambia)
+        const ant = corte ? bVis.filter(x=> x.c!=='ambos' || c==='C1').find(x=> x!==b && agMin(x.d) < da && agMin(x.h) >= da) : null;
+        const nomCorte = !corte ? '' : (ant && ant.p===b.p ? (b.e && b.e!==ant.e ? b.e : '') : agEtiqueta(b));
+        return `<div class="ag-bloque${b._src==='dia'?' cambio':''}${b.c==='ambos'?' ancho':''}${b.c==='ambos'&&b.p===AG_SUE?' carriles':''}" style="--t:${top};--h:${h};--bt:${bt};--bh:${bh};--c:${E.c}">${b.c==='ambos'&&b.p===AG_SUE?`<div class="ag-salas">${AG_SALAS.map(x=> `<span style="color:${AG_SALA_COL[x]}">${x}</span>`).join('')}</div>`:''}<button type="button" class="ag-b-nom" data-b="${k}" title="${agEsc(agEtiqueta(b)+' · '+agHoraTxt(b.d)+'–'+agHoraTxt(b.h)+' · tocá para modificar el bloque')}">${corte?agNumBloque(AG_CORTES.indexOf(da), !!nomCorte):''}${agEsc(corte ? nomCorte : agEtiqueta(b))}</button></div>`;
       }).join('');
       // franjas de título: "BLOQUE 1/2/3" en cada consultorio; si un bloque viene de antes, lleva su nombre
       const titulos = AG_CORTES.filter(a=> a < AG_FIN*60).map((a, i)=>{
@@ -338,7 +341,7 @@ function agRenderCal(){
         if(c==='C2' && anchos.some(b=> cubre(b) && (agVisible(b.p) || agMin(b.d)===a))) return '';   // lo dice el de C1 a todo el ancho
         const b = bVis.filter(b=> b.c!=='ambos' || c==='C1').find(cubre);
         if(b && agMin(b.d)===a) return '';   // el bloque arranca acá: su título ya va en la franja
-        return `<div class="ag-banda-tit${b&&b.c==='ambos'?' ancho':''}" style="--t:${(a-AG_INI*60)/AG_SLOT};--bt:${i}${b?';--c:'+agEstilo(b).c:''}">${agNumBloque(i, !!b)}${b?agEsc(agEtiqueta(b)):''}</div>`;
+        return `<div class="ag-banda-tit${b&&b.c==='ambos'?' ancho':''}" style="--t:${(a-AG_INI*60)/AG_SLOT};--bt:${i}${b?';--c:'+agEstilo(b).c:''}">${agNumBloque(i, false)}</div>`;
       }).join('');
       // turnos dentro de un bloque de los dos consultorios: van todos juntos en C1, repartidos a lo ancho
       let lista;
