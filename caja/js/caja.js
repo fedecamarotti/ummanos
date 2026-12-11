@@ -1502,16 +1502,48 @@ function bkFilas(lista){
     'Medio de pago': medioDisplayText(m), 'Cobró': cobroTextoPlano(m), 'Cargado por': (m.creadoPor||'') + (m.creadoEn ? ` (${fh(m.creadoEn)})` : ''),
   }));
 }
+// Aperturas y cierres de la caja chica del mes (pestaña "Cajas")
+async function bkCajas(ym){
+  let [y,m] = ym.split('-').map(Number); const ini = `${ym}-01`; m++; if(m>12){ m=1; y++; }
+  const fin = `${y}-${String(m).padStart(2,'0')}-01`;
+  const snap = await db.collection('cajaSesiones').where('fechaISO','>=', ini).where('fechaISO','<', fin).get();
+  const ms = x=> x && x.toMillis ? x.toMillis() : 0;
+  const hora = x=> x && x.toDate ? x.toDate().toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'}) : '';
+  const num = v=> v==null || v==='' ? '' : Number(v);
+  return snap.docs.map(d=> ({id:d.id, ...d.data()})).filter(s=> s.abiertaEn && !s.duplicada)
+    .sort((a,b)=> ms(a.abiertaEn) - ms(b.abiertaEn))
+    .map(s=> ({
+      'Fecha': ecFecha(s.fechaISO), 'Recepcionista': s.recepcionista||'',
+      'Apertura': hora(s.abiertaEn), 'Apertura $': num(s.aperturaMonto), 'Apertura USD': num(s.aperturaMontoUsd),
+      'Cierre': s.cerradaEn ? hora(s.cerradaEn) : 'ABIERTA', 'Cerrada por': s.cerradaPor||'',
+      'Esperado $': num(s.esperadoCierre), 'Contado $': num(s.montoContado), 'Diferencia $': num(s.diferencia),
+      'Esperado USD': num(s.esperadoCierreUsd), 'Contado USD': num(s.montoContadoUsd), 'Diferencia USD': num(s.diferenciaUsd),
+      'Explicación diferencia': s.explicacionDiferencia||'', 'Notas': [s.notaAdmin, s.notaAjuste].filter(Boolean).join(' · '),
+    }));
+}
 const bkNombreMes = ym=> { const [y,m] = ym.split('-'); return `${MESES[+m-1]} ${y}`; };
 document.getElementById('bkExcel').onclick = async ()=>{
   const btn = document.getElementById('bkExcel'); btn.disabled = true;
   try{
     const r = await bkMovimientos(); if(!r) return;
     if(!r.lista.length){ alert('No hay movimientos en ese mes.'); return; }
-    const ws = XLSX.utils.json_to_sheet(bkFilas(r.lista));
-    ws['!cols'] = [10,8,8,28,24,8,32,30,7,12,24,18,26].map(w=> ({wch:w}));
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Movimientos');
-    XLSX.writeFile(wb, `backup-movimientos-${r.ym}.xlsx`);
+    // Tres pestañas: caja chica, caja grande y cajas (aperturas y cierres)
+    const wb = XLSX.utils.book_new();
+    const hoja = (filas, nombre, anchos, vacio)=>{
+      const ws = filas.length ? XLSX.utils.json_to_sheet(filas) : XLSX.utils.aoa_to_sheet([[vacio]]);
+      ws['!cols'] = anchos.map(w=> ({wch:w}));
+      XLSX.utils.book_append_sheet(wb, ws, nombre);
+    };
+    const anchosMov = [10,8,8,28,24,32,30,7,12,24,18,26];
+    const chica = r.lista.filter(m=> !esCajaGrande(m));
+    // caja grande: lo cargado en grande + lo que entra desde la caja chica ("Guarda en caja grande")
+    const grande = r.lista.filter(m=> esCajaGrande(m) || Object.keys(netoCajaGrande(m)).length);
+    hoja(bkFilas(chica).map(f=>{ const {Caja, ...x} = f; return x; }), 'Caja chica', anchosMov, 'Sin movimientos de caja chica en el mes');
+    // en caja grande, lo que llega desde la caja chica es un ingreso (en la chica figura como egreso)
+    hoja(bkFilas(grande).map((f, i)=>{ const {Caja, ...x} = f; const deChica = !esCajaGrande(grande[i]);
+      return {...x, ...(deChica ? {'Tipo': 'Ingreso', 'Total': Math.abs(x.Total)} : {}), 'Origen': deChica ? 'DESDE CAJA CHICA' : 'CAJA GRANDE'}; }), 'Caja grande', [...anchosMov, 18], 'Sin movimientos de caja grande en el mes');
+    hoja(await bkCajas(r.ym), 'Cajas', [10,14,16,13,12,16,16,13,13,13,12,12,12,36,36], 'Sin cajas en el mes');
+    XLSX.writeFile(wb, `backup-${r.ym}.xlsx`);
   }catch(e){ alert('No se pudo generar el Excel: ' + e.message); }
   finally{ btn.disabled = false; }
 };
