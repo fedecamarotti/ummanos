@@ -2522,3 +2522,5 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .prod-extra .ac-wrap{flex:1;}
 .prod-extra .prod-x{border:none;background:none;color:#c62828;opacity:.6;cursor:pointer;font-size:13px;padding:0 4px;}
 .prod-extra .prod-x:hover{opacity:1;}
+.tabla-cremas.c-sin-prof .c-col-indica, .tabla-cremas.c-sin-prof .c-col-prof{display:none;}
+.tabla-cremas.c-sin-prof{min-width:900px;}

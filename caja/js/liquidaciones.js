@@ -143,10 +143,15 @@ const lqCantTxt = it=>{
 };
 
 /* ---------- Vista ---------- */
-/* ---------- Libros: el 90% de cada venta va a la liquidación de Mariela Herrero ----------
-   Lo vendido en un mes va en la liquidación del mes siguiente (como las clases), en "Pago a profesional". */
-const LQ_LIBROS_PERSONA = 'MARIELA HERRERO';
-let lqLibros = [], lqLibrosUnsub = null, lqLibrosListo = false;
+/* ---------- Ventas de productos que se suman solas a las liquidaciones del mes siguiente ----------
+   · Libros: 90% de lo cobrado → Mariela Herrero ("VENTA LIBRO (TÍTULO…)")
+   · Geles: costo de cada gel vendido → Gabriela Baslini ("VENTA GELES COSTO", cantidad × costo de Stock)
+            50% prof → el profesional que lo indicó (Gaby: "VENTA GELES % GABY")
+   · Sup. Ysonut / Sup. Biohelper: 50% prof → el profesional que lo indicó ("% SUPLEMENTOS YSONUT/BIOHELPER")
+   Lo vendido en un mes va en la liquidación del mes siguiente (como las clases). No se tocan liquidaciones saldadas. */
+const LQ_LIBROS_PERSONA = 'MARIELA HERRERO', LQ_GELES_PERSONA = 'GABRIELA BASLINI';
+const LQ_TIPOS_AUTO = ['libro','gel','ysonut','biohelper'];
+let lqProd = [], lqProdUnsub = null, lqProdListo = false, lqCremasListo = false;
 function lqTituloCorto(t){
   const s = String(t||'').trim();
   if(s.length <= 24) return s;
@@ -154,48 +159,85 @@ function lqTituloCorto(t){
   for(const w of s.split(/\s+/)){ if((r + ' ' + w).trim().length > 20) break; r = (r + ' ' + w).trim(); }
   return (r || s.slice(0,20)).replace(/[,;:.]+$/,'') + '…';
 }
-function lqItemsLibros(mes){
-  const per = lqSumMes(mes, -1);
-  return lqLibros.filter(m=> !m.eliminado && !m.migrado && (m.fechaISO||'').slice(0,7)===per && m.moneda!=='USD' && !esGastoMov(m) && !/salda deuda/i.test(m.concepto||'') && !m.saldaDeuda && !(m.saldaDeudas||[]).length)
-    .sort((a,b)=> a.fechaISO.localeCompare(b.fechaISO))
-    .map(m=> ({c: `VENTA LIBRO (${lqTituloCorto(m.concepto)})`, imp: Math.round((Number(m.valor)||0) * 0.9), cat:'libro', libroId: m.id}));
+const lqPalabras = s=> normBusqueda(String(s||'').replace(/,/g,' ')).split(/\s+/).filter(Boolean).sort().join(' ');
+function lqPersonaDeIndica(ind){ const w = lqPalabras(ind); const p = w && LQ_PERSONAS.find(x=> lqPalabras(x.n)===w); return p ? p.n : null; }
+const lqEsAuto = it=> !!it.auto || it.cat==='libro';
+function lqItemsAuto(liq){
+  const per = lqSumMes(liq.mes, -1), persona = liq.persona;
+  const ventas = lqProd.filter(m=> !m.eliminado && !m.migrado && (m.fechaISO||'').slice(0,7)===per && esProfCremas(m.prof||'')
+    && !esGastoMov(m) && !/salda deuda/i.test(m.concepto||'') && !m.saldaDeuda && !(m.saldaDeudas||[]).length)
+    .sort((a,b)=> a.fechaISO.localeCompare(b.fechaISO));
+  const tipo = m=> tipoProductoCrema(m.prof);
+  const items = [];
+  if(persona===LQ_LIBROS_PERSONA)
+    ventas.filter(m=> tipo(m)==='libro' && m.moneda!=='USD').forEach(m=> items.push({c: `VENTA LIBRO (${lqTituloCorto(m.concepto)})`, imp: Math.round((Number(m.valor)||0) * 0.9), cat:'libro', auto:'libro', libroId: m.id}));
+  if(persona===LQ_GELES_PERSONA){
+    const porCosto = {};
+    ventas.filter(m=> tipo(m)==='gel').forEach(m=>{ const c = calcularCrema(m); if(c.bon || !c.aPagar) return; porCosto[c.aPagar] = (porCosto[c.aPagar]||0) + 1; });
+    Object.entries(porCosto).sort((a,b)=> a[0]-b[0]).forEach(([costo, n])=> items.push({c:'VENTA GELES COSTO', veces: n, val: Number(costo), auto:'gelesCosto'}));
+  }
+  const pct = (t, txt, key)=>{
+    const tot = ventas.filter(m=> tipo(m)===t).reduce((s,m)=>{ const c = calcularCrema(m); return s + (lqPersonaDeIndica(c.indica)===persona ? (Number(c.prof)||0) : 0); }, 0);
+    if(tot) items.push({c: txt, imp: Math.round(tot), auto: key});
+  };
+  pct('gel', persona===LQ_GELES_PERSONA ? 'VENTA GELES % GABY' : '% VENTA GELES', 'gelesPct');
+  pct('ysonut', '% SUPLEMENTOS YSONUT', 'supYsonut');
+  pct('biohelper', '% SUPLEMENTOS BIOHELPER', 'supBiohelper');
+  return items;
 }
-// Pone en la liquidación las ventas de libros del período (agrega, actualiza y saca las borradas). Devuelve si cambió.
-function lqSyncLibros(liq){
-  if(!lqLibrosListo || !liq || liq.persona!==LQ_LIBROS_PERSONA || liq.saldada) return false;
-  const antes = JSON.stringify((liq.prof||[]).filter(it=> it.cat==='libro'));
-  const nuevos = lqItemsLibros(liq.mes);
+// Pone en la liquidación lo que corresponde (agrega, actualiza y saca lo borrado). Devuelve si cambió.
+function lqSyncAuto(liq){
+  if(!lqProdListo || !lqCremasListo || !liq || !liq.persona || liq.saldada) return false;
+  const antes = JSON.stringify((liq.prof||[]).filter(lqEsAuto));
+  const nuevos = lqItemsAuto(liq);
   if(JSON.stringify(nuevos)===antes) return false;
-  const resto = (liq.prof||[]).filter(it=> it.cat!=='libro');
+  const resto = (liq.prof||[]).filter(it=> !lqEsAuto(it));
   const iOtro = resto.findIndex(it=> /^OTRO/.test(it.c||''));
   liq.prof = iOtro>=0 ? [...resto.slice(0,iOtro), ...nuevos, ...resto.slice(iOtro)] : [...resto, ...nuevos];
   return true;
 }
-// Liquidación ya guardada de Mariela: se actualiza sola cuando hay ventas nuevas
-async function lqSyncLibrosGuardadas(){
-  for(const l of lqTodas.filter(x=> x.persona===LQ_LIBROS_PERSONA && !x.saldada)){
+// Liquidaciones ya guardadas: se actualizan solas cuando hay ventas nuevas
+async function lqSyncAutoGuardadas(){
+  if(!lqProdListo || !lqCremasListo) return;
+  for(const l of lqTodas.filter(x=> !x.saldada && x.persona)){
     if(lqEd && lqEd.id===l.id) continue;   // abierta en el editor: se actualiza ahí
     const c = JSON.parse(JSON.stringify(l));
-    if(!lqSyncLibros(c)) continue;
+    if(!lqSyncAuto(c)) continue;
     const t = lqTotales(c);
     try{ await db.collection('liquidaciones').doc(l.id).update({prof: c.prof, totU: t.totU, totP: t.totP, saldo: t.saldo}); }
-    catch(e){ console.warn('No se pudieron sumar los libros a la liquidación', e); }
+    catch(e){ console.warn('No se pudieron sumar las ventas a la liquidación', e); }
   }
 }
-function lqSuscribirLibros(){
-  if(lqLibrosUnsub) return;
-  lqLibrosUnsub = db.collection('movimientos').where('prof','==','LIBROS').onSnapshot(snap=>{
-    lqLibros = snap.docs.map(d=> ({id:d.id, ...d.data()})); lqLibrosListo = true;
-    lqSyncLibrosGuardadas();
-    if(lqEd && lqSyncLibros(lqEd)) lqRenderEditor();
-  }, err=> console.warn('No se pudieron leer las ventas de libros', err));
+function lqAlCambiarVentas(){
+  lqSyncAutoGuardadas();
+  if(lqEd && lqSyncAuto(lqEd)) lqRenderEditor();
+}
+// lo llama cremas.js cuando llegan precios y datos de las ventas (indica, costos)
+function lqAlCargarCremas(){ lqCremasListo = true; if(lqProdUnsub) lqAlCambiarVentas(); }
+async function lqSuscribirProductos(){
+  if(lqProdUnsub) return;
+  const profs = Object.keys(CONCEPTOS).filter(n=> esProfCremas(n) && LQ_TIPOS_AUTO.includes(tipoProductoCrema(n)));
+  if(!profs.length){ setTimeout(lqSuscribirProductos, 1500); return; }   // todavía no llegó la lista de precios
+  // precios, costos e "indica" de las ventas de productos
+  if(esFede()) suscribirCremas();
+  else if(!lqCremasListo){
+    try{
+      const snap = await db.collection('cremas').get();
+      snap.docs.forEach(d=>{ if(d.id==='_stock') cremasStock = d.data().productos || {}; else if(!d.id.startsWith('_')) cremasExtra[d.id] = d.data(); });
+      lqCremasListo = true;
+    }catch(e){ console.warn('No se pudieron leer los datos de productos', e); }
+  }
+  lqProdUnsub = db.collection('movimientos').where('prof','in', profs.slice(0,10)).onSnapshot(snap=>{
+    lqProd = snap.docs.map(d=> ({id:d.id, ...d.data()})); lqProdListo = true;
+    lqAlCambiarVentas();
+  }, err=> console.warn('No se pudieron leer las ventas de productos', err));
 }
 function lqSuscribir(){
   if(lqUnsub || !puedeVerLiq()) return;
-  lqSuscribirLibros();
+  lqSuscribirProductos();
   lqUnsub = db.collection('liquidaciones').onSnapshot(snap=>{
     lqTodas = snap.docs.filter(d=> !d.id.startsWith('_')).map(d=> ({id:d.id, ...d.data()})).filter(l=> !l.eliminado);
-    lqSyncLibrosGuardadas();
+    lqSyncAutoGuardadas();
     if(vistaActual==='liq' && !lqEd) lqRenderResumen();
     lqHsSincronizar();
   }, err=>{ document.getElementById('lqLista').innerHTML = `<div class="inf-proximamente">No se pudieron leer las liquidaciones: ${escHtml(err.message)}</div>`; });
@@ -364,7 +406,7 @@ function lqNueva(nombre, mes){
     liq.prof.unshift({c:'HORAS SECRETARIA · VER ANEXO', anexo: 0, cat:'sueldo'});
     if(!liq.prof.some(it=> /BONUS/.test(it.c||''))) liq.prof.push({c:'BONUS CLASES', imp:0});
   }
-  lqSyncLibros(liq);   // Mariela: ventas de libros del período
+  lqSyncAuto(liq);   // ventas de libros, geles y suplementos del período
   return liq;
 }
 
@@ -372,7 +414,7 @@ function lqNueva(nombre, mes){
 function lqAbrir(liq){
   liq.ummana = liq.ummana || []; liq.prof = liq.prof || []; liq.anexos = liq.anexos || [];
   lqEd = liq; lqEdOriginal = JSON.stringify(liq);
-  if(liq.id && lqSyncLibros(liq)) lqEdOriginal = '';   // hay libros nuevos: queda para guardar
+  if(liq.id && lqSyncAuto(liq)) lqEdOriginal = '';   // hay ventas nuevas: queda para guardar
   // Mantenimiento cargado con el formato viejo (horas por fila): pasa al formato por días (se guarda al tocar Guardar)
   const pp = lqPersona(liq.persona);
   if(pp && /MANTEN/.test(pp.area)) liq.anexos.forEach((a, ai)=>{
