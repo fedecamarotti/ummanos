@@ -151,6 +151,7 @@ const lqCantTxt = it=>{
    Lo vendido en un mes va en la liquidación del mes siguiente (como las clases). No se tocan liquidaciones saldadas. */
 const LQ_LIBROS_PERSONA = 'MARIELA HERRERO', LQ_GELES_PERSONA = 'GABRIELA BASLINI';
 const LQ_TIPOS_AUTO = ['libro','gel','ysonut','biohelper'];
+const LQ_AUTO_DESDE = '2027-01';   // solo desde la liquidación de enero 2027 (las anteriores se cargaron a mano)
 let lqProd = [], lqProdUnsub = null, lqProdListo = false, lqCremasListo = false;
 function lqTituloCorto(t){
   const s = String(t||'').trim();
@@ -187,7 +188,7 @@ function lqItemsAuto(liq){
 }
 // Pone en la liquidación lo que corresponde (agrega, actualiza y saca lo borrado). Devuelve si cambió.
 function lqSyncAuto(liq){
-  if(!lqProdListo || !lqCremasListo || !liq || !liq.persona || liq.saldada) return false;
+  if(!lqProdListo || !lqCremasListo || !liq || !liq.persona || liq.saldada || !liq.mes || liq.mes < LQ_AUTO_DESDE) return false;
   const antes = JSON.stringify((liq.prof||[]).filter(lqEsAuto));
   const nuevos = lqItemsAuto(liq);
   if(JSON.stringify(nuevos)===antes) return false;
