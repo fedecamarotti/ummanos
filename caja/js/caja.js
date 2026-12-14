@@ -51,6 +51,41 @@ async function cajaChicaSaldo(){
     }
   }catch(e){ cgChica = null; }
 }
+// Plata apartada desde las cajas: egresos de CAJA DIARIA a AHORRO, COMPRA DOLARES y PLAZO FIJO (acumulado, cualquier medio)
+const esCompraDolares = (prof, concepto)=> prof==='CAJA DIARIA' && concepto==='COMPRA DOLARES';
+function apartadosCajaGrande(movs){
+  const r = {ahorro:{}, pf:{}, compraUsd:0, sinCot:0};
+  (movs||[]).forEach(m=>{
+    if(m.prof!=='CAJA DIARIA' || !/^(AHORRO|PLAZO FIJO|COMPRA DOLARES)$/.test(m.concepto||'')) return;
+    if(m.concepto==='COMPRA DOLARES'){
+      if(m.usdComprados!=null) r.compraUsd += Number(m.usdComprados);
+      else if(m.moneda==='USD') r.compraUsd += Number(m.valor)||0;
+      else r.sinCot++;
+      return;
+    }
+    const dst = m.concepto==='AHORRO' ? r.ahorro : r.pf;
+    pagosDe(m).filter(p=> p.medio!=='debe').forEach(p=>{ const k = pagoMoneda(m, p)==='USD' ? 'USD' : '$'; dst[k] = (dst[k]||0) + pagoMontoReal(p); });
+  });
+  r.compraUsd = Math.round(r.compraUsd*100)/100;
+  return r;
+}
+function cotCompraNum(){ return Number(String(document.getElementById('inpCotCompra').value||'').replace(/\./g,'').replace(',','.').replace(/[^\d.]/g,'')) || 0; }
+function cotCompraActiva(){ return !document.getElementById('cotCompraWrap').classList.contains('col-hidden'); }
+function usdCompraCalc(){ const cot = cotCompraNum(), v = Number(String(inpValor.value||'').replace(/\./g,'').replace(',','.')); return cot && v ? Math.round(v / cot * 100)/100 : null; }
+function actualizarCotCompra(){
+  const w = document.getElementById('cotCompraWrap'); if(!w) return;
+  const ver = movTipo==='egreso' && esCompraDolares(selProfesional.value, selConcepto.value) && monedaSel==='$';
+  w.classList.toggle('col-hidden', !ver);
+  if(!ver) return;
+  const u = usdCompraCalc();
+  document.getElementById('cotCompraEq').innerHTML = u!=null ? `= <b>USD ${u.toLocaleString('es-AR',{maximumFractionDigits:2})}</b>` : (cotCompraNum() ? 'Cargá el total en pesos' : 'Cargá la cotización');
+}
+document.getElementById('inpCotCompra').addEventListener('input', e=>{
+  const d = e.target.value.replace(/[^\d,]/g,''); const [a, b] = d.split(',');
+  e.target.value = (a ? Number(a).toLocaleString('es-AR') : '') + (b!=null ? ',' + b.slice(0,2) : '');
+  actualizarCotCompra();
+});
+document.getElementById('inpValor').addEventListener('input', ()=> setTimeout(actualizarCotCompra, 0));
 function renderCajaGrande(){
   const hoja = document.getElementById('cgHoja'), saldos = document.getElementById('cgSaldos');
   if(!hoja) return;
@@ -63,12 +98,19 @@ function renderCajaGrande(){
   todos.forEach(m=>{ const n = netoCajaGrande(m); Object.keys(n).forEach(k=>{ total[k] = (total[k]||0) + n[k]; if((m.fechaISO||'') < ini) alInicio[k] = (alInicio[k]||0) + n[k]; }); });
   const delMes = todos.filter(m=> m.fechaISO >= ini && m.fechaISO < fin);
   const pill = (t, v, tip)=> `<span class="cg-pill"${tip ? ` title="${tip}"` : ''}>${t}<b>${v}</b></span>`;
-  saldos.innerHTML = pill('Grande $', fmtMonto(total['$']||0,'$')) + pill('Grande USD', fmtMonto(total.USD||0,'USD'))
-    + pill('MP', fmtMonto(total.MP||0,'$')) + (total.MPUSD ? pill('MP USD', fmtMonto(total.MPUSD,'USD')) : '')
+  const num = (v, mon)=> Number(v||0).toLocaleString('es-AR', mon==='USD' ? {maximumFractionDigits:2} : {});
+  // Apartado (Ahorro / Compra de dólares / Plazo fijo): acumulado de esos egresos, por cualquier medio
+  const ap = apartadosCajaGrande(cgDatos.movs);
+  const chTip = cgChica && cgChica.abierta ? 'Caja abierta: lo esperado ahora' : 'Último cierre';
+  saldos.innerHTML = pill('CG $', num(total['$'])) + pill('CG USD', num(total.USD,'USD'))
+    + pill('MP $', num(total.MP)) + (total.MPUSD ? pill('MP USD', num(total.MPUSD,'USD')) : '')
     + '<span class="cg-sep"></span>'
-    + (cgChica ? pill('Chica $', fmtMonto(cgChica.pesos,'$'), cgChica.abierta ? 'Caja abierta: lo esperado ahora' : 'Último cierre')
-               + pill('Chica USD', cgChica.usd==null ? '—' : fmtMonto(cgChica.usd,'USD'), cgChica.abierta ? 'Caja abierta: lo esperado ahora' : 'Último cierre')
-             : pill('Caja chica', '—'));
+    + (cgChica ? pill('CC $', num(cgChica.pesos), chTip) + pill('CC USD', cgChica.usd==null ? '—' : num(cgChica.usd,'USD'), chTip)
+               : pill('CC', '—'))
+    + '<span class="cg-sep"></span>'
+    + pill('Ahorro $', num(ap.ahorro['$'])) + (ap.ahorro.USD ? pill('Ahorro USD', num(ap.ahorro.USD,'USD')) : '')
+    + pill('Cpra USD', num(ap.compraUsd,'USD'), ap.sinCot ? `Hay ${ap.sinCot} compra(s) sin cotización que no se cuentan` : 'Dólares comprados (pesos ÷ cotización)')
+    + pill('Plazo fijo $', num(ap.pf['$'])) + (ap.pf.USD ? pill('Plazo fijo USD', num(ap.pf.USD,'USD')) : '');
   const SECC = [['$','EFECTIVO $','$'], ['USD','EFECTIVO USD','USD'], ['MP','MERCADO PAGO','$'], ['MPUSD','MERCADO PAGO USD','USD']];
   hoja.innerHTML = SECC.filter(([k])=> k!=='MPUSD' || alInicio[k] || delMes.some(m=> netoCajaGrande(m)[k])).map(([k, tit, mon])=>{
     let saldo = alInicio[k]||0;
@@ -1002,6 +1044,7 @@ function abrirEdicion(id){
 
   inpValor.value = Number(m.valor).toLocaleString('es-AR');
   document.getElementById('inpCotCrema').value = m.cotizacionCrema ? Number(m.cotizacionCrema).toLocaleString('es-AR') : '';
+  document.getElementById('inpCotCompra').value = m.cotizacionCompra ? Number(m.cotizacionCompra).toLocaleString('es-AR') : '';
   { const sd = document.getElementById('selDescMov');
     sd.value = m.descuentoPct ? `${m.descuentoPct}|${m.descuentoLbl}` : '';
     if(m.descuentoPct && sd.value === ''){ sd.insertAdjacentHTML('beforeend', `<option value="${m.descuentoPct}|${escHtml(m.descuentoLbl||'')}">${escHtml(m.descuentoLbl||'')}</option>`); sd.value = `${m.descuentoPct}|${m.descuentoLbl}`; }
@@ -1061,6 +1104,7 @@ function resetModal(){
   document.getElementById('selDescMov').value = "";
   inpValor.placeholder = "0"; inpValor.classList.remove('con-sugerido');
   document.getElementById('inpCotCrema').value = ''; document.getElementById('cotCremaWrap').classList.add('col-hidden');
+  document.getElementById('inpCotCompra').value = ''; document.getElementById('cotCompraWrap').classList.add('col-hidden');
   document.getElementById('movDescWrap').classList.remove('col-hidden');
   document.querySelectorAll('.currency-toggle button').forEach(b=>b.classList.remove('active'));
   document.querySelector('.currency-toggle button[data-cur="$"]').classList.add('active');
@@ -1272,6 +1316,9 @@ btnGuardarMov.onclick = async ()=>{
   const conCot = !egreso && cotCremaActiva();
   if(conCot && !cotCremaNum() && modo!=='editar'){ alert("Poné la cotización del día para cobrar la crema en pesos."); document.getElementById('inpCotCrema').focus(); return; }
   const datosCot = conCot && cotCremaNum() ? {cotizacionCrema: cotCremaNum(), valorListaUsd: cMov.valor * cantidadMain()} : null;
+  const conCompra = egreso && cotCompraActiva();
+  if(conCompra && !cotCompraNum()){ alert("Poné la cotización a la que se compraron los dólares."); document.getElementById('inpCotCompra').focus(); return; }
+  const datosCompra = conCompra ? {cotizacionCompra: cotCompraNum(), usdComprados: Math.round(valorNum / cotCompraNum() * 100)/100} : null;
   const datosDesc = dMov.pct
     ? {descuentoPct: dMov.pct, descuentoLbl: dMov.lbl, ...(cMov && cMov.valor && (cMov.valorMoneda||'$')===monedaSel ? {valorLista: cMov.valor * cantidadMain()} : {})}
     : null;
@@ -1435,6 +1482,7 @@ btnGuardarMov.onclick = async ()=>{
       actualizadoEn: firebase.firestore.FieldValue.serverTimestamp(),
       ...(datosDesc || {descuentoPct: firebase.firestore.FieldValue.delete(), descuentoLbl: firebase.firestore.FieldValue.delete(), valorLista: firebase.firestore.FieldValue.delete()}),
       ...(datosCot || {cotizacionCrema: firebase.firestore.FieldValue.delete(), valorListaUsd: firebase.firestore.FieldValue.delete()}),
+      ...(datosCompra || {cotizacionCompra: firebase.firestore.FieldValue.delete(), usdComprados: firebase.firestore.FieldValue.delete()}),
     };
     if(usaCantidad()) cambios.cantidad = cantidadMain();
     if(!document.getElementById('indicaWrap').classList.contains('col-hidden')) cambios.indicaCrema = document.getElementById('selIndica').value || 'PARTICULAR';
@@ -1497,6 +1545,7 @@ btnGuardarMov.onclick = async ()=>{
       ...(usaCantidad() && esProductoReal(cMov) ? {cantidad: cantidadMain()} : {}),
       ...(datosDesc || {}),
       ...(datosCot || {}),
+      ...(datosCompra || {}),
       ...(!document.getElementById('indicaWrap').classList.contains('col-hidden') ? {indicaCrema: document.getElementById('selIndica').value || 'PARTICULAR'} : {}),
       creadoPor: currentUser.nombre, creadoEn: firebase.firestore.FieldValue.serverTimestamp(),
       cajaId: cajaActual ? cajaActual.id : 'SIN_CAJA',
@@ -1803,6 +1852,7 @@ function descMovSel(){
   return {pct: Number(pct) || 0, lbl: lbl || ''};
 }
 function sugerirTotalMov(cambioConcepto){
+  actualizarCotCompra();
   const inp = document.getElementById('inpValor');
   const egreso = movTipo==='egreso';
   document.getElementById('movDescWrap').classList.toggle('col-hidden', egreso);
