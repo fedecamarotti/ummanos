@@ -107,10 +107,12 @@ function renderCajaGrande(){
     + '<span class="cg-sep"></span>'
     + (cgChica ? pill('CC $', num(cgChica.pesos), chTip) + pill('CC USD', cgChica.usd==null ? '—' : num(cgChica.usd,'USD'), chTip)
                : pill('CC', '—'))
-    + '<span class="cg-sep"></span>'
-    + pill('Ahorro $', num(ap.ahorro['$'])) + (ap.ahorro.USD ? pill('Ahorro USD', num(ap.ahorro.USD,'USD')) : '')
-    + pill('Cpra USD', num(ap.compraUsd,'USD'), ap.sinCot ? `Hay ${ap.sinCot} compra(s) sin cotización que no se cuentan` : 'Dólares comprados (pesos ÷ cotización)')
-    + pill('Plazo fijo $', num(ap.pf['$'])) + (ap.pf.USD ? pill('Plazo fijo USD', num(ap.pf.USD,'USD')) : '');
+    + (()=>{   // apartados: solo los que tienen saldo
+      const ps = (ap.ahorro['$'] ? pill('Ahorro $', num(ap.ahorro['$'])) : '') + (ap.ahorro.USD ? pill('Ahorro USD', num(ap.ahorro.USD,'USD')) : '')
+        + (ap.compraUsd ? pill('Cpra USD', num(ap.compraUsd,'USD'), ap.sinCot ? `Hay ${ap.sinCot} compra(s) sin cotización que no se cuentan` : 'Dólares comprados (pesos ÷ cotización)') : '')
+        + (ap.pf['$'] ? pill('Plazo fijo $', num(ap.pf['$'])) : '') + (ap.pf.USD ? pill('Plazo fijo USD', num(ap.pf.USD,'USD')) : '');
+      return ps ? '<span class="cg-sep"></span>' + ps : '';
+    })();
   const SECC = [['$','EFECTIVO $','$'], ['USD','EFECTIVO USD','USD'], ['MP','MERCADO PAGO','$'], ['MPUSD','MERCADO PAGO USD','USD']];
   hoja.innerHTML = SECC.filter(([k])=> k!=='MPUSD' || alInicio[k] || delMes.some(m=> netoCajaGrande(m)[k])).map(([k, tit, mon])=>{
     let saldo = alInicio[k]||0;
