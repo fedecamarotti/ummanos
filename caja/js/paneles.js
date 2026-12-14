@@ -984,7 +984,7 @@ buscarProfesionalInput.addEventListener('input', renderProfesionalesBusqueda);
 // (por ejemplo, recién importado desde el CSV de conceptos).
 function listaProfesionalesCombinada(){
   const porNombre = {};
-  profesionalesFullList.forEach(p=> porNombre[p.nombre] = {id:p.id, nombre:p.nombre, telefono:p.telefono||''});
+  profesionalesFullList.forEach(p=> porNombre[p.nombre] = {id:p.id, nombre:p.nombre, telefono:p.telefono||'', cg:!!p.cg});
   Object.keys(CONCEPTOS).forEach(nombre=>{
     if(!porNombre[nombre]) porNombre[nombre] = {id:null, nombre};
   });
@@ -995,7 +995,8 @@ function filaProfesionalHTML(p, esNueva){
   return `
     <div class="fila-editable" data-nombre="${p.nombre||''}" data-id="${p.id||''}">
       <input type="text" class="col pf-nombre" value="${p.nombre||''}" placeholder="Nombre del profesional/área">
-      <input type="tel" class="col-chico pf-telefono" style="flex:0 0 150px;" value="${p.telefono||''}" placeholder="WhatsApp (ej. 11 2345 6789)">
+      <input type="tel" class="col-chico pf-telefono" style="flex:0 0 112px;" value="${p.telefono||''}" placeholder="WhatsApp">
+      <label class="pf-cg" title="Aparece en Caja grande"><input type="checkbox" class="pf-cg-chk" ${p.cg ? 'checked' : ''}> CG</label>
       <button class="btn-guardar-fila" onclick="${esNueva ? 'crearProfesionalFila(this)' : 'guardarProfesionalFila(this)'}">${esNueva ? "Crear" : "Guardar"}</button>
       ${esNueva ? "" : `<button class="btn-eliminar-fila" onclick="eliminarProfesionalFila('${p.id||''}', '${p.nombre}', this)" title="Eliminar">✕</button>`}
     </div>
@@ -1015,10 +1016,11 @@ async function crearProfesionalFila(btn){
   const fila = btn.closest('.fila-editable');
   const nombre = fila.querySelector('.pf-nombre').value.trim();
   const telefono = fila.querySelector('.pf-telefono').value.trim();
+  const cg = fila.querySelector('.pf-cg-chk').checked;
   if(!nombre){ alert("El nombre no puede quedar vacío."); return; }
   btn.disabled = true; btn.textContent = "Creando…";
   try{
-    await db.collection('profesionales').add({nombre, telefono});
+    await db.collection('profesionales').add({nombre, telefono, cg});
     await asegurarSaldaYOtros(nombre);
     mostrarNuevoProfesional = false;
   }catch(e){
@@ -1033,16 +1035,17 @@ async function guardarProfesionalFila(btn){
   const id = fila.dataset.id;
   const nombre = fila.querySelector('.pf-nombre').value.trim();
   const telefono = fila.querySelector('.pf-telefono').value.trim();
+  const cg = fila.querySelector('.pf-cg-chk').checked;
   if(!nombre){ alert("El nombre no puede quedar vacío."); return; }
   const txtOriginal = btn.textContent;
   btn.disabled = true; btn.textContent = "Guardando…";
   try{
     if(id){
       const anterior = (profesionalesFullList.find(p=> p.id===id) || {}).nombre;
-      await db.collection('profesionales').doc(id).update({nombre, telefono});
+      await db.collection('profesionales').doc(id).update({nombre, telefono, cg});
       if(anterior && anterior !== nombre) await renombrarProfesionalEnDatos(anterior, nombre);
     } else {
-      const ref = await db.collection('profesionales').add({nombre, telefono});
+      const ref = await db.collection('profesionales').add({nombre, telefono, cg});
       fila.dataset.id = ref.id;
     }
     btn.textContent = "¡Guardado!";

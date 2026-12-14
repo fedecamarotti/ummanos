@@ -711,8 +711,13 @@ let conceptosDisponiblesActual = [];
 // Tipo del movimiento (Ingreso / Egreso): filtra profesionales/áreas y conceptos
 let movTipo = 'ingreso';
 const tipoConcepto = (prof, concepto)=> esEgreso(prof, concepto) ? 'egreso' : 'ingreso';
+// Caja grande: solo los profesionales / áreas con el tilde CG (en Profesionales / áreas).
+// Mientras no haya ninguno tildado, aparecen todos (como antes).
+function profesionalesCG(){ return new Set(profesionalesFullList.filter(p=> p.cg).map(p=> p.nombre)); }
 function profesionalesDelTipo(){
+  const cg = movCaja==='grande' ? profesionalesCG() : null;
   return todosLosNombresDeProfesionales().filter(n=>{
+    if(cg && cg.size && !cg.has(n)) return false;
     const cs = CONCEPTOS[n] || [];
     return cs.length ? cs.some(c=> tipoConcepto(n, c.concepto)===movTipo) : movTipo==='ingreso';
   });
@@ -1231,7 +1236,7 @@ inpValor.addEventListener('input', ()=>{
 btnGuardarMov.onclick = async ()=>{
   const egreso = esEgreso(selProfesional.value, selConcepto.value);
   const pacValor = egreso ? document.getElementById('inpDestinatario').value.trim() : selPaciente.value;
-  if(!pacValor){ alert(egreso ? "Ingresá un nombre." : "Elegí un paciente/alumno."); return; }
+  if(!pacValor){ alert(egreso ? "Ingresá un nombre." : "Elegí un nombre de la lista."); return; }
   if(!selProfesional.value){ alert("Elegí un profesional/área."); return; }
   if(!selConcepto.value){ alert("Elegí un concepto."); return; }
   if(egreso && esConceptoGuardaGrande(selConcepto.value) && !nombrePuedeGuardar(pacValor) && modo!=='editar'){
@@ -1566,7 +1571,7 @@ async function bkMovimientos(){
 function bkFilas(lista){
   const fh = ts=> ts && ts.toDate ? fechaHoraCorta(ts.toDate()) : '';
   return lista.map(m=> ({
-    'Fecha': ecFecha(m.fechaISO), 'Caja': esCajaGrande(m) ? 'GRANDE' : 'CHICA', 'Tipo': esGastoMov(m) ? 'Egreso' : 'Ingreso', 'Paciente / Destinatario': m.pac||'',
+    'Fecha': ecFecha(m.fechaISO), 'Caja': esCajaGrande(m) ? 'GRANDE' : 'CHICA', 'Tipo': esGastoMov(m) ? 'Egreso' : 'Ingreso', 'Nombre': m.pac||'',
     'Profesional / Área': m.prof||'', 'Concepto': m.concepto||'', 'Notas': (m.notas||'') + (m.jornada ? ' (JORNADA)' : ''),
     'Moneda': m.moneda==='USD' ? 'USD' : '$', 'Total': (Number(m.valor)||0) * (esGastoMov(m) ? -1 : 1),
     'Medio de pago': medioDisplayText(m), 'Cobró': cobroTextoPlano(m), 'Cargado por': (m.creadoPor||'') + (m.creadoEn ? ` (${fh(m.creadoEn)})` : ''),
@@ -1632,7 +1637,7 @@ document.getElementById('bkPdf').onclick = async ()=>{
     doc.text(limpiarTextoPDF(`Back up de movimientos - ${bkNombreMes(r.ym)}`), 30, 34);
     doc.setFont('helvetica','italic'); doc.setFontSize(9); doc.setTextColor(122,106,72);
     doc.text(limpiarTextoPDF(`Exportado por ${nombreCortoUsuario(currentUser ? currentUser.nombre : '')} (${fechaHoraCorta(new Date())}) - ${filas.length} movimientos`), 30, 48);
-    const cols = ['Fecha','Caja','Tipo','Paciente / Destinatario','Profesional / Área','Concepto','Notas','Total','Medio de pago','Cobró','Cargado por'];
+    const cols = ['Fecha','Caja','Tipo','Nombre','Profesional / Área','Concepto','Notas','Total','Medio de pago','Cobró','Cargado por'];
     doc.autoTable({
       startY: 60, margin:{left:30, right:30},
       head: [cols.map(limpiarTextoPDF)],
@@ -2464,7 +2469,7 @@ function generarPDFReporteDiario(filas, fechaISO, sesiones){
   ].map(limpiarTextoPDF));
   doc.autoTable({
     startY: 64,
-    head: [["Fecha","Paciente/Alumno","Profesional","Concepto","Notas","Total","Medio de pago","Cobró"]],
+    head: [["Fecha","Nombre","Profesional","Concepto","Notas","Total","Medio de pago","Cobró"]],
     body,
     styles:{font:'helvetica', fontSize:8, cellPadding:4.5, textColor:TEXTO, lineColor:[231,231,234], lineWidth:0.5},
     headStyles:{fillColor:MORADO, textColor:255, fontStyle:'bold', fontSize:8},
