@@ -1626,6 +1626,10 @@ body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
  if (a.matches('[data-dl], .btn-dl')) descargarGlosario(a); else verGlosario(a);
  });
  function showScreen(role) {
+ if (role === 'home' && inicioNuevoU(usuarioActual)) {   // Fede y Pedro: sin pantalla de botones
+ if (/[?&]glosario\b/.test(location.search)) { irGlosario(); return; }
+ location.replace('caja/'); return;
+ }
  cargarLinksGlosario();
  document.getElementById('login-screen').style.display = 'none';
  document.getElementById('logout-btn').style.display = 'block';
@@ -1652,10 +1656,13 @@ body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
  // Desde el inicio: glosario (con botón para volver) 
  function irGlosario() {
  showScreen('pro');
+ if (inicioNuevoU(usuarioActual)) { const t = { glInicio: '← AGENDA', glVolver: 'AGENDA' }; Object.keys(t).forEach(id => { const b = document.getElementById(id); if (b) b.textContent = t[id]; }); }
  document.getElementById('home-btn').style.display = 'block';
  window.scrollTo(0, 0);
  }
- function irInicio() { showScreen('home'); }
+ function irInicio() { if (inicioNuevoU(usuarioActual)) { location.href = 'caja/'; return; } showScreen('home'); }
+ // Inicio nuevo (prueba): Fede y Pedro entran directo a la caja (Agenda); el glosario se abre con ?glosario y vuelve a la Agenda
+ function inicioNuevoU(u) { return !!u && u.rol === 'admin' && ['FEDE','FEDERICO','PEDRO'].includes(primerNombre(u)); }
  window.irGlosario = irGlosario;
  window.irInicio = irInicio;
  async function handleLogout() {

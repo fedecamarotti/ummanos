@@ -523,6 +523,8 @@ function esVictoria(){ return !!currentUser && currentUser.rol !== 'admin' && se
 // Liquidaciones: Fede y Pedro
 // Agenda y Productos: Fede y Pedro (igual que Liquidaciones)
 function esFedeOPedro(){ return puedeVerLiq(); }
+// Inicio nuevo (prueba con Fede y Pedro): entran directo a la Agenda y arriba ven campanita · GLOSARIO · Menú (solo Fede) · Salir
+function inicioNuevo(){ return esFedeOPedro(); }
 function puedeVerLiq(){ return esFede() || (!!currentUser && currentUser.rol==='admin' && /\bpedro\b/i.test((currentUser.nombre||'').trim())); }
 function puedeVerVictoria(){ return esFede() || esVictoria(); }
 function aplicarRolUI(){
@@ -568,6 +570,11 @@ function aplicarRolUI(){
   // Horas secretaría: botón para las chicas (Fede y Pedro lo tienen en Liquidaciones)
   document.getElementById('mSubHoras').classList.toggle('col-hidden', !(typeof lqHsEsChica==='function' && lqHsEsChica()));
   document.getElementById('menuWrap').classList.toggle('col-hidden', !esAdmin);
+  // Inicio nuevo: GLOSARIO en lugar de INICIO; Pedro sin Menú
+  document.getElementById('btnGlosario').classList.toggle('col-hidden', !inicioNuevo());
+  document.getElementById('btnInicioTop').classList.toggle('col-hidden', inicioNuevo());
+  document.getElementById('menuInicio').classList.toggle('col-hidden', inicioNuevo());
+  if(inicioNuevo() && !esFede()) document.getElementById('menuWrap').classList.add('col-hidden');
   document.getElementById('movBar').classList.add('con-tabs');
   document.getElementById('btnNuevo').classList.add('col-hidden');   // "+ Nuevo mov." ahora está debajo de Movimientos
   document.body.classList.toggle('modo-victoria', esVictoria());
@@ -576,7 +583,7 @@ function aplicarRolUI(){
   // Pedidos secretaría: solo quien lo puede ver (por ahora las recepcionistas no)
   const bPd = document.querySelector('#movSubTabs [data-msub="pedidos"]');
   if(bPd) bPd.classList.toggle('col-hidden', typeof pdPuedeVer === 'function' && !pdPuedeVer());
-  mostrarVista(esVictoria() ? 'pedidos' : esFede() ? 'agenda' : 'movimientos');   // Fede arranca en la Agenda
+  mostrarVista(esVictoria() ? 'pedidos' : inicioNuevo() ? 'agenda' : 'movimientos');   // Fede y Pedro arrancan en la Agenda
 }
 
 /* =====================================================================
