@@ -1656,7 +1656,7 @@ body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
  // Desde el inicio: glosario (con botón para volver) 
  function irGlosario() {
  showScreen('pro');
- if (inicioNuevoU(usuarioActual)) { const t = { glInicio: '← AGENDA', glVolver: 'AGENDA' }; Object.keys(t).forEach(id => { const b = document.getElementById(id); if (b) b.textContent = t[id]; }); }
+ if (inicioNuevoU(usuarioActual)) { const t = { glInicio: '← SISTEMA', glVolver: 'SISTEMA' }; Object.keys(t).forEach(id => { const b = document.getElementById(id); if (b) b.textContent = t[id]; }); }
  document.getElementById('home-btn').style.display = 'block';
  window.scrollTo(0, 0);
  }
