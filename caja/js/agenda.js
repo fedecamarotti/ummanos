@@ -306,7 +306,7 @@ function agBarras(b, k, da, dbb, nom){
   const tit = agEtiqueta(b)+' · '+agHoraTxt(b.d)+'–'+agHoraTxt(b.h)+' · tocá para modificar el bloque';
   return cortes.slice(0, -1).map((a, i)=>{
     const z = cortes[i+1], n = agBT(a);
-    const txt = (n>=1 ? `<span class="ag-b-num">BLOQUE ${n}</span>${i===0&&nom?' - ':''}` : '') + (i===0 ? agEsc(nom) : '');
+    const txt = (n>=1 ? `<span class="ag-b-num">B${n}</span>${i===0&&nom?' - ':''}` : '') + (i===0 ? agEsc(nom) : '');
     return `<button type="button" class="ag-b-nom${i?' sig':''}" data-b="${k}" style="--bt0:${(a-da)/AG_SLOT};--bh0:${(z-a)/AG_SLOT}" title="${agEsc(tit)}">${txt}</button>`;
   }).join('');
 }

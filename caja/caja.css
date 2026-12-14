@@ -2586,3 +2586,5 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 /* la barra se parte en cada corte (8, 12, 16): cada tramo con su "BLOQUE N" */
 .ag-b-nom{display:block;text-align:right;top:calc(var(--bt0,0)*var(--hf));bottom:auto;height:calc(var(--bh0,1)*var(--hf));}
 .ag-b-nom.sig{border-bottom:2px solid #fffdf8;}
+/* texto de la barra desde abajo, y "B1/B2/B3" (14/12/2026) */
+.ag-b-nom{text-align:left;}
