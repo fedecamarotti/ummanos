@@ -2596,3 +2596,8 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
   writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;padding:4px 0;line-height:var(--bar);
   font-size:8px;letter-spacing:.3px;color:#c2b597;background:#f5efe2;border-bottom:2px solid #fffdf8;pointer-events:none;z-index:1;}
 .ag-grid.un-dia .ag-b-vacia{font-size:8.5px;}
+
+/* botón Ficha en el turno ya creado (arriba a la derecha, en la fila de Estado) */
+.ga-ficha{grid-area:estado;display:flex;align-items:flex-end;justify-content:flex-end;}
+.agt-ficha{padding:6px 18px;font-size:13px;}
+@media (max-width:760px){ .ga-ficha{grid-area:fecha;} }

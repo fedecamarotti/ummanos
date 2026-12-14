@@ -718,6 +718,7 @@ function agAbrirTurno(t, pre){
   agSetDur(dur);
   document.getElementById('agtTipoWrap').classList.toggle('col-hidden', !!t);   // al editar no se cambia de tipo
   document.getElementById('agtCancelarTurno').classList.toggle('col-hidden', !t);
+  document.getElementById('agtFichaWrap').classList.toggle('col-hidden', !t || agEsBloqueo(t));   // la ficha solo en un turno ya creado
   agSetTipo(t && agEsBloqueo(t) ? 'bloqueo' : 'turno');
   document.getElementById('agtSerieAviso').textContent = agEditOcurr ? `Se repite: ${AG_REPITE[t.repite]}. Los cambios valen para toda la serie.` : '';
   document.getElementById('overlayAgTurno').classList.add('show');
@@ -920,6 +921,12 @@ async function agGuardarBloque(quitar){
   $('agtVolver').onclick = agCerrarTurno;
   $('agtGuardar').onclick = agGuardarTurno;
   $('agtCancelarTurno').onclick = agCancelarTurno;
+  $('agtFicha').onclick = ()=>{
+    const nombre = $('agtPac').value.trim();
+    const p = pacientesFullList.find(x=> mismoPaciente(x.nombreCompleto, nombre));
+    if(!p){ alert('Ese paciente no está en la lista de pacientes.'); return; }
+    abrirFichaPaciente(p.id);
+  };
   const profDeBloque = ()=>{ if(!agEditId && !$('agtProf').dataset.tocado){ $('agtProf').value = agProfDelBloque($('agtFecha').value, (document.querySelector('#agtCons .on')||{dataset:{}}).dataset.c||'C1', $('agtDesde').value); agPintarSala(); } };
   document.querySelectorAll('#agtCons [data-c]').forEach(b=> b.onclick = ()=>{ document.querySelectorAll('#agtCons [data-c]').forEach(x=> x.classList.toggle('on', x===b)); if(b.dataset.c!=='ambos') profDeBloque(); });
   document.querySelectorAll('#agtEstado [data-e]').forEach(b=> b.onclick = ()=> document.querySelectorAll('#agtEstado [data-e]').forEach(x=> x.classList.toggle('on', x===b)));
