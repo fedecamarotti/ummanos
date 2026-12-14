@@ -1298,11 +1298,25 @@ function lpBarra(){
     if(!pend && d) d.remove();
   });
 }
+function lpNombresRepetidos(nuevos, cambios){
+  const norm = x => mayus(String(x||'').trim());
+  const areas = new Set([...nuevos.map(n=> n.profesional), ...Object.keys(cambios).map(id=> Object.keys(CONCEPTOS).find(p=> (CONCEPTOS[p]||[]).some(c=> c.id===id)))].filter(Boolean));
+  const res = [];
+  areas.forEach(area=>{
+    const nombres = (CONCEPTOS[area]||[]).map(c=> norm(cambios[c.id] ? cambios[c.id].concepto : c.concepto))
+      .concat(nuevos.filter(n=> n.profesional===area).map(n=> norm(n.concepto)));
+    [...new Set(nombres.filter((n,i)=> nombres.indexOf(n)!==i))].forEach(n=> res.push(area + ': ' + n));
+  });
+  return res;
+}
 async function guardarListaPrecios(){
   const nuevos = lpNuevos.filter(n=> (n.concepto||'').trim());
   const cambios = Object.entries(lpCambios);
   if(!nuevos.length && !cambios.length) return;
   if(cambios.some(([,v])=> !v.concepto.trim())){ alert('Hay un ítem con el nombre vacío. Escribile un nombre antes de guardar.'); return; }
+  // Nunca dos conceptos con el mismo nombre en la misma área: el sistema distingue ingreso/egreso por área + nombre
+  const repetidos = lpNombresRepetidos(nuevos, lpCambios);
+  if(repetidos.length){ alert('No puede haber dos ítems con el mismo nombre en la misma área (el sistema no sabría si es ingreso o egreso):\n\n' + repetidos.join('\n') + '\n\nCambiale el nombre a uno (ej. OTROS INGRESOS / OTROS EGRESOS).'); return; }
   const b = document.getElementById('lpGuardar'); b.disabled = true; b.textContent = 'Guardando…';
   pausaRenderPaneles++;
   try{
@@ -1387,10 +1401,10 @@ async function moverConcepto(id, dir){
 // las deudas se saldan marcándolas en el movimiento, que pone solo "Salda deuda del …")
 async function asegurarOtros(prof){
   const l = CONCEPTOS[prof] || [];
-  if(!l.some(c=> mayus(c.concepto)==='OTROS')) await db.collection('conceptos').add({profesional: prof, concepto: 'OTROS', codigo: '', tipo: 'ingreso', detObligatorio: true, orden: 901});
+  if(!l.some(c=> /^OTROS\b/.test(mayus(c.concepto)))) await db.collection('conceptos').add({profesional: prof, concepto: 'OTROS', codigo: '', tipo: 'ingreso', detObligatorio: true, orden: 901});
 }
 // OTROS siempre con detalle obligatorio
-const esOtros = c => /^OTROS$/i.test(String(c||'').trim());
+const esOtros = c => /^OTROS\b/i.test(String(c||'').trim());   // OTROS, OTROS INGRESOS, OTROS EGRESOS
 
 function valorConceptoFila(fila){
   const v = Number(fila.querySelector('.cc-valor').value.replace(/\D/g,'')) || 0;
@@ -1405,6 +1419,7 @@ async function crearConceptoFila(btn){
   const detObligatorio = fila.querySelector('.cc-det').checked;
   if(!profesional){ alert("Elegí un profesional/área (creá uno primero en Profesionales/Áreas si no existe)."); return; }
   if(!concepto){ alert("El concepto no puede quedar vacío."); return; }
+  if((CONCEPTOS[profesional]||[]).some(c=> mayus(c.concepto.trim())===mayus(concepto))){ alert('Ya hay un ítem "' + mayus(concepto) + '" en ' + profesional + '. Usá otro nombre (ej. OTROS INGRESOS / OTROS EGRESOS).'); return; }
   btn.disabled = true; btn.textContent = "Creando…";
   try{
     const vv = valorConceptoFila(fila);
