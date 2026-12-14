@@ -894,10 +894,11 @@ function renderCremasStock(){
   tb.innerHTML = lista.map(p=>{
     const s = cremasStock[p.clave] || {};
     const pesos = esColageno(p.prof), oc = ocultos.has(p.clave);
+    const libro = tipoProductoCrema(p.prof)==='libro';   // libros sin costo: el 90% de la venta va a la liquidación de Mariela
     return `<tr class="${oc ? 'c-oculto' : ''}">
       <td class="left">${p.nombre || p.codigo}</td>
       <td class="codigo">${p.prof}</td>
-      ${pesos ? inp(p,'costo','ars',s) : guion}
+      ${pesos && !libro ? inp(p,'costo','ars',s) : guion}
       ${pesos ? guion : inp(p,'costo','usd',s)}
       ${pesos ? inp(p,'venta','ars',s) : guion}
       ${pesos ? guion : inp(p,'venta','usd',s)}
