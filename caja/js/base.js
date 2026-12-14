@@ -712,7 +712,7 @@ function iniciarListeners(){
     snap.docs.forEach(d=>{
       const c = d.data();
       if(!CONCEPTOS[c.profesional]) CONCEPTOS[c.profesional] = [];
-      CONCEPTOS[c.profesional].push({id: d.id, concepto: c.concepto, codigo: c.codigo||"", tipo: c.tipo||"ingreso", detObligatorio: !!c.detObligatorio, valor: c.valor!=null ? Number(c.valor) : null, valorMoneda: c.valorMoneda==='USD' ? 'USD' : '$', oculto: !!c.oculto, orden: c.orden!=null ? Number(c.orden) : null});
+      CONCEPTOS[c.profesional].push({id: d.id, concepto: c.concepto, codigo: c.codigo||"", tipo: c.tipo||"ingreso", detObligatorio: !!c.detObligatorio, valor: c.valor!=null ? Number(c.valor) : null, valorMoneda: c.valorMoneda==='USD' ? 'USD' : '$', oculto: !!c.oculto, caja: ['grande','ambas'].includes(c.caja) ? c.caja : 'chica', orden: c.orden!=null ? Number(c.orden) : null});
       CODIGO_POR_CONCEPTO[c.profesional+"||"+c.concepto] = c.codigo||"";
       TIPO_POR_CONCEPTO[c.profesional+"||"+c.concepto] = c.tipo||"ingreso";
     });

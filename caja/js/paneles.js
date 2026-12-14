@@ -996,7 +996,6 @@ function filaProfesionalHTML(p, esNueva){
     <div class="fila-editable" data-nombre="${p.nombre||''}" data-id="${p.id||''}">
       <input type="text" class="col pf-nombre" value="${p.nombre||''}" placeholder="Nombre del profesional/área">
       <input type="tel" class="col-chico pf-telefono" style="flex:0 0 112px;" value="${p.telefono||''}" placeholder="WhatsApp">
-      <label class="pf-cg" title="Aparece en Caja grande"><input type="checkbox" class="pf-cg-chk" ${p.cg ? 'checked' : ''}> CG</label>
       <button class="btn-guardar-fila" onclick="${esNueva ? 'crearProfesionalFila(this)' : 'guardarProfesionalFila(this)'}">${esNueva ? "Crear" : "Guardar"}</button>
       ${esNueva ? "" : `<button class="btn-eliminar-fila" onclick="eliminarProfesionalFila('${p.id||''}', '${p.nombre}', this)" title="Eliminar">✕</button>`}
     </div>
@@ -1016,11 +1015,10 @@ async function crearProfesionalFila(btn){
   const fila = btn.closest('.fila-editable');
   const nombre = fila.querySelector('.pf-nombre').value.trim();
   const telefono = fila.querySelector('.pf-telefono').value.trim();
-  const cg = fila.querySelector('.pf-cg-chk').checked;
   if(!nombre){ alert("El nombre no puede quedar vacío."); return; }
   btn.disabled = true; btn.textContent = "Creando…";
   try{
-    await db.collection('profesionales').add({nombre, telefono, cg});
+    await db.collection('profesionales').add({nombre, telefono});
     await asegurarOtros(nombre);
     mostrarNuevoProfesional = false;
   }catch(e){
@@ -1035,17 +1033,16 @@ async function guardarProfesionalFila(btn){
   const id = fila.dataset.id;
   const nombre = fila.querySelector('.pf-nombre').value.trim();
   const telefono = fila.querySelector('.pf-telefono').value.trim();
-  const cg = fila.querySelector('.pf-cg-chk').checked;
   if(!nombre){ alert("El nombre no puede quedar vacío."); return; }
   const txtOriginal = btn.textContent;
   btn.disabled = true; btn.textContent = "Guardando…";
   try{
     if(id){
       const anterior = (profesionalesFullList.find(p=> p.id===id) || {}).nombre;
-      await db.collection('profesionales').doc(id).update({nombre, telefono, cg});
+      await db.collection('profesionales').doc(id).update({nombre, telefono});
       if(anterior && anterior !== nombre) await renombrarProfesionalEnDatos(anterior, nombre);
     } else {
-      const ref = await db.collection('profesionales').add({nombre, telefono, cg});
+      const ref = await db.collection('profesionales').add({nombre, telefono});
       fila.dataset.id = ref.id;
     }
     btn.textContent = "¡Guardado!";
@@ -1227,6 +1224,11 @@ function filaConceptoHTML(c, esNueva, pos, total){
         <option value="ingreso" ${c.tipo!=='egreso'?'selected':''}>Ingreso</option>
         <option value="egreso" ${c.tipo==='egreso'?'selected':''}>Egreso</option>
       </select>
+      <select class="cc-caja lp-caja" title="En qué caja aparece">
+        <option value="chica" ${(c.caja||'chica')==='chica'?'selected':''}>Chica</option>
+        <option value="grande" ${c.caja==='grande'?'selected':''}>Grande</option>
+        <option value="ambas" ${c.caja==='ambas'?'selected':''}>Ambas</option>
+      </select>
       <label class="cc-det-lbl" title="Si está marcado, no se puede guardar un movimiento sin detalle"><input type="checkbox" class="cc-det" ${c.detObligatorio?'checked':''}> Det.</label>
       <span class="lp-precio" ${prod ? 'title="El precio de los productos se cambia en Productos › Stock"' : ''}>
         <select class="cc-mon" ${prod?'disabled':''}><option value="$" ${c.valorMoneda!=='USD'?'selected':''}>$</option><option value="USD" ${c.valorMoneda==='USD'?'selected':''}>USD</option></select>
@@ -1247,7 +1249,7 @@ function renderConceptosBusqueda(){
   const areaCoincide = !q || normBusqueda(lpArea).includes(q);
   const lista = items(lpArea).map(c=> ({...c, profesional: lpArea}));
   const vis = areaCoincide ? lista : lista.filter(coincide);
-  if(mostrarNuevoConcepto){ lpNuevos.push({tmp: 'n' + Date.now(), profesional: lpArea, concepto: '', tipo: 'ingreso', detObligatorio: false, valorMoneda: '$', valor: null}); mostrarNuevoConcepto = false; }
+  if(mostrarNuevoConcepto){ lpNuevos.push({tmp: 'n' + Date.now(), profesional: lpArea, concepto: '', tipo: 'ingreso', caja: 'chica', detObligatorio: false, valorMoneda: '$', valor: null}); mostrarNuevoConcepto = false; }
   const nueva = lpNuevos.filter(n=> n.profesional===lpArea).map(n=> filaConceptoHTML(n, true)).join('');
   const ventas = lista.filter(c=> c.tipo!=='egreso').length;
   cont.innerHTML = `<div class="lp">
@@ -1265,12 +1267,12 @@ function renderConceptosBusqueda(){
   // cada cambio queda pendiente hasta tocar "Guardar cambios"
   cont.querySelectorAll('.lp-items .lp-fila').forEach(f=>{
     const leer = ()=>{
-      const v = {concepto: f.querySelector('.cc-concepto').value, tipo: f.querySelector('.cc-tipo').value, detObligatorio: f.querySelector('.cc-det').checked,
+      const v = {concepto: f.querySelector('.cc-concepto').value, tipo: f.querySelector('.cc-tipo').value, caja: f.querySelector('.cc-caja').value, detObligatorio: f.querySelector('.cc-det').checked,
         valorMoneda: f.querySelector('.cc-mon').value==='USD' ? 'USD' : '$', valor: Number(f.querySelector('.cc-valor').value.replace(/\D/g,'')) || null};
       if(f.dataset.tmp){ const n = lpNuevos.find(x=> x.tmp===f.dataset.tmp); if(n) Object.assign(n, v); }
       else {
         const o = (CONCEPTOS[lpArea]||[]).find(c=> c.id===f.dataset.id); if(!o) return;
-        const igual = v.concepto.trim()===o.concepto && v.tipo===(o.tipo||'ingreso') && v.detObligatorio===!!o.detObligatorio
+        const igual = v.concepto.trim()===o.concepto && v.tipo===(o.tipo||'ingreso') && v.caja===(o.caja||'chica') && v.detObligatorio===!!o.detObligatorio
           && (lpEsProducto(lpArea) || ((v.valor||null)===(o.valor||null) && (!v.valor || v.valorMoneda===(o.valorMoneda||'$'))));
         if(igual) delete lpCambios[o.id]; else lpCambios[o.id] = v;
         f.classList.toggle('sucio', !igual);
@@ -1308,12 +1310,12 @@ async function guardarListaPrecios(){
     cambios.forEach(([id, v])=>{
       const prof = Object.keys(CONCEPTOS).find(p=> (CONCEPTOS[p]||[]).some(c=> c.id===id)) || '';
       const precio = lpEsProducto(prof) ? {} : {valor: v.valor || firebase.firestore.FieldValue.delete(), valorMoneda: v.valor ? v.valorMoneda : firebase.firestore.FieldValue.delete()};
-      lote.update(db.collection('conceptos').doc(id), {concepto: v.concepto.trim(), tipo: v.tipo, detObligatorio: v.detObligatorio || esOtros(v.concepto), ...precio});
+      lote.update(db.collection('conceptos').doc(id), {concepto: v.concepto.trim(), tipo: v.tipo, caja: v.caja||'chica', detObligatorio: v.detObligatorio || esOtros(v.concepto), ...precio});
     });
     nuevos.forEach(n=>{
       const ords = (CONCEPTOS[n.profesional]||[]).filter(c=> !/^(salda deuda|otros)$/i.test(c.concepto.trim())).map(c=> c.orden).filter(o=> o!=null && o < 900);
       const orden = ords.length ? Math.max(...ords) + 0.5 : null;   // si el área ya está ordenada, va al final (antes de Salda deuda / Otros)
-      lote.set(db.collection('conceptos').doc(), {profesional: n.profesional, concepto: mayus(n.concepto.trim()), codigo: '', tipo: n.tipo, detObligatorio: n.detObligatorio || esOtros(n.concepto),
+      lote.set(db.collection('conceptos').doc(), {profesional: n.profesional, concepto: mayus(n.concepto.trim()), codigo: '', tipo: n.tipo, caja: n.caja||'chica', detObligatorio: n.detObligatorio || esOtros(n.concepto),
         ...(orden!=null ? {orden} : {}), ...(n.valor && !lpEsProducto(n.profesional) ? {valor: n.valor, valorMoneda: n.valorMoneda} : {})});
     });
     await lote.commit();

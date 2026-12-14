@@ -755,15 +755,13 @@ let conceptosDisponiblesActual = [];
 // Tipo del movimiento (Ingreso / Egreso): filtra profesionales/áreas y conceptos
 let movTipo = 'ingreso';
 const tipoConcepto = (prof, concepto)=> esEgreso(prof, concepto) ? 'egreso' : 'ingreso';
-// Caja grande: solo los profesionales / áreas con el tilde CG (en Profesionales / áreas).
-// Mientras no haya ninguno tildado, aparecen todos (como antes).
-function profesionalesCG(){ return new Set(profesionalesFullList.filter(p=> p.cg).map(p=> p.nombre)); }
+// Cada concepto dice en qué caja se usa (Lista de precios: Chica / Grande / Ambas; sin dato = chica).
+// Un área aparece en una caja solo si tiene algún concepto de esa caja y del tipo elegido.
+const conceptoEnCaja = c => (c.caja||'chica')==='ambas' || (c.caja||'chica')===(movCaja==='grande' ? 'grande' : 'chica');
 function profesionalesDelTipo(){
-  const cg = movCaja==='grande' ? profesionalesCG() : null;
   return todosLosNombresDeProfesionales().filter(n=>{
-    if(cg && cg.size && !cg.has(n)) return false;
     const cs = CONCEPTOS[n] || [];
-    return cs.length ? cs.some(c=> tipoConcepto(n, c.concepto)===movTipo) : movTipo==='ingreso';
+    return cs.length ? cs.some(c=> tipoConcepto(n, c.concepto)===movTipo && conceptoEnCaja(c)) : (movTipo==='ingreso' && movCaja!=='grande');
   });
 }
 function setMovTipo(t, limpiar){
@@ -814,7 +812,7 @@ function nombrePuedeGuardar(nombre){
 const esConceptoGuardaGrande = c => String(c||'').trim().toLowerCase() === 'guarda en caja grande';
 function actualizarSoloConceptos(){
   const actualConc = modo==='editar' ? selConcepto.value : null;   // productos ocultos (ya no los tenemos): no se ofrecen, salvo el que ya tenía
-  let opts = (CONCEPTOS[selProfesional.value] || []).filter(c=> tipoConcepto(selProfesional.value, c.concepto)===movTipo && (!c.oculto || c.concepto===actualConc));
+  let opts = (CONCEPTOS[selProfesional.value] || []).filter(c=> tipoConcepto(selProfesional.value, c.concepto)===movTipo && (conceptoEnCaja(c) || c.concepto===actualConc) && (!c.oculto || c.concepto===actualConc));
   if(movTipo==='egreso' && !nombrePuedeGuardar(document.getElementById('inpDestinatario').value)){
     const actual = modo==='editar' ? selConcepto.value : null;
     opts = opts.filter(c=> !esConceptoGuardaGrande(c.concepto) || c.concepto===actual);
