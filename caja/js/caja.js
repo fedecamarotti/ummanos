@@ -1259,7 +1259,7 @@ btnGuardarMov.onclick = async ()=>{
     alert("GUARDA EN CAJA GRANDE solo se puede cargar a nombre de Tiara, Oriana, Stephi, Pedro o Fede."); return;
   }
   const conceptoCat = (CONCEPTOS[selProfesional.value]||[]).find(c=> c.concepto===selConcepto.value);
-  if(conceptoCat && conceptoCat.detObligatorio && !document.getElementById('inpNotas').value.trim()){
+  if(((conceptoCat && conceptoCat.detObligatorio) || /^OTROS$/i.test(String(selConcepto.value||'').trim())) && !document.getElementById('inpNotas').value.trim()){
     alert("Detalle obligatorio en este concepto.");
     document.getElementById('inpNotas').focus();
     return;

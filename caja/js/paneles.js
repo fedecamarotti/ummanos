@@ -1021,7 +1021,7 @@ async function crearProfesionalFila(btn){
   btn.disabled = true; btn.textContent = "Creando…";
   try{
     await db.collection('profesionales').add({nombre, telefono, cg});
-    await asegurarSaldaYOtros(nombre);
+    await asegurarOtros(nombre);
     mostrarNuevoProfesional = false;
   }catch(e){
     alert("No se pudo crear: " + e.message);
@@ -1308,12 +1308,12 @@ async function guardarListaPrecios(){
     cambios.forEach(([id, v])=>{
       const prof = Object.keys(CONCEPTOS).find(p=> (CONCEPTOS[p]||[]).some(c=> c.id===id)) || '';
       const precio = lpEsProducto(prof) ? {} : {valor: v.valor || firebase.firestore.FieldValue.delete(), valorMoneda: v.valor ? v.valorMoneda : firebase.firestore.FieldValue.delete()};
-      lote.update(db.collection('conceptos').doc(id), {concepto: v.concepto.trim(), tipo: v.tipo, detObligatorio: v.detObligatorio, ...precio});
+      lote.update(db.collection('conceptos').doc(id), {concepto: v.concepto.trim(), tipo: v.tipo, detObligatorio: v.detObligatorio || esOtros(v.concepto), ...precio});
     });
     nuevos.forEach(n=>{
       const ords = (CONCEPTOS[n.profesional]||[]).filter(c=> !/^(salda deuda|otros)$/i.test(c.concepto.trim())).map(c=> c.orden).filter(o=> o!=null && o < 900);
       const orden = ords.length ? Math.max(...ords) + 0.5 : null;   // si el área ya está ordenada, va al final (antes de Salda deuda / Otros)
-      lote.set(db.collection('conceptos').doc(), {profesional: n.profesional, concepto: mayus(n.concepto.trim()), codigo: '', tipo: n.tipo, detObligatorio: n.detObligatorio,
+      lote.set(db.collection('conceptos').doc(), {profesional: n.profesional, concepto: mayus(n.concepto.trim()), codigo: '', tipo: n.tipo, detObligatorio: n.detObligatorio || esOtros(n.concepto),
         ...(orden!=null ? {orden} : {}), ...(n.valor && !lpEsProducto(n.profesional) ? {valor: n.valor, valorMoneda: n.valorMoneda} : {})});
     });
     await lote.commit();
@@ -1381,13 +1381,14 @@ async function moverConcepto(id, dir){
     renderConceptosBusqueda();
   }catch(e){ alert('No se pudo cambiar el orden: ' + e.message); }
 }
-// Todas las áreas tienen SALDA DEUDA y OTROS, con detalle obligatorio
-async function asegurarSaldaYOtros(prof){
+// Todas las áreas tienen OTROS, con detalle obligatorio (desde 14/12/2026 ya no se agrega SALDA DEUDA:
+// las deudas se saldan marcándolas en el movimiento, que pone solo "Salda deuda del …")
+async function asegurarOtros(prof){
   const l = CONCEPTOS[prof] || [];
-  for(const nom of ['SALDA DEUDA', 'OTROS']){
-    if(!l.some(c=> mayus(c.concepto)===nom)) await db.collection('conceptos').add({profesional: prof, concepto: nom, codigo: '', tipo: 'ingreso', detObligatorio: true, orden: 900 + (nom==='OTROS' ? 1 : 0)});
-  }
+  if(!l.some(c=> mayus(c.concepto)==='OTROS')) await db.collection('conceptos').add({profesional: prof, concepto: 'OTROS', codigo: '', tipo: 'ingreso', detObligatorio: true, orden: 901});
 }
+// OTROS siempre con detalle obligatorio
+const esOtros = c => /^OTROS$/i.test(String(c||'').trim());
 
 function valorConceptoFila(fila){
   const v = Number(fila.querySelector('.cc-valor').value.replace(/\D/g,'')) || 0;
@@ -1407,7 +1408,7 @@ async function crearConceptoFila(btn){
     const vv = valorConceptoFila(fila);
     const ords = (CONCEPTOS[profesional]||[]).filter(c=> !/^(salda deuda|otros)$/i.test(c.concepto.trim())).map(c=> c.orden).filter(o=> o!=null && o < 900);
     const orden = ords.length ? Math.max(...ords) + 0.5 : null;   // si el área ya está ordenada, va al final (antes de Salda deuda / Otros)
-    await db.collection('conceptos').add({profesional, concepto: mayus(concepto), codigo, tipo, detObligatorio, ...(orden!=null ? {orden} : {}), ...(vv.valor && !lpEsProducto(profesional) ? vv : {})});
+    await db.collection('conceptos').add({profesional, concepto: mayus(concepto), codigo, tipo, detObligatorio: detObligatorio || esOtros(concepto), ...(orden!=null ? {orden} : {}), ...(vv.valor && !lpEsProducto(profesional) ? vv : {})});
     mostrarNuevoConcepto = false;
   }catch(e){
     alert("No se pudo crear: " + e.message);
@@ -1436,7 +1437,7 @@ async function guardarConceptoFila(btn){
     if(snap.empty){ throw new Error("No encontré el concepto original en la base."); }
     const vv = valorConceptoFila(fila);
     const precio = lpEsProducto(profesional) ? {} : {valor: vv.valor || firebase.firestore.FieldValue.delete(), valorMoneda: vv.valor ? vv.valorMoneda : firebase.firestore.FieldValue.delete()};
-    await snap.docs[0].ref.update({profesional, concepto, codigo, tipo, detObligatorio, ...precio});
+    await snap.docs[0].ref.update({profesional, concepto, codigo, tipo, detObligatorio: detObligatorio || esOtros(concepto), ...precio});
     fila.dataset.profesionalOriginal = profesional;
     fila.dataset.conceptoOriginal = concepto;
     btn.textContent = "¡Guardado!";
