@@ -720,6 +720,7 @@ async function cargarStockCremasForm(){
 function actualizarIndicaVisible(){
   const ok = movTipo==='ingreso' && esProfCremas(selProfesional.value||'') && ['gel','biohelper','ysonut'].includes(tipoProductoCrema(selProfesional.value||''));   // "Indicó" solo en geles y suplementos (cremas, colágenos y libros no le pagan al profesional)
   document.getElementById('indicaWrap').classList.toggle('col-hidden', !ok);
+  if(typeof alinearProdExtras==='function') alinearProdExtras();
 }
 // "GUARDA EN CAJA GRANDE" solo con estos nombres (las chicas de recepción, Pedro y Fede)
 const GUARDA_GRANDE_NOMBRES = ['TIARA','ORIANA','STEPHANIE','STEPHI','PEDRO','FEDERICO','FEDE'];
@@ -765,33 +766,60 @@ attachAutocomplete(selConcepto, ()=> conceptosDisponiblesActual.map(c=>c.concept
 // Al guardar se crea un movimiento por producto (mismo grupoVenta), así el stock, el costo y las liquidaciones siguen por producto.
 const esProductoReal = c => c && !/^(salda deuda|otros)$/i.test(String(c.concepto||'').trim());
 function prodExtrasPosible(){
-  return movTipo==='ingreso' && modo!=='editar' && esProfCremas(selProfesional.value||'') && !document.querySelector('input[name="saldarDeuda"]:checked');
+  return movTipo==='ingreso' && modo!=='editar' && esProfCremas(selProfesional.value||'') && tipoProductoCrema(selProfesional.value||'')!=='gel'
+    && !document.querySelector('input[name="saldarDeuda"]:checked');
 }
-function limpiarProdExtras(){ document.getElementById('prodExtras').innerHTML = ''; }
+// Cantidad (varios del mismo producto): cremas, colágenos, geles y suplementos (libros no: hay 1 de cada uno)
+const usaCantidad = ()=> movTipo==='ingreso' && esProfCremas(selProfesional.value||'') && tipoProductoCrema(selProfesional.value||'')!=='libro';
+const leerCant = el=> Math.max(1, parseInt(String(el && el.value || '').replace(/\D/g,''), 10) || 1);
+const cantidadMain = ()=> usaCantidad() ? leerCant(document.getElementById('inpCantidad')) : 1;
+document.getElementById('inpCantidad').addEventListener('input', e=>{ e.target.value = e.target.value.replace(/\D/g,'').slice(0,3); sugerirTotalMov(false); });
+document.getElementById('inpCantidad').addEventListener('blur', e=>{ if(!e.target.value) e.target.value = '1'; });
+function limpiarProdExtras(){ document.getElementById('prodExtras').innerHTML = ''; const l = document.querySelector('.concepto-linea'); if(l) l.style.marginRight = ''; }
 function actualizarBtnMasProducto(){
   const box = document.getElementById('prodExtras');
   if(box.dataset.prof && box.dataset.prof !== (selProfesional.value||'')) limpiarProdExtras();   // cambió el área: se sacan los otros productos
   box.dataset.prof = selProfesional.value || '';
   const ok = prodExtrasPosible() && esProductoReal(conceptoCatActual());
   document.getElementById('btnMasProducto').classList.toggle('col-hidden', !ok);
+  const conCant = usaCantidad();
+  document.getElementById('inpCantidad').classList.toggle('col-hidden', !conCant);
+  document.querySelectorAll('#prodExtras .inp-cant').forEach(i=> i.classList.toggle('col-hidden', !conCant));
   if(!prodExtrasPosible()) limpiarProdExtras();
 }
 function conceptosExtra(){
-  return [...document.querySelectorAll('#prodExtras .prod-extra-inp')].map(i=> i.value.trim()).filter(Boolean)
-    .map(n=> (CONCEPTOS[selProfesional.value]||[]).find(c=> c.concepto===n) || {concepto:n, _noExiste:true});
+  return [...document.querySelectorAll('#prodExtras .prod-extra')].map(f=> ({n: f.querySelector('.prod-extra-inp').value.trim(), cant: usaCantidad() ? leerCant(f.querySelector('.inp-cant')) : 1})).filter(x=> x.n)
+    .map(({n, cant})=> ({...((CONCEPTOS[selProfesional.value]||[]).find(c=> c.concepto===n) || {concepto:n, _noExiste:true}), _cant: cant}));
 }
 function agregarProdExtra(){
   const fila = document.createElement('div');
   fila.className = 'prod-extra';
-  fila.innerHTML = '<div class="ac-wrap"><input type="text" class="prod-extra-inp" placeholder="Otro producto…" autocomplete="off"></div><button type="button" class="prod-x" title="Quitar este producto">✕</button>';
+  fila.innerHTML = '<div class="ac-wrap"><input type="text" class="prod-extra-inp" placeholder="Otro producto…" autocomplete="off"></div>'
+    + `<input type="text" inputmode="numeric" class="inp-cant ${usaCantidad() ? '' : 'col-hidden'}" value="1" title="Cantidad" autocomplete="off" data-no-mayus>`
+    + '<button type="button" class="prod-x" title="Quitar este producto">✕</button>';
   document.getElementById('prodExtras').appendChild(fila);
   const inp = fila.querySelector('input');
   attachAutocomplete(inp, ()=> conceptosDisponiblesActual.filter(esProductoReal).map(c=> c.concepto), ()=> sugerirTotalMov(false));
   inp.addEventListener('input', ()=> sugerirTotalMov(false));
-  fila.querySelector('.prod-x').onclick = ()=>{ fila.remove(); sugerirTotalMov(false); };
+  const ic = fila.querySelector('.inp-cant');
+  ic.addEventListener('input', ()=>{ ic.value = ic.value.replace(/\D/g,'').slice(0,3); sugerirTotalMov(false); });
+  ic.addEventListener('blur', ()=>{ if(!ic.value) ic.value = '1'; });
+  fila.querySelector('.prod-x').onclick = ()=>{ fila.remove(); alinearProdExtras(); sugerirTotalMov(false); };
   inp.focus();
 }
-document.getElementById('btnMasProducto').onclick = agregarProdExtra;
+// Los productos agregados van alineados con el concepto de arriba (mismo ancho y la cantidad en la misma columna)
+function alinearProdExtras(){
+  const box = document.getElementById('prodExtras'), filas = box.querySelectorAll('.prod-extra');
+  const linea = document.querySelector('.concepto-linea'), col = document.querySelector('.concepto-col');
+  if(!filas.length){ linea.style.marginRight = ''; return; }
+  const X = 30;   // lugar de la ✕
+  const libre = box.clientWidth - col.offsetWidth;   // lo que ocupa "Indicó" a la derecha (0 si no está)
+  linea.style.marginRight = libre >= X ? '' : X + 'px';
+  const ancho = libre >= X ? col.offsetWidth + X : box.clientWidth;
+  filas.forEach(f=> f.style.width = ancho + 'px');
+}
+window.addEventListener('resize', ()=>{ if(overlay.classList.contains('show')) alinearProdExtras(); });
+document.getElementById('btnMasProducto').onclick = ()=>{ agregarProdExtra(); alinearProdExtras(); };
 selConcepto.addEventListener('input', ()=> actualizarBtnMasProducto());
 
 // Caja: CHICA (la del cierre diario, por defecto) o GRANDE (seguimiento aparte, ver "Caja grande")
@@ -904,6 +932,8 @@ function abrirEdicion(id){
   selProfesional.value = m.prof;
   actualizarConceptosDesdeProfesional();
   selConcepto.value = m.concepto;
+  document.getElementById('inpCantidad').value = String(m.cantidad || 1);
+  actualizarBtnMasProducto();
   actualizarCampoPacienteSegunTipo();
   refreshDeudasPaciente();
 
@@ -972,6 +1002,7 @@ function resetModal(){
   selConcepto.disabled = true;
   conceptosDisponiblesActual = [];
   limpiarProdExtras(); document.getElementById('btnMasProducto').classList.add('col-hidden');
+  document.getElementById('inpCantidad').value = '1'; document.getElementById('inpCantidad').classList.add('col-hidden');
   document.getElementById('inpNotas').value = "";
   inpValor.value = "";
   document.getElementById('selDescMov').value = "";
@@ -1187,9 +1218,9 @@ btnGuardarMov.onclick = async ()=>{
   const cMov = conceptoCatActual();
   const conCot = !egreso && cotCremaActiva();
   if(conCot && !cotCremaNum() && modo!=='editar'){ alert("Poné la cotización del día para cobrar la crema en pesos."); document.getElementById('inpCotCrema').focus(); return; }
-  const datosCot = conCot && cotCremaNum() ? {cotizacionCrema: cotCremaNum(), valorListaUsd: cMov.valor} : null;
+  const datosCot = conCot && cotCremaNum() ? {cotizacionCrema: cotCremaNum(), valorListaUsd: cMov.valor * cantidadMain()} : null;
   const datosDesc = dMov.pct
-    ? {descuentoPct: dMov.pct, descuentoLbl: dMov.lbl, ...(cMov && cMov.valor && (cMov.valorMoneda||'$')===monedaSel ? {valorLista: cMov.valor} : {})}
+    ? {descuentoPct: dMov.pct, descuentoLbl: dMov.lbl, ...(cMov && cMov.valor && (cMov.valorMoneda||'$')===monedaSel ? {valorLista: cMov.valor * cantidadMain()} : {})}
     : null;
 
   let pagos = leerPagosForm();
@@ -1298,30 +1329,35 @@ btnGuardarMov.onclick = async ()=>{
   const codigo = CODIGO_POR_CONCEPTO[selProfesional.value+"||"+selConcepto.value] || "";
   const pendienteDeuda = tieneDeudaPendiente(pagos);
 
+  // Un solo producto con cantidad: que haya stock suficiente
+  if(modo!=='editar' && !egreso && usaCantidad() && !conceptosExtra().length && cantidadMain() > 1 && stockFormListo && esProductoReal(cMov)){
+    const k = claveConceptoCrema(selProfesional.value, cMov), hay = stockProducto(k) || 0;
+    if(hay < cantidadMain()){ alert(`No hay stock suficiente de ${cMov.concepto} (quedan ${hay}).`); return; }
+  }
   // Varios productos: se reparte el total (y los pagos) por producto según su precio y se guarda un movimiento por cada uno
   let prodsMulti = null;
   if(modo!=='editar' && !partes && !egreso && !deudasASaldar.length && conceptosExtra().length && esProfCremas(selProfesional.value||'')){
     const extras = conceptosExtra();
     if(extras.some(x=> x._noExiste || !esProductoReal(x) || !conceptosDisponiblesActual.some(c=> c.concepto===x.concepto))){ alert('Revisá los productos agregados: tienen que ser de la lista de esta área y con stock.'); return; }
-    const cats = [cMov, ...extras];
+    const cats = [{...cMov, _cant: cantidadMain()}, ...extras];
     if(!esProductoReal(cMov)){ alert('El primer concepto tiene que ser un producto.'); return; }
     // stock: no se puede vender más unidades de las que hay
     if(stockFormListo){
       const cuenta = {};
-      cats.forEach(x=>{ const k = claveConceptoCrema(selProfesional.value, x); cuenta[k] = (cuenta[k]||0) + 1; });
+      cats.forEach(x=>{ const k = claveConceptoCrema(selProfesional.value, x); cuenta[k] = (cuenta[k]||0) + (x._cant||1); });
       const falta = Object.entries(cuenta).find(([k, n])=> (stockProducto(k) || 0) < n);
       if(falta){ alert(`No hay stock suficiente de ${cats.find(x=> claveConceptoCrema(selProfesional.value, x)===falta[0]).concepto} (quedan ${stockProducto(falta[0]) || 0}).`); return; }
     }
     const cot = cotCremaNum();
-    const lista = cats.map(x=> x.valor && x.valorMoneda==='USD' && monedaSel==='$' && cot ? Math.ceil(x.valor * cot / 1000) * 1000 : (x.valor && (x.valorMoneda||'$')===monedaSel ? Number(x.valor) : null));
-    const pesos = lista.every(v=> v) ? lista : cats.map(()=> 1);
+    const lista = cats.map(x=> (x.valor && x.valorMoneda==='USD' && monedaSel==='$' && cot ? Math.ceil(x.valor * cot / 1000) * 1000 : (x.valor && (x.valorMoneda||'$')===monedaSel ? Number(x.valor) : null)));
+    const pesos = lista.every(v=> v) ? lista.map((v, i)=> v * (cats[i]._cant||1)) : cats.map(x=> x._cant||1);
     const sumaPesos = pesos.reduce((a,v)=> a+v, 0);
     const dec = monedaSel==='USD' ? 100 : 1;
     let resto = valorNum;
     const valores = pesos.map((w, i)=>{ if(i===pesos.length-1) return Math.round(resto*dec)/dec; const v = Math.round(valorNum * w / sumaPesos * dec)/dec; resto -= v; return v; });
     const rp = repartirPagos(pagos, valores.map(v=> ({valor: v, prof: selProfesional.value})));
-    prodsMulti = cats.map((x, i)=> ({cat: x, valor: valores[i], pagos: rp[i], lista: lista[i]}));
-    if(!await ummConfirm(`Se van a cargar ${cats.length} productos (un renglón por cada uno):\n\n` + prodsMulti.map(p=> `• ${p.cat.concepto}: ${fmtMonto(p.valor, monedaSel)}`).join('\n') + `\n\nTotal: ${fmtMonto(valorNum, monedaSel)}`, {si:'Cargar'})) return;
+    prodsMulti = cats.map((x, i)=> ({cat: x, cant: x._cant||1, valor: valores[i], pagos: rp[i], lista: lista[i]==null ? null : lista[i] * (x._cant||1)}));
+    if(!await ummConfirm(`Se van a cargar ${cats.length} productos (un renglón por cada uno):\n\n` + prodsMulti.map(p=> `• ${p.cat.concepto}${p.cant>1 ? ' x' + p.cant : ''}: ${fmtMonto(p.valor, monedaSel)}`).join('\n') + `\n\nTotal: ${fmtMonto(valorNum, monedaSel)}`, {si:'Cargar'})) return;
   }
   let nuevoMovId = null;
   if(modo==='editar'){
@@ -1347,6 +1383,7 @@ btnGuardarMov.onclick = async ()=>{
       ...(datosDesc || {descuentoPct: firebase.firestore.FieldValue.delete(), descuentoLbl: firebase.firestore.FieldValue.delete(), valorLista: firebase.firestore.FieldValue.delete()}),
       ...(datosCot || {cotizacionCrema: firebase.firestore.FieldValue.delete(), valorListaUsd: firebase.firestore.FieldValue.delete()}),
     };
+    if(usaCantidad()) cambios.cantidad = cantidadMain();
     if(!document.getElementById('indicaWrap').classList.contains('col-hidden')) cambios.indicaCrema = document.getElementById('selIndica').value || 'PARTICULAR';
     await db.collection('movimientos').doc(editingId).update(cambios);
     nuevoMovId = editingId;
@@ -1389,9 +1426,9 @@ btnGuardarMov.onclick = async ()=>{
           fechaISO, fechaDisplay, pac: pacValor, prof: selProfesional.value,
           concepto: pm.cat.concepto, codigo: CODIGO_POR_CONCEPTO[selProfesional.value+"||"+pm.cat.concepto] || "", notas: document.getElementById('inpNotas').value,
           moneda: monedaSel, valor: pm.valor, pagos: pp, tieneDeudaPendiente: tieneDeudaPendiente(pp), jornada: movJornada, caja: movCaja,
-          grupoVenta: grupo, grupoVentaTotal: valorNum,
+          grupoVenta: grupo, grupoVentaTotal: valorNum, ...(usaCantidad() ? {cantidad: pm.cant} : {}),
           ...(dMov.pct ? {descuentoPct: dMov.pct, descuentoLbl: dMov.lbl, ...(pm.lista!=null ? {valorLista: pm.lista} : {})} : {}),
-          ...(datosCot ? {cotizacionCrema: datosCot.cotizacionCrema, valorListaUsd: pm.cat.valor} : {}),
+          ...(datosCot ? {cotizacionCrema: datosCot.cotizacionCrema, valorListaUsd: pm.cat.valor * pm.cant} : {}),
           ...indica,
           creadoPor: currentUser.nombre, creadoEn: firebase.firestore.FieldValue.serverTimestamp(),
           cajaId: cajaActual ? cajaActual.id : 'SIN_CAJA',
@@ -1404,6 +1441,7 @@ btnGuardarMov.onclick = async ()=>{
       fechaISO, fechaDisplay, pac: pacValor, prof: selProfesional.value,
       concepto: selConcepto.value, codigo, notas: document.getElementById('inpNotas').value,
       moneda: monedaSel, valor: valorNum, pagos, tieneDeudaPendiente: pendienteDeuda, jornada: movJornada, caja: movCaja,
+      ...(usaCantidad() && esProductoReal(cMov) ? {cantidad: cantidadMain()} : {}),
       ...(datosDesc || {}),
       ...(datosCot || {}),
       ...(!document.getElementById('indicaWrap').classList.contains('col-hidden') ? {indicaCrema: document.getElementById('selIndica').value || 'PARTICULAR'} : {}),
@@ -1718,19 +1756,21 @@ function sugerirTotalMov(cambioConcepto){
   const c = egreso ? null : conceptoCatActual();
   // Varios productos: el total sugerido es la suma de los precios
   const extras = egreso || !c ? [] : conceptosExtra().filter(x=> !x._noExiste);
-  if(extras.length){
-    const cats = [c, ...extras];
+  const cMain = egreso || !c ? 1 : cantidadMain();
+  if(extras.length || cMain > 1){
+    const cats = [{...c, _cant: cMain}, ...extras];
+    const q = x=> x._cant || 1;
     const todosUsd = esCremaProf(selProfesional.value) && cats.every(x=> x.valor && x.valorMoneda==='USD');
     const wrapCot = document.getElementById('cotCremaWrap');
     wrapCot.classList.toggle('col-hidden', !(todosUsd && monedaSel==='$'));
     let suma = null;
     if(todosUsd && monedaSel==='$'){
-      const usd = cats.reduce((a,x)=> a + Number(x.valor), 0), cot = cotCremaNum(), eq = document.getElementById('cotCremaEq');
+      const usd = cats.reduce((a,x)=> a + Number(x.valor) * q(x), 0), cot = cotCremaNum(), eq = document.getElementById('cotCremaEq');
       document.getElementById('cotCremaUsd').textContent = `USD ${usd.toLocaleString('es-AR')}`;
-      if(cot){ suma = cats.reduce((a,x)=> a + Math.ceil(x.valor * cot / 1000) * 1000, 0); eq.innerHTML = `= <b>$${suma.toLocaleString('es-AR')}</b>`; }
+      if(cot){ suma = cats.reduce((a,x)=> a + Math.ceil(x.valor * cot / 1000) * 1000 * q(x), 0); eq.innerHTML = `= <b>$${suma.toLocaleString('es-AR')}</b>`; }
       else eq.textContent = 'Cargá la cotización';
     } else if(cats.every(x=> x.valor && (x.valorMoneda||'$')===monedaSel)){
-      suma = cats.reduce((a,x)=> a + Number(x.valor), 0);
+      suma = cats.reduce((a,x)=> a + Number(x.valor) * q(x), 0);
     }
     if(suma!=null){ inp.placeholder = Number(totalConDescuento(suma, descMovSel().pct, monedaSel)).toLocaleString('es-AR'); inp.classList.add('con-sugerido'); }
     else { inp.placeholder = '0'; inp.classList.remove('con-sugerido'); }

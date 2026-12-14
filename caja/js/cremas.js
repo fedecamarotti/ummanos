@@ -96,6 +96,8 @@ function precioCremaAl(clave, fechaISO){
   const vacio = v=> v==null || v==='';
   return {...vig, costo: vacio(vig.costo) ? p.costo : vig.costo, venta: vacio(vig.venta) ? p.venta : vig.venta};
 }
+// Unidades de una venta (campo cantidad; las viejas son de 1)
+const cantMov = m=> Math.max(1, parseInt(m && m.cantidad, 10) || 1);
 function calcularCrema(m){
   const ex = cremasExtra[m.id] || {};
   const prod = precioCremaAl(claveProducto(m), m.fechaISO);
@@ -108,14 +110,15 @@ function calcularCrema(m){
   const colageno = esColageno(m.prof);
   const bon = ex.pagado==='bon';
   // Costo sugerido en pesos: cremas = costo USD × cotización; colágenos y geles = el costo de Stock
-  const costoSug = colageno ? (costo!=null ? Math.round(costo) : null) : (cot && costo!=null ? Math.round(costo * cot) : null);
+  const costoSug = (colageno ? (costo!=null ? Math.round(costo) : null) : (cot && costo!=null ? Math.round(costo * cot) : null));
+  const costoSugTot = costoSug==null ? null : costoSug * cantMov(m);   // costo por unidad × cantidad
   const tieneCostoArs = ex.costoArs!=null && ex.costoArs!=='';
-  const aPagar = bon ? 0 : (tieneCostoArs ? Number(ex.costoArs) : costoSug);
-  const costoEditado = !bon && tieneCostoArs && Number(ex.costoArs)!==costoSug;
+  const aPagar = bon ? 0 : (tieneCostoArs ? Number(ex.costoArs) : costoSugTot);
+  const costoEditado = !bon && tieneCostoArs && Number(ex.costoArs)!==costoSugTot;
   const sinProf = ['crema','colageno'].includes(tipoProductoCrema(m.prof));   // cremas y colágenos: no se le paga nada al profesional (todo el margen es de Ummana)
   const prof = aPagar==null ? null : (bon || sinProf || indica===PARTICULAR ? 0 : Math.round((pago - aPagar) / 2));
   const ummana = aPagar==null ? null : pago - aPagar - prof;
-  return { pago, pagoEditado, indica, cot, colageno, bon, pagado: ['si','bon'].includes(ex.pagado) ? ex.pagado : 'no', venta: !colageno && prod.venta!=null && prod.venta!=='' ? Number(prod.venta) : null, costo, costoSug, costoEditado, aPagar, prof, ummana };
+  return { pago, pagoEditado, indica, cot, colageno, bon, pagado: ['si','bon'].includes(ex.pagado) ? ex.pagado : 'no', venta: !colageno && prod.venta!=null && prod.venta!=='' ? Number(prod.venta) : null, costo, costoSug: costoSugTot, costoEditado, aPagar, prof, ummana };
 }
 // Proveedor de cada tipo de producto (siempre el mismo)
 const PROV_CREMAS = {crema:'GISE', colageno:'FLAVIA', gel:'GABRIELA'};
@@ -291,7 +294,7 @@ function renderCremasMovs(){
       fecha: `<td>${isoToDisplay(m.fechaISO)}</td>`,
       pac: `<td class="left">${m.pac||''}</td>`,
       conc: `<td class="concepto">${m.concepto||''}${sinStock ? ' <span class="c-aviso" title="Este producto no tiene precios en Stock">sin precio</span>' : ''}</td>`,
-      cant: `<td class="c-cant">-1</td>`,
+      cant: `<td class="c-cant">-${cantMov(m)}</td>`,
       stock: celdaStock(m.id),
       indica: `<td><select class="c-indica" data-id="${m.id}">${opts}</select></td>`,
       usd: `<td class="monto">${c.venta==null ? '<span class="pend">—</span>' : fmtUsd(c.venta)}</td>`,
@@ -728,7 +731,7 @@ function stockProducto(clave){
   const conConteo = c[clave]!=null && c[clave]!=='';
   if(!conConteo && !tieneIngresos(clave)) return null;
   const desde = conConteo ? (cremasInicial.fecha || '0000-00-00') : '0000-00-00';
-  const vendidos = (cremasVentas||[]).filter(m=> claveProducto(m)===clave && m.fechaISO>=desde && !esSaldaDeudaCrema(m) && !esGastoMov(m)).length;
+  const vendidos = (cremasVentas||[]).filter(m=> claveProducto(m)===clave && m.fechaISO>=desde && !esSaldaDeudaCrema(m) && !esGastoMov(m)).reduce((s,m)=> s + cantMov(m), 0);
   const ajuste = (cremasAjustes||[]).filter(a=> a.clave===clave && a.fechaISO>=desde).reduce((t,a)=> t + (a.tipo==='retiro' ? -Number(a.cant) : Number(a.cant)), 0);
   const compras = lineasCompras().filter(l=> l.clave===clave && l.fechaISO>=desde).reduce((t,l)=> t + (Number(l.cant)||0), 0);
   return (conConteo ? Number(c[clave]) : 0) - vendidos + ajuste + compras;
@@ -1071,11 +1074,13 @@ function recuperoComprasSup(){
     .forEach(c=> c.items.forEach(i=> (lotes[i.clave] = lotes[i.clave] || []).push(i)));
   ventas.forEach(m=>{
     const lista = lotes[claveProducto(m)] || [];
-    const lote = lista.find(i=> i.usadas < i.cant) || null;
-    if(!lote) return;
-    const c = calcularCrema(m);
-    const aporte = c.pago - (c.prof||0);
-    lote.usadas++; lote.rec += aporte; lote.aportes.push({fecha: m.fechaISO, monto: aporte});
+    const c = calcularCrema(m), q = cantMov(m);
+    const aporte = (c.pago - (c.prof||0)) / q;   // por unidad
+    for(let u=0; u<q; u++){
+      const lote = lista.find(i=> i.usadas < i.cant) || null;
+      if(!lote) return;
+      lote.usadas++; lote.rec += aporte; lote.aportes.push({fecha: m.fechaISO, monto: aporte});
+    }
   });
   const fechaRecDe = (inv, aportes)=>{ let acc = 0, f = null; aportes.slice().sort((a,b)=> a.fecha < b.fecha ? -1 : 1).some(a=>{ acc += a.monto; if(inv > 0 && acc >= inv - 0.5){ f = a.fecha; return true; } return false; }); return f; };
   return compras.map(c=>{
@@ -1153,7 +1158,7 @@ function renderInformeProductos(){
     const costoListo = (prepago || cInfTipo==='gel' || pagos[m.id]) && c.aPagar!=null;   // geles: se pagan por la liquidación de Gaby   // cremas/colágenos/geles: el costo se sabe al pagarle al proveedor
     const k = claveProducto(m);
     const r = porProd[k] = porProd[k] || {nombre: m.concepto || k, n:0, pago:0, ins:0, prof:0, umm:0, pend:0};
-    r.n++; r.pago += c.pago; tPago += c.pago;
+    r.n += cantMov(m); r.pago += c.pago; tPago += c.pago;
     if(costoListo){ conCosto++; r.ins += c.aPagar; r.prof += c.prof||0; r.umm += c.ummana||0; tIns += c.aPagar; tProf += c.prof||0; tUmm += c.ummana||0; }
     else { r.pend++; sinPagar++; }
   });

@@ -941,7 +941,7 @@ function renderTabla(){
       <td>${m.fechaDisplay}</td>
       <td class="left">${esPac ? `<span class="pac-link" data-pac="${escHtml(m.pac)}" title="Ver ficha del paciente">${m.pac}</span>` : m.pac}</td>
       <td${esViejoCatalogo(m,'prof') ? ' class="mig-viejo"' : ''}>${m.prof}</td>
-      <td class="concepto${esViejoCatalogo(m,'concepto') ? ' mig-viejo' : ''}">${m.concepto}</td>
+      <td class="concepto${esViejoCatalogo(m,'concepto') ? ' mig-viejo' : ''}">${m.concepto}${Number(m.cantidad) > 1 ? ` <b>x${m.cantidad}</b>` : ''}</td>
       <td class="notas" title="${(m.notas||"").replace(/"/g,'&quot;')}${m.jornada?' (JORNADA)':''}">${m.notas||""}${m.jornada ? `${m.notas ? ' ' : ''}<i class="tag-jornada">(JORNADA)</i>` : ''}${esCajaGrande(m) ? '<i class="tag-grande">CAJA GRANDE</i>' : ''}${tagAut(m)}</td>
       <td class="total ${m.valor==0 ? '' : (esGasto?'egreso':'ingreso')}">${fmtTotal(m)}</td>
       <td class="badges-cell">${medioBadgesHTML(m)}</td>
@@ -987,7 +987,7 @@ function renderMovCel(){
             + (m.jornada ? '<span class="badge mc-desc">JORNADA</span>' : '');
           return `<div class="mc-card${m.pendienteAut ? ' mov-pend' : (m.rechazadoAut ? ' mov-rech' : '')}">
             <div class="mc-top"><div class="mc-txt"><div class="mc-pac">${esPac ? `<span class="pac-link" data-pac="${escHtml(m.pac)}">${escHtml(m.pac||'')}</span>` : escHtml(m.pac||'')}</div>
-              <div class="mc-con">${escHtml(m.concepto||'')}</div><div class="mc-pro">${escHtml(m.prof||'')}${m.notas ? ' · ' + escHtml(m.notas) : ''}</div>${tagAut(m)}</div>
+              <div class="mc-con">${escHtml(m.concepto||'')}${Number(m.cantidad) > 1 ? ` x${m.cantidad}` : ''}</div><div class="mc-pro">${escHtml(m.prof||'')}${m.notas ? ' · ' + escHtml(m.notas) : ''}</div>${tagAut(m)}</div>
               <div class="mc-monto ${m.valor==0 ? '' : (egr ? 'egreso' : 'ingreso')}">${egr ? '−' : '+'}${fmtTotal(m)}</div></div>
             <div class="mc-pie"><div class="mc-tags">${tags}</div>${m.migrado ? '' : `<button class="mc-lapiz" title="Editar" onclick="abrirEdicion('${m.id}')">${ico('lapiz')}</button>`}</div>
           </div>`;

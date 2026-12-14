@@ -174,7 +174,7 @@ function lqItemsAuto(liq){
     ventas.filter(m=> tipo(m)==='libro' && m.moneda!=='USD').forEach(m=> items.push({c: `VENTA LIBRO (${lqTituloCorto(m.concepto)})`, imp: Math.round((Number(m.valor)||0) * 0.9), cat:'libro', auto:'libro', libroId: m.id}));
   if(persona===LQ_GELES_PERSONA){
     const porCosto = {};
-    ventas.filter(m=> tipo(m)==='gel').forEach(m=>{ const c = calcularCrema(m); if(c.bon || !c.aPagar) return; porCosto[c.aPagar] = (porCosto[c.aPagar]||0) + 1; });
+    ventas.filter(m=> tipo(m)==='gel').forEach(m=>{ const c = calcularCrema(m), q = cantMov(m); if(c.bon || !c.aPagar) return; const u = Math.round(c.aPagar / q); porCosto[u] = (porCosto[u]||0) + q; });
     Object.entries(porCosto).sort((a,b)=> a[0]-b[0]).forEach(([costo, n])=> items.push({c:'VENTA GELES COSTO', veces: n, val: Number(costo), auto:'gelesCosto'}));
   }
   const pct = (t, txt, key)=>{

@@ -2518,7 +2518,7 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 /* Varios productos en un movimiento (cremas, colágenos, geles, suplementos, libros) */
 .btn-mas-prod{margin-top:6px;border:1px dashed var(--border);background:transparent;color:var(--accent,#6f7f5e);font-size:11.5px;font-weight:600;border-radius:8px;padding:4px 10px;cursor:pointer;}
 .btn-mas-prod:hover{background:#f6f1e3;}
-.prod-extra{display:flex;gap:6px;align-items:center;margin-top:6px;}
+.prod-extra{display:flex;gap:8px;align-items:center;margin-top:8px;}
 .prod-extra .ac-wrap{flex:1;}
 .prod-extra .prod-x{border:none;background:none;color:#c62828;opacity:.6;cursor:pointer;font-size:13px;padding:0 4px;}
 .prod-extra .prod-x:hover{opacity:1;}
@@ -2539,3 +2539,13 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .ag-bloque.ancho .ag-salas{line-height:10px;}
 .ag-bloque.ancho .ag-salas span{font-size:8px;}
 .ag-turno.bajo{top:calc(var(--t)*var(--hf) + var(--bt,0)*var(--band) + 11px);height:calc(var(--h)*var(--hf) + var(--bh,0)*var(--band) - 12px);}
+
+.concepto-linea{display:flex;gap:8px;align-items:center;}
+.concepto-linea .ac-wrap{flex:1;min-width:0;}
+.inp-cant{width:58px !important;flex:none;text-align:center;}
+.inp-cant::before{content:'';}
+#prodExtras{margin-top:2px;}
+#prodExtras .prod-extra .ac-wrap{flex:1;min-width:0;}
+#btnMasProducto{margin-top:8px;}
+.lbl-cant{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
+.prod-extra .prod-x{width:22px;padding:0 !important;flex:none;}
