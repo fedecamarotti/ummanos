@@ -2601,3 +2601,10 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .ga-ficha{grid-area:estado;display:flex;align-items:flex-end;justify-content:flex-end;}
 .agt-ficha{padding:6px 18px;font-size:13px;}
 @media (max-width:760px){ .ga-ficha{grid-area:fecha;} }
+
+/* barra de la agenda (14/12/2026): Semana/Mes y + Bloque con el mismo estilo que Calendario/Ocupación; sin + Turno ni + Bloqueo */
+body.fede-nav-on #agVistas .s-tab, body.fede-nav-on .ag-tabs-bloque .s-tab{padding:5px 12px;font-size:11px;}
+body.fede-nav-on #agVistas, body.fede-nav-on .ag-tabs-bloque{padding:2px;border-radius:9px;}
+#agVistas .s-tab{padding:7px 15px;font-size:12px;}
+body.fede-nav-on #agVistas .s-tab{padding:5px 12px;font-size:11px;}
+@media (max-width:760px){ #agVistas .s-tab, body.fede-nav-on #agVistas .s-tab{padding:5px 8px;font-size:11px;} }

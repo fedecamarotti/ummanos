@@ -186,7 +186,7 @@ function agMostrar(){
   document.getElementById('agAcciones').classList.toggle('invisible', agSub!=='agenda');
   document.getElementById('agHoy').textContent = agSub==='agenda' ? 'Hoy' : 'Este mes';
   document.getElementById('agVistas').classList.toggle('col-hidden', agSub!=='agenda');
-  document.querySelectorAll('#agVistas [data-v]').forEach(b=> b.classList.toggle('on', b.dataset.v===agVista));
+  document.querySelectorAll('#agVistas [data-v]').forEach(b=> b.classList.toggle('active', b.dataset.v===agVista));
   agRender();
 }
 
