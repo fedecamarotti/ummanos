@@ -244,6 +244,14 @@ function agLanes(lista){
   return lista;
 }
 
+// Los bloqueos van de fondo, a todo el ancho de la columna; los turnos se reparten entre ellos solos
+// y quedan por encima (ej. Gabriela bloquea su día y otra profesional usa ese horario)
+function agLanesConBloqueos(lista){
+  const bq = agLanes(lista.filter(t=> agEsBloqueo(t)));
+  const tu = agLanes(lista.filter(t=> !agEsBloqueo(t)));
+  return [...bq, ...tu];
+}
+
 // ¿la serie cae en ese día?
 function agOcurre(t, iso){
   if(!t.recurrente) return t.fechaISO===iso;
@@ -351,7 +359,7 @@ function agRenderCal(){
         ancho.forEach(t=> t._ancho = true);
         lista = [...agDelDia(iso,'C1').filter(t=> !enAncho(t)), ...ancho];
       } else lista = agDelDia(iso, c).filter(t=> !enAncho(t));
-      const turnos = [...agLanes(lista.filter(t=> !t._ancho && agVisible(t.prof))), ...agCarrilesSala(lista.filter(t=> t._ancho && agVisible(t.prof)))].map(t=>{
+      const turnos = [...agLanesConBloqueos(lista.filter(t=> !t._ancho && agVisible(t.prof))), ...agCarrilesSala(lista.filter(t=> t._ancho && agVisible(t.prof)))].map(t=>{
         const a = agMin(t.desde), b = agMin(t.hasta);
         const k = agPintados.push(t) - 1;
         const top = (a-AG_INI*60)/AG_SLOT, h = Math.max(b-a, 15)/AG_SLOT;
@@ -488,9 +496,14 @@ function agEmpezarArrastre(e, col, filas){
     if(!delta){ el.style.setProperty('--t', t0); return; }
     const desde = agHHMM(a0 + delta*AG_SLOT), hasta = agHHMM(a0 + delta*AG_SLOT + dur);
     const consuls = t.consul==='ambos' ? ['C1','C2'] : [t.consul];
-    // en sueroterapia (bloque de los dos consultorios) puede haber varios turnos a la vez: solo frena un bloqueo
-    const pisa = consuls.some(c=> agDelDia(t.fechaISO, c).some(o=> o.id!==t.id && (!t._ancho || agEsBloqueo(o)) && agMin(o.desde) < agMin(hasta) && agMin(desde) < agMin(o.hasta)));
-    if(pisa){ el.style.setProperty('--t', t0); await ummAviso('En este horario se sobrepone con otro turno/bloqueo'); return; }
+    // Un turno puede ir encima de un bloqueo (pide confirmación); lo que no se puede es pisar otro turno
+    // (en sueroterapia, bloque de los dos consultorios, puede haber varios turnos a la vez). Un bloqueo no pisa otro bloqueo.
+    const esBq = agEsBloqueo(t);
+    const otros = consuls.flatMap(c=> agDelDia(t.fechaISO, c)).filter(o=> o.id!==t.id && agMin(o.desde) < agMin(hasta) && agMin(desde) < agMin(o.hasta));
+    const choca = otros.some(o=> esBq ? agEsBloqueo(o) : (!agEsBloqueo(o) && !t._ancho));
+    if(choca){ el.style.setProperty('--t', t0); await ummAviso(esBq ? 'En este horario se sobrepone con otro bloqueo' : 'En este horario se sobrepone con otro turno'); return; }
+    const bloqs = esBq ? [] : otros.filter(o=> agEsBloqueo(o));
+    if(bloqs.length && !await ummConfirm(`Ese horario está bloqueado (${bloqs.map(o=> o.detalle||'bloqueo').join(', ')}). ¿Mover igual?`, {si:'Mover igual', no:'Volver'})){ el.style.setProperty('--t', t0); return; }
     try{
       await db.collection('agendaTurnos').doc(t.id).update({desde, hasta, modificadoPor: currentUser.nombre, modificadoEn: firebase.firestore.FieldValue.serverTimestamp()});
       const loc = agTurnos.find(x=> x.id===t.id); if(loc){ loc.desde = desde; loc.hasta = hasta; }

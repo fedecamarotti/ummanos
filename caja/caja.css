@@ -2553,3 +2553,6 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 /* Profesionales / áreas: tilde CG (aparece en Caja grande) */
 .fila-editable .pf-cg{display:flex;align-items:center;gap:4px;flex:0 0 auto;font-size:12px;font-weight:600;color:#5c6b4e;cursor:pointer;user-select:none;white-space:nowrap;margin:0;}
 .fila-editable .pf-cg input{width:16px;height:16px;margin:0;accent-color:#6f7f5e;cursor:pointer;}
+
+/* Agenda: los bloqueos siempre detrás de los turnos (un turno cargado en un horario bloqueado queda encima) */
+.ag-turno.ag-bloqueo, .ag-turno.ag-bloqueo:hover{z-index:1;}
