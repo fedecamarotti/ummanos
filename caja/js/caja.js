@@ -740,7 +740,7 @@ function claveConceptoCrema(prof, c){ return mayus((c.codigo||'').trim()) || may
 async function cargarStockCremasForm(){
   stockFormListo = false;
   try{
-    if(esFede()) suscribirCremas();
+    if(esFedeOPedro()) suscribirCremas();
     else {
       const [si, aj] = await Promise.all([db.collection('cremas').doc('_stockInicial').get(), db.collection('cremas').doc('_ajustes').get()]);
       cremasInicial = {fecha:'', cantidades:{}, ...(si.exists ? si.data() : {})};

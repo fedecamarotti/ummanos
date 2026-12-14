@@ -1,5 +1,5 @@
 /* =====================================================================
-   AGENDA (por ahora solo Fede)
+   AGENDA (Fede y Pedro)
    - Agenda: semana L–V (PC, 10 columnas C1|C2) o un día (celular)
    - Ocupación: mapa de los bloques fijos de cada profesional (Semana 1–4)
    Regla de semana: cada día se cuenta por su ocurrencia en el mes

@@ -521,6 +521,8 @@ function suerosLimitado(){ return !esAdminSueros() && seccionesUsuario().include
 // Dra. Victoria Barbieri: secciones ["victoria"] → solo ve su botón (Pedidos secretaría, Cobros, Pacientes/alumnos)
 function esVictoria(){ return !!currentUser && currentUser.rol !== 'admin' && seccionesUsuario().includes('victoria'); }
 // Liquidaciones: Fede y Pedro
+// Agenda y Productos: Fede y Pedro (igual que Liquidaciones)
+function esFedeOPedro(){ return puedeVerLiq(); }
 function puedeVerLiq(){ return esFede() || (!!currentUser && currentUser.rol==='admin' && /\bpedro\b/i.test((currentUser.nombre||'').trim())); }
 function puedeVerVictoria(){ return esFede() || esVictoria(); }
 function aplicarRolUI(){
@@ -541,12 +543,12 @@ function aplicarRolUI(){
   document.getElementById('btnProveedoresPanel').classList.toggle('col-hidden', !esAdmin);
   document.getElementById('btnVistaMovimientos').classList.toggle('col-hidden', !esAdminSueros());
   document.getElementById('btnSueros').classList.toggle('col-hidden', !esAdminSueros());
-  document.getElementById('btnCremas').classList.toggle('col-hidden', !esFede());
+  document.getElementById('btnCremas').classList.toggle('col-hidden', !esFedeOPedro());
   document.getElementById('btnConta').classList.toggle('col-hidden', !esFede());
   document.getElementById('sBtnPacientes').classList.toggle('col-hidden', !esAdminSueros());
   // Fila de secciones arriba y los botones de cada sección debajo (cada uno ve solo lo que tiene acceso)
   const tabs = document.getElementById('fedeTabs');
-  const verTab = {agenda:esFede(), movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFede(), informes:esAdmin, conta:puedeVerVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
+  const verTab = {agenda:esFedeOPedro(), movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFedeOPedro(), informes:esAdmin, conta:puedeVerVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
   tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !verTab[b.dataset.ir]));
   tabs.classList.toggle('una-sola', Object.values(verTab).filter(Boolean).length===1);
   tabs.classList.remove('col-hidden');

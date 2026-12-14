@@ -47,7 +47,7 @@ function cEsMesTabla(){ return mesCremas.year===mesActual.year && mesCremas.mont
 function claveProducto(m){ return mayus((m.codigo||'').trim()) || mayus((m.concepto||'').trim()); }
 
 function suscribirCremas(){
-  if(unsubCremas || !esFede()) return;
+  if(unsubCremas || !esFedeOPedro()) return;
   unsubCremas = db.collection('cremas').onSnapshot(snap=>{
     cremasExtra = {}; cremasStock = {}; cremasInicial = {fecha:'', cantidades:{}};
     snap.docs.forEach(d=>{
@@ -438,7 +438,7 @@ function productosParaAjuste(){
   return productosCremas().filter(p=> cTab==='stock' || cTab==='informes' || tipoProductoCrema(p.prof)===cTab);
 }
 document.getElementById('cBtnAjuste').onclick = ()=>{
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   setCaTipo('ingreso');
   document.getElementById('caFecha').value = hoyISO();
   document.getElementById('caCant').value = '1';
@@ -452,7 +452,7 @@ document.getElementById('closeCAjuste').onclick = cerrarCAjuste;
 document.getElementById('caCancelar').onclick = cerrarCAjuste;
 document.getElementById('caCant').addEventListener('input', e=> e.target.value = e.target.value.replace(/\D/g,''));
 document.getElementById('caGuardar').onclick = async ()=>{
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   const fechaISO = document.getElementById('caFecha').value;
   const clave = document.getElementById('caProducto').value;
   const cant = Number(document.getElementById('caCant').value)||0;
@@ -468,7 +468,7 @@ document.getElementById('caGuardar').onclick = async ()=>{
   }catch(e){ alert("No se pudo guardar: " + e.message); }
 };
 async function quitarAjusteCrema(id){
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   const a = cremasAjustes.find(x=> x.id===id);
   if(!a || !await ummConfirm(`¿Eliminar este ${a.tipo==='retiro' ? 'retiro' : 'ingreso'} de ${a.cant}?`)) return;
   const nuevos = cremasAjustes.filter(x=> x.id!==id);
@@ -510,7 +510,7 @@ function resumenLineaPago(){
     : `No hay ventas entre la línea de pago anterior y el ${fechaLarga(fecha)}.`;
 }
 function abrirLineaPago(idEditar){
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   cLineaEdit = idEditar || null;
   const l = idEditar ? cremasPagos.find(x=> x.id===idEditar) : null;
   document.getElementById('clTitulo').textContent = l ? 'Editar línea de pago' : 'Nueva línea de pago';
@@ -524,7 +524,7 @@ const cerrarCLinea = ()=> overlayCLinea.classList.remove('show');
 document.getElementById('closeCLinea').onclick = cerrarCLinea;
 document.getElementById('clCancelar').onclick = cerrarCLinea;
 document.getElementById('clGuardar').onclick = async ()=>{
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   const fechaPago = document.getElementById('clFecha').value;
   if(!fechaPago){ alert("Elegí la fecha de pago."); return; }
   if(cremasPagos.some(l=> l.tipo===cTab && l.fechaPago===fechaPago && l.id!==cLineaEdit)){ alert("Ya hay una línea de pago en esa fecha."); return; }
@@ -538,7 +538,7 @@ document.getElementById('clGuardar').onclick = async ()=>{
   }catch(e){ alert("No se pudo guardar: " + e.message); }
 };
 async function quitarLineaPago(id){
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   const l = cremasPagos.find(x=> x.id===id); if(!l) return;
   const n = Object.values(pagosPorVenta(ventasCremasTodas())).filter(x=> x===l).length;
   if(!await ummConfirm(`¿Eliminar el pago del ${isoToDisplay(l.fechaPago)}${l.proveedor ? ' a ' + l.proveedor : ''} (${n} ${n===1?'venta':'ventas'})?\n\nEsas ventas vuelven a quedar sin pagar (no se borra ninguna venta).`, {si:'Eliminar pago'})) return;
@@ -605,7 +605,7 @@ function cpgRender(){
   });
 }
 document.getElementById('cBtnPagoNuevo').onclick = ()=>{
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   if(esPrepago(cTab)) return abrirCompraSup(cTab);
   document.getElementById('cpgFecha').value = hoyISO();
   document.getElementById('cpgProv').value = PROV_CREMAS[cTab] || 'GISE';
@@ -626,7 +626,7 @@ const cerrarCPago = ()=> overlayCPago.classList.remove('show');
 document.getElementById('closeCPago').onclick = cerrarCPago;
 document.getElementById('cpgCancelar').onclick = cerrarCPago;
 document.getElementById('cpgGuardar').onclick = async ()=>{
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   const fechaPago = document.getElementById('cpgFecha').value;
   const proveedor = document.getElementById('cpgProv').value;
   const tipo = cpgTipo();
@@ -701,7 +701,7 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape') cerrarDetallePago
 document.addEventListener('scroll', e=>{ if(document.getElementById('cPagoDet') && !document.getElementById('cPagoDet').contains(e.target)) cerrarDetallePago(); }, true);
 
 async function guardarExtraCrema(id, datos){
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   cremasExtra[id] = {...(cremasExtra[id]||{}), ...datos};
   renderCremasMovs();
   try{ await db.collection('cremas').doc(id).set(datos, {merge:true}); }
@@ -746,7 +746,7 @@ function stockTxt(clave){
 /* ---- Stock inicial ---- */
 const overlayCStockIni = document.getElementById('overlayCStockIni');
 document.getElementById('cBtnStockIni').onclick = ()=>{
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   document.getElementById('csiFecha').value = cremasInicial.fecha || hoyISO();
   document.getElementById('csiBuscar').value = '';
   const c = cremasInicial.cantidades || {};
@@ -766,7 +766,7 @@ const cerrarCStockIni = ()=> overlayCStockIni.classList.remove('show');
 document.getElementById('closeCStockIni').onclick = cerrarCStockIni;
 document.getElementById('cancelCStockIni').onclick = cerrarCStockIni;
 document.getElementById('guardarCStockIni').onclick = async ()=>{
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   const fecha = document.getElementById('csiFecha').value;
   if(!fecha){ alert("Elegí la fecha del conteo."); return; }
   const cantidades = {};
@@ -790,7 +790,7 @@ function productosCremas(){
     .sort((a,b)=> (a.codigo||a.nombre).localeCompare(b.codigo||b.nombre, 'es', {numeric:true}));
 }
 async function eliminarProductoCrema(clave){
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   const p = productosCremas().find(x=> x.clave===clave);
   if(!await ummConfirm(`¿Eliminar ${p && p.nombre ? p.nombre + ' (' + clave + ')' : clave} del stock de cremas y colágenos?\n\nSe borran su precio y su costo. Los movimientos de la caja no se tocan.`)) return;
   try{
@@ -812,7 +812,7 @@ const OJO_TACHADO = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none"
 document.getElementById('cBtnOcultos').onclick = ()=>{ cVerOcultos = !cVerOcultos; renderCremas(); };
 const conceptosDeProducto = p => (CONCEPTOS[p.prof] || []).filter(c=> claveConceptoCrema(p.prof, c)===p.clave);
 async function toggleOcultoProducto(clave){
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   const p = productosCremas().find(x=> x.clave===clave); if(!p) return;
   const ocultar = !cremasOcultosVista.includes(clave);
   try{
@@ -840,7 +840,7 @@ async function sincronizarConceptoProducto(p, v){
 //  · todo lo que tiene valor en Stock: el concepto queda igual a Stock
 let preciosSincronizados = false;
 async function sincronizarPreciosConceptos(){
-  if(preciosSincronizados || !esFede() || !Object.keys(CONCEPTOS).length) return;
+  if(preciosSincronizados || !esFedeOPedro() || !Object.keys(CONCEPTOS).length) return;
   preciosSincronizados = true;
   try{
     const prods = productosCremas().filter(p=> p.prof);
@@ -1002,7 +1002,7 @@ document.getElementById('closeCCompra').onclick = cerrarCCompra;
 document.getElementById('ccoCancelar').onclick = cerrarCCompra;
 document.getElementById('ccoAgregar').onclick = ()=>{ const f = ccoLinea(); document.getElementById('ccoLineas').appendChild(f); f.querySelector('.cco-prod').focus(); };
 document.getElementById('ccoGuardar').onclick = async ()=>{
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   const fechaISO = document.getElementById('ccoFecha').value;
   const proveedor = mayus(document.getElementById('ccoProv').value.trim());
   const leidas = ccoLeer().filter(l=> l.nombre || l.cant || l.unit);
@@ -1041,7 +1041,7 @@ document.getElementById('ccoGuardar').onclick = async ()=>{
   btn.disabled = false; btn.textContent = 'Guardar compra';
 };
 async function quitarLineaCompra(id){
-  if(!esFede()) return;
+  if(!esFedeOPedro()) return;
   const l = lineasCompras().find(x=> x.id===id); if(!l) return;
   if(!await ummConfirm(`¿Eliminar de la compra del ${isoToDisplay(l.fechaISO)} ${Number(l.cant).toLocaleString('es-AR')} × ${l.nombre}?\n\nSe resta del stock. El costo que quedó en Stock no se toca.`)) return;
   const nuevas = (cremasCompras||[]).map(c=> c.id!==l.compraId ? c : {...c, lineas: c.lineas.filter((_, i)=> i!==l.idx)})

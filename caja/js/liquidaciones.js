@@ -220,7 +220,7 @@ async function lqSuscribirProductos(){
   const profs = Object.keys(CONCEPTOS).filter(n=> esProfCremas(n) && LQ_TIPOS_AUTO.includes(tipoProductoCrema(n)));
   if(!profs.length){ setTimeout(lqSuscribirProductos, 1500); return; }   // todavía no llegó la lista de precios
   // precios, costos e "indica" de las ventas de productos
-  if(esFede()) suscribirCremas();
+  if(esFedeOPedro()) suscribirCremas();
   else if(!lqCremasListo){
     try{
       const snap = await db.collection('cremas').get();
