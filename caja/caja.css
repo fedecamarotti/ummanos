@@ -2588,3 +2588,9 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .ag-b-nom.sig{border-bottom:2px solid #fffdf8;}
 /* texto de la barra desde abajo, y "B1/B2/B3" (14/12/2026) */
 .ag-b-nom{text-align:left;}
+
+/* barra sin bloque: clarita, solo B1/B2/B3 */
+.ag-b-vacia{position:absolute;left:0;width:var(--bar);top:calc(var(--t)*var(--hf));height:calc(var(--h)*var(--hf));
+  writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;padding:4px 0;line-height:var(--bar);
+  font-size:8px;letter-spacing:.3px;color:#c2b597;background:#f5efe2;border-bottom:2px solid #fffdf8;pointer-events:none;z-index:1;}
+.ag-grid.un-dia .ag-b-vacia{font-size:8.5px;}
