@@ -143,7 +143,11 @@ let CODIGO_POR_CONCEPTO = {};    // "SUEROTERAPIA||SUERO BASE..." -> "SUE-01", p
 let TIPO_POR_CONCEPTO = {};      // "SUEROTERAPIA||SUERO BASE..." -> "ingreso" | "egreso" (por defecto: ingreso)
 function esEgreso(prof, concepto){ return prof === 'LIQUIDACIONES PAGO' || TIPO_POR_CONCEPTO[prof+"||"+concepto] === "egreso"; }   // pagos de liquidaciones (Saldado)
 // Movimientos migrados de la planilla vieja: traen su propio tipo (los conceptos viejos no están en el catálogo)
-function esGastoMov(m){ return m && m.migrado ? m.tipo === 'egreso' : esEgreso(m.prof, m.concepto); }
+// Cada movimiento guarda su tipo (ingreso/egreso) desde el 14/12/2026: así, si en la Lista de precios se renombra
+// o se borra un concepto (ej. GASTOS → GASTOS VARIOS, SUELDOS), sus movimientos viejos siguen contando bien.
+// Sin tipo guardado (movimientos de otras pantallas), se mira el catálogo como antes.
+function esGastoMov(m){ return m && (m.tipo==='egreso' || m.tipo==='ingreso') ? m.tipo === 'egreso' : esEgreso(m.prof, m.concepto); }
+function tipoMov(m){ return esGastoMov(m) ? 'egreso' : 'ingreso'; }
 // pendienteAut / rechazadoAut: efectivo de días anteriores esperando que Fede lo autorice (o rechazado): no cuenta en cajas ni informes
 const noMigrado = m => !m.migrado && !m.pendienteAut && !m.rechazadoAut;
 const tagAut = m => m.pendienteAut ? '<i class="tag-aut">ESPERANDO AUTORIZACIÓN</i>' : (m.rechazadoAut ? '<i class="tag-aut rech">RECHAZADO POR FEDE</i>' : '');

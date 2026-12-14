@@ -1007,7 +1007,7 @@ function abrirEdicion(id){
   if(!m && cgDatos.movs){ m = cgDatos.movs.find(x=> x.id===id); if(m) movimientos.push(m); }   // desde Caja grande
   if(!m) return;
   modo = 'editar'; editingId = id;
-  setMovTipo(tipoConcepto(m.prof, m.concepto), false);
+  setMovTipo(tipoMov(m), false);
   modalTitle.textContent = "Editar movimiento";
   btnGuardarMov.textContent = "Guardar cambios";
   btnEliminar.classList.remove('col-hidden');
@@ -1478,7 +1478,7 @@ btnGuardarMov.onclick = async ()=>{
     const cambios = {
       pac: pacValor, prof: selProfesional.value, concepto: selConcepto.value, codigo,
       notas: document.getElementById('inpNotas').value, moneda: monedaSel, valor: valorNum,
-      pagos, tieneDeudaPendiente: pendienteDeudaEd, jornada: movJornada, caja: movCaja,
+      pagos, tieneDeudaPendiente: pendienteDeudaEd, jornada: movJornada, caja: movCaja, tipo: movTipo,
       actualizadoEn: firebase.firestore.FieldValue.serverTimestamp(),
       ...(datosDesc || {descuentoPct: firebase.firestore.FieldValue.delete(), descuentoLbl: firebase.firestore.FieldValue.delete(), valorLista: firebase.firestore.FieldValue.delete()}),
       ...(datosCot || {cotizacionCrema: firebase.firestore.FieldValue.delete(), valorListaUsd: firebase.firestore.FieldValue.delete()}),
@@ -1510,7 +1510,7 @@ btnGuardarMov.onclick = async ()=>{
         const ref = await db.collection('movimientos').add({
           fechaISO, fechaDisplay, pac: pacValor, prof: x.prof,
           concepto: x.concepto, codigo: CODIGO_POR_CONCEPTO[x.prof+"||"+x.concepto] || "", notas: document.getElementById('inpNotas').value,
-          moneda: x.moneda || monedaSel, valor: x.valor, pagos: x.pagos, tieneDeudaPendiente: false, jornada: movJornada, caja: movCaja,
+          moneda: x.moneda || monedaSel, valor: x.valor, pagos: x.pagos, tieneDeudaPendiente: false, jornada: movJornada, caja: movCaja, tipo: movTipo,
           repartoDeuda: repartoId, ...(x.cotizacion ? {cotizacionSaldo: x.cotizacion, equivalenteSaldo: x.equivalente, equivalenteMoneda: monedaSel} : {}),
           creadoPor: currentUser.nombre, creadoEn: firebase.firestore.FieldValue.serverTimestamp(),
           cajaId: cajaActual ? cajaActual.id : 'SIN_CAJA',
@@ -1526,7 +1526,7 @@ btnGuardarMov.onclick = async ()=>{
         const ref = await db.collection('movimientos').add({
           fechaISO, fechaDisplay, pac: pacValor, prof: selProfesional.value,
           concepto: pm.cat.concepto, codigo: CODIGO_POR_CONCEPTO[selProfesional.value+"||"+pm.cat.concepto] || "", notas: document.getElementById('inpNotas').value,
-          moneda: monedaSel, valor: pm.valor, pagos: pp, tieneDeudaPendiente: tieneDeudaPendiente(pp), jornada: movJornada, caja: movCaja,
+          moneda: monedaSel, valor: pm.valor, pagos: pp, tieneDeudaPendiente: tieneDeudaPendiente(pp), jornada: movJornada, caja: movCaja, tipo: movTipo,
           grupoVenta: grupo, grupoVentaTotal: valorNum, ...(usaCantidad() ? {cantidad: pm.cant} : {}),
           ...(dMov.pct ? {descuentoPct: dMov.pct, descuentoLbl: dMov.lbl, ...(pm.lista!=null ? {valorLista: pm.lista} : {})} : {}),
           ...(datosCot ? {cotizacionCrema: datosCot.cotizacionCrema, valorListaUsd: pm.cat.valor * pm.cant} : {}),
@@ -1541,7 +1541,7 @@ btnGuardarMov.onclick = async ()=>{
     const nuevoRef = await db.collection('movimientos').add({
       fechaISO, fechaDisplay, pac: pacValor, prof: selProfesional.value,
       concepto: selConcepto.value, codigo, notas: document.getElementById('inpNotas').value,
-      moneda: monedaSel, valor: valorNum, pagos, tieneDeudaPendiente: pendienteDeuda, jornada: movJornada, caja: movCaja,
+      moneda: monedaSel, valor: valorNum, pagos, tieneDeudaPendiente: pendienteDeuda, jornada: movJornada, caja: movCaja, tipo: movTipo,
       ...(usaCantidad() && esProductoReal(cMov) ? {cantidad: cantidadMain()} : {}),
       ...(datosDesc || {}),
       ...(datosCot || {}),
