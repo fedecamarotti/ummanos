@@ -729,6 +729,7 @@ function setMovTipo(t, limpiar){
     selProfesional.value = ''; selConcepto.value = '';
     selPaciente.value = ''; document.getElementById('inpDestinatario').value = '';
   }
+  profUnicoEgresoGrande();
   actualizarConceptosDesdeProfesional();
 }
 document.querySelectorAll('#movTipo button').forEach(b=> b.onclick = ()=>{ if(b.dataset.tipo!==movTipo) setMovTipo(b.dataset.tipo, true); });
@@ -865,6 +866,21 @@ let movCaja = 'chica';
 function setMovCaja(c){
   movCaja = c==='grande' ? 'grande' : 'chica';
   document.getElementById('movCajaWrap').classList.toggle('col-hidden', movCaja!=='grande');
+  if(profUnicoEgresoGrande()) actualizarConceptosDesdeProfesional();
+}
+// Caja grande, egreso: si hay un solo profesional / área posible (CAJA DIARIA) se pone solo y no se muestra el casillero
+// (queda Nombre → Concepto). Si un día hay más de uno con CG, el casillero vuelve a aparecer.
+function profUnicoEgresoGrande(){
+  const campo = selProfesional.closest('.field');
+  const ops = (movCaja==='grande' && movTipo==='egreso') ? profesionalesDelTipo() : [];
+  let unico = ops.length===1 ? ops[0] : null;
+  // al editar un egreso viejo con otro profesional / área, se respeta y se muestra el casillero
+  if(unico && modo==='editar' && selProfesional.value && selProfesional.value!==unico) unico = null;
+  campo.classList.toggle('oculto-cg', !!unico);
+  if(!unico) return false;
+  if(selProfesional.value===unico) return false;
+  selProfesional.value = unico;
+  return true;
 }
 
 // Jornada: solo ingresos de profesionales con nombre propio ("APELLIDO, NOMBRE")

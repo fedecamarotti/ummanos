@@ -2556,3 +2556,6 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 
 /* Agenda: los bloqueos siempre detrás de los turnos (un turno cargado en un horario bloqueado queda encima) */
 .ag-turno.ag-bloqueo, .ag-turno.ag-bloqueo:hover{z-index:1;}
+
+/* Caja grande, egreso: profesional / área único (CAJA DIARIA) puesto solo, sin casillero */
+.field.oculto-cg{display:none !important;}
