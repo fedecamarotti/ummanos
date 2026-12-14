@@ -910,13 +910,13 @@ function setMovCaja(c){
   document.getElementById('movCajaWrap').classList.toggle('col-hidden', movCaja!=='grande');
   if(profUnicoEgresoGrande()) actualizarConceptosDesdeProfesional();
 }
-// Caja grande, egreso: si hay un solo profesional / área posible (CAJA DIARIA) se pone solo y no se muestra el casillero
+// Caja grande (ingreso o egreso): si hay un solo profesional / área posible (CAJA DIARIA) se pone solo y no se muestra el casillero
 // (queda Nombre → Concepto). Si un día hay más de uno con CG, el casillero vuelve a aparecer.
 function profUnicoEgresoGrande(){
   const campo = selProfesional.closest('.field');
-  const ops = (movCaja==='grande' && movTipo==='egreso') ? profesionalesDelTipo() : [];
+  const ops = movCaja==='grande' ? profesionalesDelTipo() : [];   // ingresos y egresos de caja grande
   let unico = ops.length===1 ? ops[0] : null;
-  // al editar un egreso viejo con otro profesional / área, se respeta y se muestra el casillero
+  // al editar un movimiento viejo con otro profesional / área, se respeta y se muestra el casillero
   if(unico && modo==='editar' && selProfesional.value && selProfesional.value!==unico) unico = null;
   campo.classList.toggle('oculto-cg', !!unico);
   if(!unico) return false;
