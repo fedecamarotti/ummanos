@@ -2559,3 +2559,30 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 
 /* Caja grande, egreso: profesional / área único (CAJA DIARIA) puesto solo, sin casillero */
 .field.oculto-cg{display:none !important;}
+
+/* barras verticales con el nombre del bloque (opción A, 14/12/2026): sin franjas de título */
+.ag-grid{--band:0px;--bar:14px;}
+.ag-banda, .ag-banda-tit{display:none;}
+.ag-hora-banda{height:0;}
+.ag-b-nom{top:0;bottom:0;left:0;width:var(--bar);max-width:none;height:auto;padding:4px 0;margin:0;border-radius:0;
+  writing-mode:vertical-rl;transform:rotate(180deg);display:flex;align-items:center;justify-content:flex-end;
+  background:color-mix(in srgb, var(--c) 20%, #fffdf8);opacity:1;font-size:8px;line-height:var(--bar);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ag-grid.un-dia .ag-b-nom{font-size:8.5px;}
+.ag-b-nom:hover{background:color-mix(in srgb, var(--c) 32%, #fffdf8);}
+.ag-b-nom:hover::after{content:'';}
+.ag-b-nom .ag-b-num{flex:none;}
+.ag-turno{left:calc(var(--bar) + 2px + (100% - var(--bar) - 4px) * var(--l) / var(--n));width:calc((100% - var(--bar) - 4px) / var(--n) - 1px);}
+.ag-turno.ancho{left:calc(var(--bar) + 2px + (200% - var(--bar) - 3px) * var(--l) / var(--n));width:calc((200% - var(--bar) - 3px) / var(--n) - 1px);}
+.ag-turno.ancho[style*="--x"]{left:calc(var(--bar) + 2px + (200% - var(--bar) - 3px) * var(--x, 0));width:calc((200% - var(--bar) - 3px) * var(--wf, 1) - 3px);}
+.ag-fantasma{left:calc(var(--bar) + 1px);}
+/* sueroterapia: carriles a partir de la barra; títulos de sala grandes y suaves en el medio de cada carril */
+.ag-bloque.ancho.carriles{background-origin:content-box;padding-left:var(--bar);background-repeat:no-repeat;}
+.ag-bloque.ancho .ag-salas{top:0;bottom:0;left:var(--bar);align-items:center;line-height:1;}
+.ag-bloque.ancho .ag-salas span{text-align:center;padding:0;font-size:22px;font-weight:800;opacity:.22;}
+.ag-grid:not(.un-dia) .ag-bloque.ancho .ag-salas{display:grid;}
+.ag-grid:not(.un-dia) .ag-bloque.ancho .ag-salas span{font-size:11px;}
+
+/* la barra se parte en cada corte (8, 12, 16): cada tramo con su "BLOQUE N" */
+.ag-b-nom{display:block;text-align:right;top:calc(var(--bt0,0)*var(--hf));bottom:auto;height:calc(var(--bh0,1)*var(--hf));}
+.ag-b-nom.sig{border-bottom:2px solid #fffdf8;}

@@ -300,6 +300,23 @@ function agAjustarTextos(cont){
 window.addEventListener('resize', ()=>{ const c = document.querySelector('.ag-grid'); if(c) agAjustarTextos(c.parentElement); });
 
 const agNumBloque = (i, nom=true)=> `<span class="ag-b-num">BLOQUE ${i+1}</span>${nom?' - ':''}`;
+// barra vertical del bloque partida por tramo: la primera parte con el nombre, las siguientes solo "BLOQUE N" (mismo profesional)
+function agBarras(b, k, da, dbb, nom){
+  const cortes = [da, ...AG_CORTES.filter(c=> c > da && c < dbb), dbb];
+  const tit = agEtiqueta(b)+' · '+agHoraTxt(b.d)+'–'+agHoraTxt(b.h)+' · tocá para modificar el bloque';
+  return cortes.slice(0, -1).map((a, i)=>{
+    const z = cortes[i+1], n = agBT(a);
+    const txt = (n>=1 ? `<span class="ag-b-num">BLOQUE ${n}</span>${i===0&&nom?' - ':''}` : '') + (i===0 ? agEsc(nom) : '');
+    return `<button type="button" class="ag-b-nom${i?' sig':''}" data-b="${k}" style="--bt0:${(a-da)/AG_SLOT};--bh0:${(z-a)/AG_SLOT}" title="${agEsc(tit)}">${txt}</button>`;
+  }).join('');
+}
+// barra vertical del bloque (14/12/2026): "BLOQUE 1", o "BLOQUE 1 Y 2" si el bloque abarca más de un tramo
+function agNumTramos(da, dbb, nom){
+  const a = agBT(da), z = agBT(dbb - 1);
+  if(a < 1) return '';
+  const txt = a===z ? `BLOQUE ${a}` : (z-a===1 ? `BLOQUE ${a} Y ${z}` : `BLOQUES ${a} A ${z}`);
+  return `<span class="ag-b-num">${txt}</span>${nom?' - ':''}`;
+}
 function agRenderCal(){
   if(agVista==='mes') return agRenderMes();
   const unDia = agVista==='dia' && !agMovil();
@@ -341,7 +358,7 @@ function agRenderCal(){
         // en el corte, si el bloque anterior es del mismo profesional no se repite el nombre (solo la actividad, si cambia)
         const ant = corte ? bVis.filter(x=> x.c!=='ambos' || c==='C1').find(x=> x!==b && agMin(x.d) < da && agMin(x.h) >= da) : null;
         const nomCorte = !corte ? '' : (ant && ant.p===b.p ? (b.e && b.e!==ant.e ? b.e : '') : agEtiqueta(b));
-        return `<div class="ag-bloque${b._src==='dia'?' cambio':''}${b.c==='ambos'?' ancho':''}${b.c==='ambos'&&b.p===AG_SUE?' carriles':''}" style="--t:${top};--h:${h};--bt:${bt};--bh:${bh};--c:${E.c}">${b.c==='ambos'&&b.p===AG_SUE?`<div class="ag-salas">${AG_SALAS.map(x=> `<span style="color:${AG_SALA_COL[x]}">${x}</span>`).join('')}</div>`:''}<button type="button" class="ag-b-nom" data-b="${k}" title="${agEsc(agEtiqueta(b)+' · '+agHoraTxt(b.d)+'–'+agHoraTxt(b.h)+' · tocá para modificar el bloque')}">${corte?agNumBloque(AG_CORTES.indexOf(da), !!nomCorte):''}${agEsc(corte ? nomCorte : agEtiqueta(b))}</button></div>`;
+        return `<div class="ag-bloque${b._src==='dia'?' cambio':''}${b.c==='ambos'?' ancho':''}${b.c==='ambos'&&b.p===AG_SUE?' carriles':''}" style="--t:${top};--h:${h};--bt:${bt};--bh:${bh};--c:${E.c}">${b.c==='ambos'&&b.p===AG_SUE?`<div class="ag-salas">${AG_SALAS.map(x=> `<span style="color:${AG_SALA_COL[x]}">${x}</span>`).join('')}</div>`:''}${agBarras(b, k, da, dbb, corte ? nomCorte : agEtiqueta(b))}</div>`;
       }).join('');
       // franjas de título: "BLOQUE 1/2/3" en cada consultorio; si un bloque viene de antes, lleva su nombre
       const titulos = AG_CORTES.filter(a=> a < AG_FIN*60).map((a, i)=>{
@@ -364,14 +381,14 @@ function agRenderCal(){
         const k = agPintados.push(t) - 1;
         const top = (a-AG_INI*60)/AG_SLOT, h = Math.max(b-a, 15)/AG_SLOT;
         const corto = (b-a) <= 30;
-        const bajo = bVis.some(x=> agMin(x.d)===a && !agEsCorte(a));   // en los cortes el título del bloque va en su franja
+        const bajo = false;   // el título del bloque va en la barra vertical: los turnos nunca bajan   // en los cortes el título del bloque va en su franja
         const bpos = `;--bt:${agBT(a)};--bh:${agBH(a, b)}`;   // empieza junto con el bloque: deja ver el nombre del bloque arriba
         const w = t._ancho ? ' ancho' : '';
         if(agEsBloqueo(t)) return `<div class="ag-turno ag-bloqueo${w}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h}${bpos};--c:${agColor({...t, consul:c})};--l:${t._lane};--n:${t._n}${agPosAncho(t)}" title="${agEsc('Bloqueo · '+t.desde+'–'+t.hasta+' · '+(t.detalle||'')+(t.recurrente?' · '+AG_REPITE[t.repite]:''))}"><span class="ag-t-pac">${t.recurrente?'↻ ':''}${agEsc(t.detalle||'Bloqueo')}${unDia?` <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}`:''}</span>${corto?'':`<span class="ag-t-h">Bloqueo</span>`}</div>`;
         const angosto = t._ancho && (t._n||1) > 1;   // dos turnos en la misma sala: íconos arriba y el nombre abajo
         return `<div class="ag-turno${w}${t.sala&&t._ancho?' con-sala':''}${angosto?' angosto':''}${t.estado==='aconfirmar'?' aconf':''}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h}${bpos};--c:${agColor(t)};--l:${t._lane};--n:${t._n}${agPosAncho(t)}${t.sala?';--sc:'+(AG_SALA_COL[t.sala]||'#999'):''}" title="${agEsc((t.sala?t.sala+' - ':'')+(t.paciente||'(sin nombre)')+' '+t.desde+' hs'+(t.trat?' - '+t.trat:'')+(t.nota?' ('+t.nota+')':'')+'\n'+t.desde+'–'+t.hasta+(t.prof?' · '+t.prof:'')+(t.estado==='aconfirmar'?' · a confirmar':''))}">${angosto?`<div class="ag-t-ics">${agIconos(t, agColor(t))}</div>`:''}${`<span class="ag-t-pac">${angosto?'':agIconos(t, agColor(t))}${agEsc(t.paciente||'(sin nombre)')} <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.trat?' - '+agEsc(t.trat):''}${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}</span>`}</div>`;
       }).join('');
-      return `<div class="ag-col${c==='C2'?' c2':''}" data-f="${iso}" data-c="${c}">${bloques}${titulos}${turnos}<div class="ag-fantasma"></div></div>`;
+      return `<div class="ag-col${c==='C2'?' c2':''}" data-f="${iso}" data-c="${c}">${bloques}${turnos}<div class="ag-fantasma"></div></div>`;
     }).join('');
   }).join('');
   let ahora = '';
@@ -386,7 +403,7 @@ function agRenderCal(){
   </div>`;
   // en PC las filas se estiran para que entre todo el día sin scroll
   const grid = cont.querySelector('.ag-grid');
-  if(!movil){ const cab = grid.querySelector('.ag-horas').getBoundingClientRect().top - cont.getBoundingClientRect().top; const band = parseFloat(getComputedStyle(grid).getPropertyValue('--band')) || 14;
+  if(!movil){ const cab = grid.querySelector('.ag-horas').getBoundingClientRect().top - cont.getBoundingClientRect().top; const bandV = parseFloat(getComputedStyle(grid).getPropertyValue('--band')), band = isNaN(bandV) ? 14 : bandV;
     const hf = Math.max(22, Math.floor((cont.clientHeight - cab - 2 - band*AG_CORTES.length)/filas)); grid.style.setProperty('--hf', hf+'px'); }
   agAjustarTextos(cont);
   cont.querySelectorAll('.ag-cabdia[data-f]').forEach(h=> h.onclick = ()=>{ agFecha = agDeISO(h.dataset.f); agVista = agVista==='dia' ? 'semana' : 'dia'; agMostrar(); });
@@ -395,7 +412,7 @@ function agRenderCal(){
     const fan = col.querySelector('.ag-fantasma');
     const slotDe = e=>{
       const r = col.getBoundingClientRect(), y = e.clientY - r.top;
-      const gs = getComputedStyle(col.closest('.ag-grid')), hf = parseFloat(gs.getPropertyValue('--hf')) || 24, band = parseFloat(gs.getPropertyValue('--band')) || 14;
+      const gs = getComputedStyle(col.closest('.ag-grid')), hf = parseFloat(gs.getPropertyValue('--hf')) || 24, bandV = parseFloat(gs.getPropertyValue('--band')), band = isNaN(bandV) ? 14 : bandV;
       let i = 0; for(let k=0;k<filas;k++){ const m = AG_INI*60 + k*AG_SLOT; if(k*hf + agBT(m)*band <= y) i = k; }
       return i;
     };
