@@ -433,7 +433,23 @@ inpCierreMonto.addEventListener('input', ()=>{
   document.getElementById('confirmarCierre').textContent = "Cerrar caja";
 });
 document.getElementById('inpCierreUsd').addEventListener('input', e=>{ formatearInputDecimal(e.target); ocultarAvisoCierre(); document.getElementById('confirmarCierre').textContent = "Cerrar caja"; });
+// Cierre de caja: nunca puede fallar en silencio. Cualquier error avisa, y el éxito
+// se confirma contra el servidor antes de mostrar "La caja se cerró correctamente".
 document.getElementById('confirmarCierre').onclick = async ()=>{
+  try{ await confirmarCierreCaja(); }
+  catch(e){
+    console.error('cierre de caja', e);
+    alert(e.mensajeCaja || ('No se pudo cerrar la caja. Revisá la conexión a internet y probá de nuevo.\n(' + (e.message||e) + ')'));
+  }
+};
+let cerrandoCaja = false;
+window.addEventListener('beforeunload', e=>{ if(cerrandoCaja){ e.preventDefault(); e.returnValue = ''; } });
+function conTiempoLimite(promesa, ms){
+  return Promise.race([promesa, new Promise((_,rej)=> setTimeout(()=>{ const e = new Error('tiempo'); e.tiempo = true; rej(e); }, ms))]);
+}
+async function confirmarCierreCaja(){
+  if(!cajaActual || !cajaActual.id){ alert('No hay una caja abierta en esta pantalla. Recargá la página y fijate si la caja sigue abierta.'); return; }
+  if(cajaOperando){ alert('La caja se está abriendo o cerrando. Esperá unos segundos y fijate si aparece el aviso de confirmación.'); return; }
   const contado = Number(inpCierreMonto.value.replace(/\D/g,""));
   const contadoUsd = numAR(document.getElementById('inpCierreUsd').value);
   if(inpCierreMonto.value==="" || isNaN(contado)){ alert("Ingresá el monto real contado en caja."); return; }
@@ -464,10 +480,13 @@ document.getElementById('confirmarCierre').onclick = async ()=>{
 
   if(cajaOperando) return;          // ya se está cerrando (doble clic)
   const btnCi = document.getElementById('confirmarCierre');
-  cajaOperando = true; btnCi.disabled = true;
+  cajaOperando = true; cerrandoCaja = true; btnCi.disabled = true;
+  const textoBtn = btnCi.textContent; btnCi.textContent = 'Cerrando…';
   const idCaja = cajaActual.id;
+  const refCaja = db.collection('cajaSesiones').doc(idCaja);
   try{
-    await db.runTransaction(async tx=>{
+    let errorTx = null;
+    try{ await conTiempoLimite(db.runTransaction(async tx=>{
       const ref = db.collection('cajaSesiones').doc(idCaja);
       const ses = await tx.get(ref);
       if(!ses.exists){ const e = new Error('no existe'); e.mensajeCaja = 'Esa caja ya no existe (¿la eliminaron desde Cajas?). Recargá la página.'; throw e; }
@@ -482,11 +501,24 @@ document.getElementById('confirmarCierre').onclick = async ()=>{
         ...(explicacion && (diferencia !== 0 || diferenciaUsd !== 0) ? {explicacionDiferencia: explicacion} : {}),
       });
       if(!est.exists || est.data().abierta === idCaja) tx.set(cajaEstadoRef(), {abierta: null, cerradaPor: currentUser.nombre, actualizadoEn: firebase.firestore.FieldValue.serverTimestamp()});
-    });
+    }), 25000); }catch(e){ errorTx = e; }
+    // Si la transacción avisó algo concreto (ya cerrada por otra persona, no existe), se muestra eso
+    if(errorTx && errorTx.mensajeCaja) throw errorTx;
+    // Confirmación contra el servidor (no el caché): la caja tiene que figurar cerrada
+    let ses = null;
+    try{ ses = await conTiempoLimite(refCaja.get({source:'server'}), 15000); }catch(e){ ses = null; }
+    const cerrada = ses && ses.exists && ses.data().cerradaEn != null;
+    if(!cerrada){
+      const e = new Error((errorTx && errorTx.message) || 'sin confirmar');
+      e.mensajeCaja = 'NO se pudo confirmar el cierre de la caja: el sistema todavía la ve abierta.\n\nRevisá la conexión a internet y volvé a tocar "Cerrar caja". No cierres la página hasta ver el cartel "La caja se cerró correctamente".';
+      throw e;
+    }
     overlayCierre.classList.remove('show');
-  }catch(e){ alert(e.mensajeCaja || ('No se pudo cerrar la caja. Revisá la conexión a internet y probá de nuevo.\n(' + e.message + ')')); }
-  cajaOperando = false; btnCi.disabled = false;
-};
+    ummAviso('La caja se cerró correctamente.');
+  }finally{
+    cajaOperando = false; cerrandoCaja = false; btnCi.disabled = false; btnCi.textContent = textoBtn;
+  }
+}
 
 /* =====================================================================
    MODAL: NUEVO / EDITAR MOVIMIENTO
