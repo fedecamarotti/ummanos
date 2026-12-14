@@ -655,8 +655,11 @@ function agPintarSala(){
   document.getElementById('agtConsWrap').classList.toggle('ga-cons-t', agTipo!=='bloqueo' && agConsLibre && !sue);
   // sueroterapia: turnos de 45' por defecto (30 / 45 / 60 / otro)
   document.querySelector('#agtDur [data-d="45"]').classList.toggle('col-hidden', !sue && agDur!==45);
-  if(!agEditId && !agDurTocada){ if(sue && agDur!==45) agSetDur(45); else if(!sue && agDur===45) agSetDur(60); }
+  // duración por defecto según el profesional (si no la tocaron): sueroterapia 45', Baslini 30', el resto 60'
+  if(!agEditId && !agDurTocada){ const def = agDurDefecto(document.getElementById('agtProf').value.trim()); if(agDur!==def) agSetDur(def); }
 }
+const AG_DUR_DEF = {[AG_SUE]: 45, [AG_BAS]: 30};
+function agDurDefecto(prof){ return agTipo==='bloqueo' ? 60 : (AG_DUR_DEF[mayus(prof||'')] || 60); }
 function agPintarRep(){
   const r = document.getElementById('agtRepite').value;
   document.getElementById('agtRepHastaWrap').classList.toggle('col-hidden', r==='no');
