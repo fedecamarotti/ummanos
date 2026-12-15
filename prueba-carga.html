@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f4ecda">
+<title>Prueba de carga · Ummana</title>
+<style>
+/* Prueba (15/12/2026): la plantita del ícono se llena de agua con ondas que suben */
+html,body{margin:0;height:100%;background:#f4ecda;}
+#ummLoader{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f8f3e8,#efe3c4);}
+.ul-sq{position:relative;width:236px;height:236px;border-radius:38%;background:#b2b19c;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;}
+.ul-hoja{position:relative;height:110px;aspect-ratio:496/816;}
+.ul-capa{position:absolute;inset:0;-webkit-mask:url(caja/images/hoja.png) center/contain no-repeat;mask:url(caja/images/hoja.png) center/contain no-repeat;overflow:hidden;}
+.ul-base{background:rgba(255,255,255,.38);}
+/* el agua: sube de abajo hacia arriba; el borde de arriba son ondas que se mueven de costado */
+.ul-agua{position:absolute;left:0;right:0;height:150%;top:100%;animation:ulSube 2.6s cubic-bezier(.45,.05,.35,1) infinite;}
+.ul-agua svg{position:absolute;left:0;top:0;width:200%;height:14px;animation:ulOla 1.1s linear infinite;}
+.ul-agua svg.o2{opacity:.55;top:3px;animation-duration:1.7s;animation-direction:reverse;}
+.ul-agua i{position:absolute;left:0;right:0;top:13px;bottom:0;background:#fff;}
+@keyframes ulOla{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes ulSube{0%{top:100%}80%{top:-12%}92%{top:-12%;opacity:1}100%{top:-12%;opacity:0}}
+/* agua muy suave dentro del recuadro, detrás de la plantita */
+.ul-fondo{position:absolute;inset:0;overflow:hidden;}
+.ul-fondo .ul-agua i{background:rgba(255,255,255,.10);}
+.ul-fondo .ul-agua svg path{fill:rgba(255,255,255,.10);}
+.ul-fondo .ul-agua{animation-delay:-.3s;}
+/* opción B (?b): sin recuadro verde, la plantita sola sobre el crema y el agua en verde salvia */
+body.sin-sq .ul-sq{background:none;overflow:visible;}
+body.sin-sq .ul-fondo{display:none;}
+body.sin-sq .ul-hoja{height:150px;}
+body.sin-sq .ul-base{background:rgba(150,148,120,.22);}
+body.sin-sq .ul-llena .ul-agua i{background:#9d9c83;}
+body.sin-sq .ul-llena .ul-agua svg path{fill:#9d9c83;}
+.ul-op{position:fixed;left:0;right:0;bottom:28px;text-align:center;font:600 11px Montserrat,sans-serif;letter-spacing:0;}
+.ul-op a{color:#8a8470;margin:0 10px;}
+</style>
+</head>
+<body>
+<script>if(location.search.includes('b')) document.body.classList.add('sin-sq');</script>
+<div id="ummLoader" aria-hidden="true">
+  <div class="ul-sq">
+    <div class="ul-fondo"><div class="ul-agua"><svg class="o1" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q12.5 0 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg><i></i></div></div>
+    <div class="ul-hoja">
+      <div class="ul-capa ul-base"></div>
+      <div class="ul-capa ul-llena"><div class="ul-agua">
+        <svg class="o2" viewBox="0 0 200 14" preserveAspectRatio="none"><path fill="#fff" d="M0 7 Q12.5 14 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg>
+        <svg class="o1" viewBox="0 0 200 14" preserveAspectRatio="none"><path fill="#fff" d="M0 7 Q12.5 0 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg>
+        <i></i></div></div>
+    </div>
+  </div>
+</div>
+<div class="ul-op"><a href="?a">OPCIÓN A · CON RECUADRO</a><a href="?b">OPCIÓN B · SOLO LA PLANTITA</a></div>
+</body>
+</html>
