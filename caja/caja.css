@@ -2690,3 +2690,4 @@ body.tipo-v2 .modal .btn:disabled{opacity:.45;}
 body.tipo-v2 .modal-actions, body.tipo-v2 .modal .modal-actions{gap:22px;}
 body.tipo-v2 .menu-links button, body.tipo-v2 .menu-links a.menu-inicio{font-size:10.5px;padding:7px 10px;gap:9px;}
 body.tipo-v2 .menu-links button svg, body.tipo-v2 .menu-links a svg{width:15px;height:15px;}
+body.tipo-v2 .modal select.pago-quien{font-size:9.5px;padding:6px 4px 6px 7px;}
