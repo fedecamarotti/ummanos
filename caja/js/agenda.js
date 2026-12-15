@@ -955,7 +955,16 @@ async function agGuardarBloque(quitar){
       await agGuardarPlantilla('_calendario', cal);
       agFecha = d;
     } else {
-      if(orig && orig._src==='dia'){
+      // (15/12/2026) si el bloque queda igual al fijo del calendario, no se registra cambio (así no queda rayado)
+      const igual = (a, b)=> a && b && agMismo(a, b) && (a.e||'')===(b.e||'') && (a.col||'')===(b.col||'');
+      const quitaIgual = nuevo && orig && orig._src==='dia' ? agCambios.find(x=> x.fechaISO===fechaISO && x.tipo==='quita' && x.estado!=='anulado' && igual(x, nuevo)) : null;
+      if(orig && orig._src==='cal' && nuevo && igual(orig, nuevo) && orig.fechaISO===fechaISO){ /* nada cambió */ }
+      else if(quitaIgual){
+        // volvió a quedar como el fijo: se anulan el agregado y la quita de ese día
+        await db.collection('agendaBloques').doc(orig._id).update({estado:'anulado', anuladoPor: currentUser.nombre});
+        await db.collection('agendaBloques').doc(quitaIgual.id).update({estado:'anulado', anuladoPor: currentUser.nombre});
+      }
+      else if(orig && orig._src==='dia'){
         if(nuevo) await db.collection('agendaBloques').doc(orig._id).update({...agLimpio(nuevo), fechaISO, e: nuevo.e||'', modificadoPor: currentUser.nombre});
         else await db.collection('agendaBloques').doc(orig._id).update({estado:'anulado', anuladoPor: currentUser.nombre});
       } else {
