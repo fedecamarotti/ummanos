@@ -32,6 +32,10 @@ const AG_ESTILOS = {
   'REAL, LUCIANA':       {c:'#9C7B4E', bg:'#9C7B4E', fg:'#fff'},
   'TORRES, FLORENCIA':   {c:'#B0177E', bg:'#B0177E', fg:'#fff'},
   'CALABRO, VIRNA':      {c:'#D98C8C', bg:'#F4CACA', fg:'#6a2c2c'},
+  // licenciadas de C3 (15/12/2026)
+  'BOTTO, LAURA':        {c:'#D4AE3C', bg:'#F6E4A8', fg:'#5a4a1a'},
+  'CASTRO, CECILIA':     {c:'#6FA27B', bg:'#CFE6D4', fg:'#24452c'},
+  'HERRERO, MARIELA':    {c:'#C9564C', bg:'#F3C6C1', fg:'#5e1f1a'},
 };
 const AG_PALETA = ['#3E7CB1','#5B8C5A','#8E6C8A','#C07A3A','#4F9D9D','#7A6FBE','#B2585A','#6B8E23','#2F6F8F','#A0522D'];
 function agEstilo(b){
