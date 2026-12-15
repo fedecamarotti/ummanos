@@ -111,13 +111,15 @@ let agSub = 'agenda';
    Los turnos van en agendaTurnos con consul = el espacio ('C3','CO','BL','SL'); el calendario principal (C1/C2) no los muestra.
    CO y SL son clases (sin paciente, se pueden repetir). BL y C3 comparten el espacio con sueroterapia (sala BL / C3). */
 const AG_ESPACIOS = {
-  C3: {profs:['BARBIERI, EUGENIA','BOTTO, LAURA','CALABRÓ, VIRNA','CASTRO, CECILIA','HERRERO, MARIELA']},
+  C3: {libre:true, profs:['BARBIERI, EUGENIA','BOTTO, LAURA','CALABRÓ, VIRNA','CASTRO, CECILIA','HERRERO, MARIELA']},
   CO: {clase:true, profs:['ALFARERÍA (EUGENIA)','ENCUADERNACIÓN (MARIANA)','PUNTILLISMO (ALMA)']},
   BL: {profs:['CALABRÓ, VIRNA','VINUESA, FLORENCIA']},
   SL: {clase:true, profs:['ASHTANGA MYSORE (EUGE)','ASHTANGA VINYASA (EUGE)','ASHTANGA VINYASA (PEDRO)','HATHA YOGA (ANA)','HATHA YOGA (PEDRO)','MEDITACIÓN (MARIE)','TAI CHI (MAXI)','YOGA SUAVE (LALA)','YOGA SUAVE (PAU)']},
 };
 let agEsp = '';                          // '' = calendario principal (C1/C2); si no, el espacio que se ve
 const agEsClase = ()=> !!(agEsp && AG_ESPACIOS[agEsp].clase);
+// C3 (psicólogas): paciente escrito libre (no hace falta que esté en la lista), sin estado, tratamiento, "paciente es" ni WhatsApp; se puede repetir
+const agEsLibre = ()=> !!(agEsp && AG_ESPACIOS[agEsp].libre);
 const agSinAc = v=> normBusqueda(v).replace(/[^a-z0-9]/g,'');
 // nombres del espacio: si el profesional ya está cargado en el sistema se usa como está (mismo color)
 function agProfsEsp(esp=agEsp){
@@ -417,6 +419,7 @@ function agRenderCal(){
         const w = t._ancho ? ' ancho' : '';
         if(agEsBloqueo(t)) return `<div class="ag-turno ag-bloqueo${w}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h}${bpos};--c:${agColor({...t, consul:c})};--l:${t._lane};--n:${t._n}${agPosAncho(t)}" title="${agEsc('Bloqueo · '+t.desde+'–'+t.hasta+' · '+(t.detalle||'')+(t.recurrente?' · '+AG_REPITE[t.repite]:''))}"><span class="ag-t-pac">${t.recurrente?'↻ ':''}${agEsc(t.detalle||'Bloqueo')}${unDia?` <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}`:''}</span>${corto?'':`<span class="ag-t-h">Bloqueo</span>`}</div>`;
         if(agEsClase()) return `<div class="ag-turno ag-clase${corto?' corto':''}" data-k="${k}" style="--t:${top};--h:${h}${bpos};--c:${agColor(t)};--l:${t._lane};--n:${t._n}" title="${agEsc((t.prof||'Clase')+' · '+t.desde+'–'+t.hasta+(t.recurrente?' · '+AG_REPITE[t.repite]:'')+(t.nota?' ('+t.nota+')':''))}"><span class="ag-t-pac">${t.recurrente?'↻ ':''}${agEsc(t.prof||'Clase')} <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}</span></div>`;
+        if(t.libre) return `<div class="ag-turno${corto?' corto':''}" data-k="${k}" style="--t:${top};--h:${h}${bpos};--c:${agColor(t)};--l:${t._lane};--n:${t._n}" title="${agEsc((t.paciente||'')+' · '+t.desde+'–'+t.hasta+(t.prof?' · '+t.prof:'')+(t.recurrente?' · '+AG_REPITE[t.repite]:'')+(t.nota?' ('+t.nota+')':''))}"><span class="ag-t-pac">${t.recurrente?'↻ ':''}${agEsc(t.paciente||'(sin nombre)')} <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}</span></div>`;
         const angosto = t._ancho && (t._n||1) > 1;   // dos turnos en la misma sala: íconos arriba y el nombre abajo
         return `<div class="ag-turno${w}${t.sala&&t._ancho?' con-sala':''}${angosto?' angosto':''}${t.estado==='aconfirmar'?' aconf':''}${corto?' corto':''}${bajo?' bajo':''}" data-k="${k}" style="--t:${top};--h:${h}${bpos};--c:${agColor(t)};--l:${t._lane};--n:${t._n}${agPosAncho(t)}${t.sala?';--sc:'+(AG_SALA_COL[t.sala]||'#999'):''}" title="${agEsc((t.sala?t.sala+' - ':'')+(t.paciente||'(sin nombre)')+' '+t.desde+' hs'+(t.trat?' - '+t.trat:'')+(t.nota?' ('+t.nota+')':'')+'\n'+t.desde+'–'+t.hasta+(t.prof?' · '+t.prof:'')+(t.estado==='aconfirmar'?' · a confirmar':''))}">${angosto?`<div class="ag-t-ics">${agIconos(t, agColor(t))}</div>`:''}${`<span class="ag-t-pac">${angosto?'':agIconos(t, agColor(t))}${agEsc(t.paciente||'(sin nombre)')} <span class="ag-t-ex ag-t-hs">${agEsc(t.desde)} hs</span>${t.trat?' - '+agEsc(t.trat):''}${t.nota?`<span class="ag-t-ex"> (${agEsc(t.nota)})</span>`:''}</span>`}</div>`;
       }).join('');
@@ -690,7 +693,7 @@ function agSetTipo(tp){
   document.getElementById('agtConsWrap').classList.toggle('ga-cons-t', !bq && agConsLibre);
   document.querySelector('#agtCons [data-c="ambos"]').classList.toggle('col-hidden', !bq);
   agPintarSala();
-  document.getElementById('agtRepWrap').classList.toggle('col-hidden', !bq && !agEsClase());
+  document.getElementById('agtRepWrap').classList.toggle('col-hidden', !bq && !agEsClase() && !agEsLibre());
   document.getElementById('agtProfOpt').textContent = bq ? '(opcional)' : (agEsp ? '' : '(sale del bloque)');
   document.getElementById('agtProfLbl').textContent = agEsClase() ? 'Clase' : 'Profesional';
   document.querySelector('#agtTipo [data-t="turno"]').textContent = agEsClase() ? 'Clase' : 'Turno';
@@ -703,6 +706,12 @@ function agSetTipo(tp){
   if(agEsClase() && !bq){   // clase: sin paciente, sin estado ni tratamiento
     ['agtPacWrap','agtEstadoWrap','agtWaWrap','agtTratWrap','agtVisitaWrap'].forEach(id=> document.getElementById(id).classList.add('col-hidden'));
   } else document.getElementById('agtPacWrap').classList.remove('col-hidden');
+  if(agEsLibre() && !bq){
+    ['agtEstadoWrap','agtWaWrap','agtTratWrap','agtVisitaWrap','agtFichaWrap'].forEach(id=> document.getElementById(id).classList.add('col-hidden'));
+  }
+  document.getElementById('agtPacNuevo').classList.toggle('col-hidden', agEsLibre());
+  document.querySelector('#overlayAgTurno .agt-form').classList.toggle('es-libre', agEsLibre() && !bq);
+  if(agEsLibre() && !bq) document.getElementById('agtPac').placeholder = 'Como quieras escribirlo';
   document.getElementById('agtTitulo').textContent = (agEditId ? 'Editar ' : (agEsClase() && !bq ? 'Nueva ' : 'Nuevo ')) + (bq ? 'bloqueo' : (agEsClase() ? 'clase' : 'turno')) + (agEsp ? ' · ' + agEsp : '');
   document.getElementById('agtCancelarTurno').textContent = bq ? 'Quitar bloqueo' : 'Cancelar turno';
   agPintarRep();
@@ -728,7 +737,7 @@ function agDurDefecto(prof){ return agTipo==='bloqueo' ? 60 : agEsp==='SL' ? 90 
 function agPintarRep(){
   const r = document.getElementById('agtRepite').value;
   document.getElementById('agtRepHastaWrap').classList.toggle('col-hidden', r==='no');
-  document.getElementById('agtFechaLabel').textContent = ((agTipo==='bloqueo' || agEsClase()) && r!=='no') ? 'Empieza' : 'Fecha';
+  document.getElementById('agtFechaLabel').textContent = ((agTipo==='bloqueo' || agEsClase() || agEsLibre()) && r!=='no') ? 'Empieza' : 'Fecha';
 }
 function agProfDelBloque(fechaISO, consul, desde){
   if(agEsp) return '';
@@ -763,7 +772,7 @@ function agAbrirTurno(t, pre){
   agSetDur(dur);
   document.getElementById('agtTipoWrap').classList.toggle('col-hidden', !!t);   // al editar no se cambia de tipo
   document.getElementById('agtCancelarTurno').classList.toggle('col-hidden', !t);
-  document.getElementById('agtFichaWrap').classList.toggle('col-hidden', !t || agEsBloqueo(t) || agEsClase());   // la ficha solo en un turno ya creado
+  document.getElementById('agtFichaWrap').classList.toggle('col-hidden', !t || agEsBloqueo(t) || agEsClase() || agEsLibre());   // la ficha solo en un turno ya creado
   agSetTipo(t && agEsBloqueo(t) ? 'bloqueo' : 'turno');
   document.getElementById('agtSerieAviso').textContent = agEditOcurr ? `Se repite: ${AG_REPITE[t.repite]}. Los cambios valen para toda la serie.` : '';
   document.getElementById('overlayAgTurno').classList.add('show');
@@ -776,6 +785,7 @@ async function agGuardarTurno(){
   const fechaISO = document.getElementById('agtFecha').value;
   const consul = agEsp || (document.querySelector('#agtCons .on')||{}).dataset?.c || 'C1';
   const clase = agEsClase() && !bq;
+  const libre = agEsLibre() && !bq;
   const desde = document.getElementById('agtDesde').value;
   const hasta = document.getElementById('agtHasta').value;
   let texto = document.getElementById('agtPac').value.trim();
@@ -789,12 +799,12 @@ async function agGuardarTurno(){
   const sala = (document.querySelector('#agtSala .on')||{dataset:{}}).dataset.s || '';
   const esSue = !bq && document.getElementById('agtProf').value.trim()===AG_SUE;
   const estado = (document.querySelector('#agtEstado .on')||{}).dataset?.e || 'aconfirmar';
-  const repite = (bq || clase) ? document.getElementById('agtRepite').value : 'no';
+  const repite = (bq || clase || libre) ? document.getElementById('agtRepite').value : 'no';
   const repiteHasta = repite!=='no' ? document.getElementById('agtRepHasta').value : '';
   if(!fechaISO || !desde || !hasta){ alert('Completá fecha y horario.'); return; }
   if(clase){ texto = ''; if(!prof){ alert('Elegí la clase.'); return; } }
   else if(!texto){ alert(bq ? 'Escribí el detalle del bloqueo (ej. congreso).' : 'Escribí el nombre del paciente.'); return; }
-  if(!bq && !clase){
+  if(!bq && !clase && !libre){
     // solo pacientes de la lista (los nuevos se crean con el "+", con teléfono)
     const orig = agEditId ? (agTurnos.find(x=> x.id===agEditId)||{}).paciente : null;
     const enLista = pacienteRegistry.some(n=> mismoPaciente(n, texto));
@@ -802,8 +812,8 @@ async function agGuardarTurno(){
     const exacto = pacienteRegistry.find(n=> mismoPaciente(n, texto)); if(exacto) texto = exacto;
   }
   if(esSue && !sala){ document.getElementById('agtSala').classList.add('falta'); alert('Elegí dónde se aplica: C1, C2, C3 o BL.'); return; }
-  if(!bq && !clase && !visitas.length){ document.getElementById('agtVisita').classList.add('falta'); alert('Marcá si el paciente es primera vez, control y/o derivado (al menos uno).'); return; }
-  if(!bq && visitas.includes('derivado') && !await ummConfirm('Recuerde poner en NOTA quién deriva.', {no:'Volver a la nota', si:'Guardar'})){ document.getElementById('agtNota').focus(); return; }
+  if(!bq && !clase && !libre && !visitas.length){ document.getElementById('agtVisita').classList.add('falta'); alert('Marcá si el paciente es primera vez, control y/o derivado (al menos uno).'); return; }
+  if(!bq && !libre && visitas.includes('derivado') && !await ummConfirm('Recuerde poner en NOTA quién deriva.', {no:'Volver a la nota', si:'Guardar'})){ document.getElementById('agtNota').focus(); return; }
   if(agMin(hasta) <= agMin(desde)){ alert('El "hasta" tiene que ser después del "desde".'); return; }
   if(agEsp ? (prof && !agProfsEsp().includes(prof)) || (!bq && !prof) : !agProfValido(prof)){ alert(agEsp ? `Elegí ${clase?'la clase':'el profesional'} de la lista de ${agEsp}.` : 'Elegí el profesional / área de la lista (como está cargado en el sistema).'); return; }
   if(repiteHasta && repiteHasta < fechaISO){ alert('El "repetir hasta" tiene que ser después de la fecha de inicio.'); return; }
@@ -816,6 +826,8 @@ async function agGuardarTurno(){
   }
   const datos = bq
     ? {tipo:'bloqueo', fechaISO, consul, desde, hasta, detalle: texto, paciente:'', prof, nota, estado:'activo', repite, repiteHasta, recurrente: repite!=='no'}
+    : libre
+      ? {tipo:'turno', libre:true, fechaISO, consul, desde, hasta, paciente: texto, prof, nota, estado:'activo', repite, repiteHasta, recurrente: repite!=='no'}
     : clase
       ? {tipo:'turno', clase:true, fechaISO, consul, desde, hasta, paciente:'', prof, nota, estado:'activo', repite, repiteHasta, recurrente: repite!=='no'}
       : {tipo:'turno', fechaISO, consul, desde, hasta, paciente: texto, prof, trat, visita, visitas, nota, estado, sala: esSue ? sala : ''};
@@ -867,7 +879,7 @@ async function agCancelarTurno(){
   try{
     const ref = db.collection('agendaTurnos').doc(agEditId);
     if(agEditOcurr){
-      const toda = await ummConfirm(bq ? 'Este bloqueo se repite. ¿Lo quito solo de este día o toda la serie?' : 'Esta clase se repite. ¿La quito solo de este día o toda la serie?', {si:'Toda la serie', no:'Solo este día'});
+      const toda = await ummConfirm(bq ? 'Este bloqueo se repite. ¿Lo quito solo de este día o toda la serie?' : agEsLibre() ? 'Este turno se repite. ¿Lo cancelo solo de este día o toda la serie?' : 'Esta clase se repite. ¿La quito solo de este día o toda la serie?', {si:'Toda la serie', no:'Solo este día'});
       if(!toda){ await ref.update({excepciones: firebase.firestore.FieldValue.arrayUnion(agEditOcurr), modificadoPor: currentUser.nombre}); agCerrarTurno(); return; }
     }
     await ref.update({estado:'cancelado', canceladoPor: currentUser.nombre, canceladoEn: firebase.firestore.FieldValue.serverTimestamp()});
@@ -1033,7 +1045,7 @@ async function agGuardarBloque(quitar){
     e.preventDefault();
     const dd = e.target.closest('.ac-wrap')?.querySelector('.ac-dropdown'); if(dd) dd.classList.remove('show');
   });
-  attachAutocomplete($('agtPac'), ()=> agTipo==='bloqueo' ? [] : pacienteRegistry);
+  attachAutocomplete($('agtPac'), ()=> agTipo==='bloqueo' || agEsLibre() ? [] : pacienteRegistry);
   document.querySelectorAll('#agtSala [data-s]').forEach(b=> b.onclick = ()=>{ document.querySelectorAll('#agtSala [data-s]').forEach(x=> x.classList.toggle('on', x===b)); $('agtSala').classList.remove('falta'); });
   $('agtProf').addEventListener('input', agPintarSala); $('agtProf').addEventListener('change', agPintarSala);
   $('agNuevoTurno').onclick = ()=> agAbrirTurno(null, {fechaISO: agISO(agFecha), consul:'C1', desde:'09:00', libre:true});

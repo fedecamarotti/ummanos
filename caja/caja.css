@@ -2716,3 +2716,4 @@ body.tipo-v2 .modal .tipo-toggle button.active[data-tipo="egreso"]{color:#a13a3a
 body.tipo-v2 .modal .ag-seg-visita{gap:10px;}
 body.tipo-v2 .modal .ag-seg-visita button{text-decoration:none;padding:4px 2px 5px !important;border-bottom:1.5px solid transparent !important;}
 body.tipo-v2 .modal .ag-seg-visita button.on{border-bottom-color:var(--accent) !important;}
+.agt-form.es-libre .ga-nota{grid-area:trat;}   /* C3: la nota pasa al lugar del tratamiento */
