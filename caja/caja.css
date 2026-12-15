@@ -2617,3 +2617,28 @@ body.fede-nav-on #agVistas .s-tab{padding:5px 12px;font-size:11px;}
 /* clase (CO / SL): la clase va donde estaría el paciente y la nota donde estaría el tratamiento */
 .agt-form.es-clase .ga-prof{grid-area:pac;}
 .agt-form.es-clase .ga-nota{grid-area:trat;}
+
+/* PRUEBA solo Fede (15/12/2026): pestañas como palabras subrayadas (estilo LASVASKAS) con la paleta de Ummana.
+   Para lanzarlo a todos alcanza con poner la clase estilo-sub en el body de todos los usuarios. */
+body.estilo-sub .s-tabs{background:none !important;border:none !important;box-shadow:none !important;border-radius:0 !important;padding:0 !important;gap:18px;}
+body.estilo-sub .s-pill{display:none !important;}
+body.estilo-sub .s-tab, body.estilo-sub .s-tab.active, body.estilo-sub .s-tab-nuevo{
+  position:relative;background:none !important;box-shadow:none !important;border:none;border-radius:0;
+  padding:6px 0 !important;font-family:'Jost','Montserrat',sans-serif;font-size:10.5px !important;font-weight:500;
+  letter-spacing:.09em;text-transform:uppercase;color:#9c9179;transition:color .25s;}
+body.estilo-sub .s-tab::after{content:'';position:absolute;left:0;right:.09em;bottom:2px;height:1px;background:var(--text);
+  opacity:0;transform:translateY(3px);transition:opacity .25s, transform .25s;}
+@media (hover:hover){
+  body.estilo-sub .s-tab:hover{color:var(--text);}
+  body.estilo-sub .s-tab:hover::after{opacity:.35;transform:none;}
+}
+body.estilo-sub .s-tab.active{color:var(--text);font-weight:600;}
+body.estilo-sub .s-tab.active::after{opacity:1;transform:none;background:var(--accent);height:1.5px;}
+body.estilo-sub .s-tab-nuevo{color:var(--accent-dk);font-weight:600;}
+/* la fila de secciones (Agenda, Movimientos…) un poco más grande que las de cada sección */
+body.estilo-sub #fedeTabs{gap:22px;}
+body.estilo-sub #fedeTabs .s-tab{font-size:11.5px !important;}
+@media (max-width:760px){
+  body.estilo-sub .s-tabs{gap:12px;}
+  body.estilo-sub .s-tab, body.estilo-sub #fedeTabs .s-tab{font-size:9.5px !important;letter-spacing:.04em;}
+}

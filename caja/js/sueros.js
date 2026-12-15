@@ -133,6 +133,7 @@ function mostrarVista(v){
     destino.classList.remove('col-hidden'); destino.appendChild(tabs);
     marcarSeccion();
     document.body.classList.add('fede-nav-on');
+    document.body.classList.toggle('estilo-sub', esFede());   // prueba (15/12/2026): pestañas como palabras subrayadas, por ahora solo Fede
   }
   if(v==='sueros'){ suscribirSueros(); if(sTabActual==='resumen') sResAlMesActual(); renderSueros(); }
   if(v==='cremas'){ suscribirCremas(); cremasVentas = null; renderCremas(); }
