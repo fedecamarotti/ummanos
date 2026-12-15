@@ -716,11 +716,15 @@ function agPintarSala(){
   document.getElementById('agtConsWrap').classList.toggle('ga-cons-t', agTipo!=='bloqueo' && agConsLibre && !sue);
   // sueroterapia: turnos de 45' por defecto (30 / 45 / 60 / otro)
   document.querySelector('#agtDur [data-d="45"]').classList.toggle('col-hidden', !sue && agDur!==45);
+  // clases de SL: 60 / 90 / otro, 90' por defecto
+  const sl = agEsp==='SL' && agTipo!=='bloqueo';
+  document.querySelector('#agtDur [data-d="90"]').classList.toggle('col-hidden', !sl);
+  document.querySelector('#agtDur [data-d="30"]').classList.toggle('col-hidden', sl);
   // duración por defecto según el profesional (si no la tocaron): sueroterapia 45', Baslini 30', el resto 60'
   if(!agEditId && !agDurTocada){ const def = agDurDefecto(document.getElementById('agtProf').value.trim()); if(agDur!==def) agSetDur(def); }
 }
 const AG_DUR_DEF = {[AG_SUE]: 45, [AG_BAS]: 30};
-function agDurDefecto(prof){ return agTipo==='bloqueo' ? 60 : (AG_DUR_DEF[mayus(prof||'')] || 60); }
+function agDurDefecto(prof){ return agTipo==='bloqueo' ? 60 : agEsp==='SL' ? 90 : (AG_DUR_DEF[mayus(prof||'')] || 60); }
 function agPintarRep(){
   const r = document.getElementById('agtRepite').value;
   document.getElementById('agtRepHastaWrap').classList.toggle('col-hidden', r==='no');
@@ -753,7 +757,7 @@ function agAbrirTurno(t, pre){
   document.getElementById('agtRepite').value = (t && t.repite) || 'no';
   document.getElementById('agtRepHasta').value = (t && t.repiteHasta) || '';
   let dur = 60;
-  if(t){ const x = agMin(t.hasta)-agMin(t.desde); dur = (x===30||x===45||x===60) ? x : 'otro'; }
+  if(t){ const x = agMin(t.hasta)-agMin(t.desde); dur = (x===30||x===45||x===60||(x===90 && agEsp==='SL')) ? x : 'otro'; }
   agDurTocada = false;
   document.getElementById('agtHasta').innerHTML = agOpcionesHasta(d.desde, t ? t.hasta : '');
   agSetDur(dur);
