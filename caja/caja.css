@@ -2608,3 +2608,12 @@ body.fede-nav-on #agVistas, body.fede-nav-on .ag-tabs-bloque{padding:2px;border-
 #agVistas .s-tab{padding:7px 15px;font-size:12px;}
 body.fede-nav-on #agVistas .s-tab{padding:5px 12px;font-size:11px;}
 @media (max-width:760px){ #agVistas .s-tab, body.fede-nav-on #agVistas .s-tab{padding:5px 8px;font-size:11px;} }
+/* otros espacios C3 / CO / BL / SL (15/12/2026): una sola columna por día, sin bloques ni barras */
+.ag-grid{grid-template-columns:44px repeat(calc(var(--dias)*var(--cpd,2)), minmax(0,1fr));}
+.ag-cuerpo{grid-template-columns:repeat(calc(var(--dias)*var(--cpd,2)), minmax(0,1fr));}
+.ag-grid.esp{--bar:0px;}
+.ag-grid.esp .ag-col{border-left:1px solid #ddd0b0;}
+.ag-turno.ag-clase .ag-t-pac{font-weight:700;}
+/* clase (CO / SL): la clase va donde estaría el paciente y la nota donde estaría el tratamiento */
+.agt-form.es-clase .ga-prof{grid-area:pac;}
+.agt-form.es-clase .ga-nota{grid-area:trat;}
