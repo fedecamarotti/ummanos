@@ -1733,7 +1733,7 @@ document.addEventListener('keydown', e=>{
    · Pago prof., Ummana y Liq. prof. solo los ven Fede y Pedro (admins).
    · El valor fijo vive en suplementacion/_config (lo cambia Fede con el botón "Valor fijo").
    ===================================================================== */
-const SU_PROVS = ['VIP','YSONUT','BIOHELPER'];
+const SU_PROVS = ['VIP'];   // desde 15/12/2026 solo VIP: Biohelper e Ysonut se venden por Productos (Sup. Biohelper / Sup. Ysonut)
 const SU_FIJO_INICIAL = 15000;
 let suLista = null, unsubSu = null, suMesSuscripto = null, suPendiente = false, suConfig = null, unsubSuCfg = null, suFoco = null;
 const suEsAdmin = ()=> !!currentUser && currentUser.rol === 'admin';
@@ -1852,7 +1852,7 @@ function suCambio(el){
   if(campo==='paciente') v = mayus(String(v).trim());
   if(campo==='profDeriva' || campo==='prov'){
     v = suDeLista(campo==='prov' ? SU_PROVS : suProfesionales(), v);
-    if(v==null){ el.value = x[campo]||''; alert(campo==='prov' ? 'Elegí el proveedor de la lista (VIP, YSONUT o BIOHELPER).' : 'Elegí un profesional de la lista.'); return; }
+    if(v==null){ el.value = x[campo]||''; alert(campo==='prov' ? 'En Suplementación el proveedor es solo VIP. Biohelper e Ysonut se cargan en la caja como venta de SUP. BIOHELPER / SUP. YSONUT.' : 'Elegí un profesional de la lista.'); return; }
     el.value = v;
   }
   if(campo==='valorProv'){ v = suNum(v); el.value = suPesos(v); }
@@ -1941,7 +1941,7 @@ async function suNueva(){
   const hoy = hoyISO();
   const fechaISO = hoy >= mesInicioISO() && hoy < mesFinISO() ? hoy : mesInicioISO();
   try{
-    const ref = await db.collection('suplementacion').add({mes: suYM(), fechaISO, orden: Date.now(), paciente:'', profDeriva:'', prov:'', presPedido:false, valorProv:null, valorPx:null,
+    const ref = await db.collection('suplementacion').add({mes: suYM(), fechaISO, orden: Date.now(), paciente:'', profDeriva:'', prov:'VIP', presPedido:false, valorProv:null, valorPx:null,
       fijo: suFijoActual(), presEnviado:false, pagado:false, pedidoProv:false, fechaEntrega:'', recibido:false, entregado:false, liqProf:false,
       creadoPor: currentUser ? currentUser.nombre : '', creadoEn: firebase.firestore.FieldValue.serverTimestamp()});
     suFoco = ref.id;
