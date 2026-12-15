@@ -2668,3 +2668,25 @@ body.estilo-sub #btnMenu[aria-expanded="true"]::after{opacity:1;transform:none;b
 body.estilo-sub #btnMenu .menu-icon{display:none;}
 body.estilo-sub #btnGlosario, body.estilo-sub #btnMenu, body.estilo-sub #btnLogout, body.estilo-sub #btnInicioTop{align-items:center;line-height:1.2;height:30px !important;}
 body.estilo-sub :is(#btnGlosario, #btnMenu, #btnLogout, #btnInicioTop):not(.col-hidden){display:inline-flex !important;}
+/* tipo-v2 (15/12/2026): cuadros (modales) y menú con la letra del tamaño de la tabla de movimientos (10,5px);
+   los botones de texto de los cuadros (Agregar pago, Cancelar, Guardar…) van como palabras subrayadas */
+body.tipo-v2 .modal h2{font-size:13.5px;}
+body.tipo-v2 .modal .modal-sub{font-size:9.5px;margin-bottom:14px;}
+body.tipo-v2 .modal label, body.tipo-v2 .modal .field label{font-size:9.5px;margin-bottom:4px;}
+body.tipo-v2 .modal input[type=text], body.tipo-v2 .modal input[type=number], body.tipo-v2 .modal input[type=tel], body.tipo-v2 .modal input[type=email],
+body.tipo-v2 .modal input[type=date], body.tipo-v2 .modal input[type=password], body.tipo-v2 .modal select, body.tipo-v2 .modal textarea{font-size:10.5px;padding:6px 9px;}
+body.tipo-v2 .modal .tipo-toggle button, body.tipo-v2 .modal .currency-toggle button{font-size:10.5px;padding:6px 14px;}
+body.tipo-v2 .modal .addbtn{width:30px;height:30px;font-size:13px;}
+body.tipo-v2 .modal .btn-quitar{width:30px;height:30px;}
+body.tipo-v2 .modal .btn, body.tipo-v2 .modal .btn-mas-prod{
+  background:none !important;border:none !important;box-shadow:none !important;border-radius:0 !important;
+  padding:4px 2px !important;min-height:0;height:auto;width:auto;
+  font-size:10.5px !important;font-weight:600;color:var(--text);
+  text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;text-decoration-color:#c9bfa6;}
+body.tipo-v2 .modal .btn:hover{text-decoration-color:var(--text);}
+body.tipo-v2 .modal .btn.btn-primary{color:var(--accent-dk, #6f7f5e);font-weight:700;text-decoration-color:currentColor;}
+body.tipo-v2 .modal .btn.btn-eliminar{color:#a13a3a;text-decoration-color:currentColor;}
+body.tipo-v2 .modal .btn:disabled{opacity:.45;}
+body.tipo-v2 .modal-actions, body.tipo-v2 .modal .modal-actions{gap:22px;}
+body.tipo-v2 .menu-links button, body.tipo-v2 .menu-links a.menu-inicio{font-size:10.5px;padding:7px 10px;gap:9px;}
+body.tipo-v2 .menu-links button svg, body.tipo-v2 .menu-links a svg{width:15px;height:15px;}
