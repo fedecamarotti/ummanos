@@ -775,7 +775,9 @@ async function agGuardarTurno(){
   const desde = document.getElementById('agtDesde').value;
   const hasta = document.getElementById('agtHasta').value;
   let texto = document.getElementById('agtPac').value.trim();
-  const prof = document.getElementById('agtProf').value.trim();
+  let prof = document.getElementById('agtProf').value.trim();
+  // otros espacios: se acepta con o sin tilde y se guarda como está en la lista (ej. MEDITACION → MEDITACIÓN (MARIE))
+  if(agEsp && prof){ const ok = agProfsEsp().find(x=> agSinAc(x)===agSinAc(prof)); if(ok) prof = ok; }
   const nota = document.getElementById('agtNota').value.trim();
   const trat = document.getElementById('agtTrat').value.trim();
   const visitas = [...document.querySelectorAll('#agtVisita .on')].map(b=> b.dataset.v);
