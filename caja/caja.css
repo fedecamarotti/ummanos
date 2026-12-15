@@ -2642,3 +2642,11 @@ body.estilo-sub #fedeTabs .s-tab{font-size:11.5px !important;}
   body.estilo-sub .s-tabs{gap:12px;}
   body.estilo-sub .s-tab, body.estilo-sub #fedeTabs .s-tab{font-size:9.5px !important;letter-spacing:.04em;}
 }
+
+/* PRUEBA solo Fede (15/12/2026): toda la letra Montserrat, TODO en mayúsculas y sin letras separadas.
+   Para lanzarlo a todos alcanza con poner la clase tipo-v2 en el body de todos los usuarios. */
+body.tipo-v2, body.tipo-v2 *:not(svg):not(path):not(text){font-family:'Montserrat',sans-serif !important;letter-spacing:0 !important;text-transform:uppercase !important;}
+body.tipo-v2 input::placeholder, body.tipo-v2 textarea::placeholder{text-transform:uppercase;}
+body.tipo-v2 input[type=email], body.tipo-v2 input[type=password]{text-transform:none !important;}
+body.tipo-v2 .s-tab, body.tipo-v2 .s-tab.active{font-size:10px !important;}
+body.tipo-v2 #fedeTabs .s-tab{font-size:11px !important;}

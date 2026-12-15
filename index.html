@@ -22,6 +22,9 @@ if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacInt
 #ummLoader .ul-fill{position:absolute;inset:0;clip-path:inset(0 100% 0 0);animation:ulLlenar 1.9s cubic-bezier(.45,.05,.35,1) infinite;}
 @keyframes ulLlenar{0%{clip-path:inset(0 100% 0 0)}65%,85%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0);opacity:.0}}
 body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
+/* PRUEBA solo Fede (15/12/2026): toda la letra Montserrat, en mayúsculas y sin letras separadas */
+body.tipo-v2, body.tipo-v2 *:not(svg):not(path):not(text){font-family:'Montserrat',sans-serif !important;letter-spacing:0 !important;text-transform:uppercase !important;}
+body.tipo-v2 input[type=email], body.tipo-v2 input[type=password]{text-transform:none !important;}
 </style>
 <style>
  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1632,6 +1635,7 @@ body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
  }
  cargarLinksGlosario();
  document.getElementById('login-screen').style.display = 'none';
+ document.body.classList.toggle('tipo-v2', !!usuarioActual && usuarioActual.rol === 'admin' && ['FEDE','FEDERICO'].includes(primerNombre(usuarioActual)));   // prueba solo Fede: Montserrat y mayúsculas
  document.getElementById('logout-btn').style.display = 'block';
  ocultarPantallas();
  if (role === 'home') {
