@@ -2648,5 +2648,7 @@ body.estilo-sub #fedeTabs .s-tab{font-size:11.5px !important;}
 body.tipo-v2, body.tipo-v2 *:not(svg):not(path):not(text){font-family:'Montserrat',sans-serif !important;letter-spacing:0 !important;text-transform:uppercase !important;}
 body.tipo-v2 input::placeholder, body.tipo-v2 textarea::placeholder{text-transform:uppercase;}
 body.tipo-v2 input[type=email], body.tipo-v2 input[type=password]{text-transform:none !important;}
-body.tipo-v2 .s-tab, body.tipo-v2 .s-tab.active{font-size:10px !important;}
 body.tipo-v2 #fedeTabs .s-tab{font-size:11px !important;}
+body.tipo-v2 .s-tabs:not(#fedeTabs){gap:13px !important;}
+body.tipo-v2 .s-tabs:not(#fedeTabs) .s-tab{font-size:9.5px !important;}
+body.tipo-v2 select.pago-quien{font-size:9.5px;}
