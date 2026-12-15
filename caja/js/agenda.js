@@ -740,7 +740,7 @@ function agPintarSala(){
   document.getElementById('agtConsWrap').classList.toggle('col-hidden', agTipo!=='bloqueo' && (!agConsLibre || sue));
   document.getElementById('agtConsWrap').classList.toggle('ga-cons-t', agTipo!=='bloqueo' && agConsLibre && !sue);
   // sueroterapia: turnos de 45' por defecto (30 / 45 / 60 / otro)
-  document.querySelector('#agtDur [data-d="45"]').classList.toggle('col-hidden', !sue && agDur!==45);
+  document.querySelector('#agtDur [data-d="45"]').classList.toggle('col-hidden', !sue && !(agEsp==='C3' && agTipo!=='bloqueo') && agDur!==45);   // C3: 30 / 45 / 60 / otro (60 por defecto)
   // clases de SL: 60 / 90 / otro, 90' por defecto
   const sl = agEsp==='SL' && agTipo!=='bloqueo';
   document.querySelector('#agtDur [data-d="90"]').classList.toggle('col-hidden', !sl);
