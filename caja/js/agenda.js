@@ -301,12 +301,17 @@ window.addEventListener('resize', ()=>{ const c = document.querySelector('.ag-gr
 
 const agNumBloque = (i, nom=true)=> `<span class="ag-b-num">BLOQUE ${i+1}</span>${nom?' - ':''}`;
 // barra vertical del bloque partida por tramo: la primera parte con el nombre, las siguientes solo "BLOQUE N" (mismo profesional)
+// nombre en la barra: "JORNADA TTOS" se abrevia "(JOR)"
+function agNomBarra(b){
+  const et = agEtiqueta(b);
+  return et.replace(/\s*·\s*JORNADA\s+(DE\s+)?(TTOS|TRATAMIENTOS)\.?/i, ' (JOR)');
+}
 function agBarras(b, k, da, dbb, nom){
   const cortes = [da, ...AG_CORTES.filter(c=> c > da && c < dbb), dbb];
   const tit = agEtiqueta(b)+' · '+agHoraTxt(b.d)+'–'+agHoraTxt(b.h)+' · tocá para modificar el bloque';
   return cortes.slice(0, -1).map((a, i)=>{
     const z = cortes[i+1], n = agBT(a);
-    const txt = (n>=1 ? `<span class="ag-b-num">B${n}</span>${i===0&&nom?' - ':''}` : '') + (i===0 ? agEsc(nom) : '');
+    const txt = (n>=1 ? `<span class="ag-b-num">B${n}</span>${nom?' - ':''}` : '') + agEsc(nom);   // el nombre se repite en cada tramo
     return `<button type="button" class="ag-b-nom${i?' sig':''}" data-b="${k}" style="--bt0:${(a-da)/AG_SLOT};--bh0:${(z-a)/AG_SLOT}" title="${agEsc(tit)}">${txt}</button>`;
   }).join('');
 }
@@ -358,7 +363,7 @@ function agRenderCal(){
         // en el corte, si el bloque anterior es del mismo profesional no se repite el nombre (solo la actividad, si cambia)
         const ant = corte ? bVis.filter(x=> x.c!=='ambos' || c==='C1').find(x=> x!==b && agMin(x.d) < da && agMin(x.h) >= da) : null;
         const nomCorte = !corte ? '' : (ant && ant.p===b.p ? (b.e && b.e!==ant.e ? b.e : '') : agEtiqueta(b));
-        return `<div class="ag-bloque${b._src==='dia'?' cambio':''}${b.c==='ambos'?' ancho':''}${b.c==='ambos'&&b.p===AG_SUE?' carriles':''}" style="--t:${top};--h:${h};--bt:${bt};--bh:${bh};--c:${E.c}">${b.c==='ambos'&&b.p===AG_SUE?`<div class="ag-salas">${AG_SALAS.map(x=> `<span style="color:${AG_SALA_COL[x]}">${x}</span>`).join('')}</div>`:''}${agBarras(b, k, da, dbb, corte ? nomCorte : agEtiqueta(b))}</div>`;
+        return `<div class="ag-bloque${b._src==='dia'?' cambio':''}${b.c==='ambos'?' ancho':''}${b.c==='ambos'&&b.p===AG_SUE?' carriles':''}" style="--t:${top};--h:${h};--bt:${bt};--bh:${bh};--c:${E.c}">${b.c==='ambos'&&b.p===AG_SUE?`<div class="ag-salas">${AG_SALAS.map(x=> `<span style="color:${AG_SALA_COL[x]}">${x}</span>`).join('')}</div>`:''}${agBarras(b, k, da, dbb, agNomBarra(b))}</div>`;
       }).join('');
       // tramos sin bloque en este consultorio: barra clarita con solo B1/B2/B3
       const tramosV = AG_CORTES.filter(a=> a < AG_FIN*60).map((a, i, arr)=> [a, arr[i+1] || AG_FIN*60, i+1]);
