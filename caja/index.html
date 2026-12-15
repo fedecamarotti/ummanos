@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612151514">
+<link rel="manifest" href="/manifest.webmanifest?v=202612151519">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612151514">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612151519">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,15 +19,17 @@ if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacInt
 #ummLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#f4ecda;transition:opacity .45s ease,visibility .45s ease;}
 #ummLoader .ul-hoja{position:relative;height:110px;aspect-ratio:496/816;}
 #ummLoader .ul-capa{position:absolute;inset:0;-webkit-mask:url(images/hoja.png) center/contain no-repeat;mask:url(images/hoja.png) center/contain no-repeat;overflow:hidden;}
-#ummLoader .ul-base{background:rgba(157,156,131,.30);}
+#ummLoader .ul-base{background:#9d9c83;}
 #ummLoader .ul-agua{position:absolute;left:0;right:0;height:150%;top:100%;animation:ulSube 2.6s cubic-bezier(.45,.05,.35,1) infinite;}
 #ummLoader .ul-agua svg{position:absolute;left:0;top:0;width:200%;height:14px;animation:ulOla 1.1s linear infinite;}
-#ummLoader .ul-agua svg path{fill:#9d9c83;}
+#ummLoader .ul-agua svg path{fill:#e2dcc8;}
 #ummLoader .ul-agua svg.o2{opacity:.55;top:3px;animation-duration:1.7s;animation-direction:reverse;}
-#ummLoader .ul-agua i{position:absolute;left:0;right:0;top:13px;bottom:0;background:#9d9c83;}
+#ummLoader .ul-agua i{position:absolute;left:0;right:0;top:13px;bottom:0;background:#e2dcc8;}
 @keyframes ulOla{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @keyframes ulSube{0%{top:100%}80%{top:-12%}92%{top:-12%;opacity:1}100%{top:-12%;opacity:0}}
 body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
+/* en el celular la caja tiene zoom .82 (caja.css): se compensa para que la plantita mida lo mismo que en el ícono y en la carga del inicio */
+@media (max-width:700px){#ummLoader .ul-hoja{height:calc(110px / .82);}}
 </style>
 
 <!-- Firebase (compat SDK) -->
@@ -42,10 +44,11 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612151514">
+<link rel="stylesheet" href="caja.css?v=202612151519">
 </head>
 <body class="tipo-v2 estilo-sub">
 <div id="ummLoader" aria-hidden="true"><div class="ul-hoja"><div class="ul-capa ul-base"></div><div class="ul-capa"><div class="ul-agua"><svg class="o2" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q12.5 14 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg><svg class="o1" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q12.5 0 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg><i></i></div></div></div></div>
+<script>/* la animación sigue donde iba al pasar del inicio a la caja (no arranca de nuevo) */try{var k="ummLoaderT0",t0=+sessionStorage.getItem(k),n=Date.now();if(!t0||n-t0>20000){t0=n;sessionStorage.setItem(k,t0);}var d=-((n-t0)%2600)/1000;document.querySelectorAll("#ummLoader .ul-agua").forEach(function(e){e.style.animationDelay=d+"s";});}catch(e){}</script>
 
 <!-- ============ LOGIN ============ -->
 <div id="loginScreen" class="col-hidden">
@@ -2320,14 +2323,14 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612151514"></script>
-<script src="js/caja.js?v=202612151514"></script>
-<script src="js/sueros.js?v=202612151514"></script>
-<script src="js/cremas.js?v=202612151514"></script>
-<script src="js/paneles.js?v=202612151514"></script>
-<script src="js/pedidos.js?v=202612151514"></script>
-<script src="js/liquidaciones.js?v=202612151514"></script>
-<script src="js/agenda.js?v=202612151514"></script>
-<script src="js/extras.js?v=202612151514"></script>
+<script src="js/base.js?v=202612151519"></script>
+<script src="js/caja.js?v=202612151519"></script>
+<script src="js/sueros.js?v=202612151519"></script>
+<script src="js/cremas.js?v=202612151519"></script>
+<script src="js/paneles.js?v=202612151519"></script>
+<script src="js/pedidos.js?v=202612151519"></script>
+<script src="js/liquidaciones.js?v=202612151519"></script>
+<script src="js/agenda.js?v=202612151519"></script>
+<script src="js/extras.js?v=202612151519"></script>
 </body>
 </html>
