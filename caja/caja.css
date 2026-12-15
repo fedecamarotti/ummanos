@@ -2720,3 +2720,6 @@ body.tipo-v2 .modal .ag-seg-visita button.on{border-bottom-color:var(--accent) !
 /* sin franjas (--band 0): las 12 y las 16 van alineadas como el resto (antes quedaban 6px más abajo); solo las 8 sin correr */
 .ag-hora-banda + .ag-hora{transform:translateY(-6px);padding-top:0;}
 .ag-horas > .ag-hora-banda:first-child + .ag-hora{transform:none;padding-top:1px;}
+/* (15/12/2026) líneas de la grilla: todas finas y claras; la línea marcada solo en los cortes de las 12 y las 16 */
+.ag-tramo{background-image:repeating-linear-gradient(to bottom, #f1e9d6 0 1px, transparent 1px var(--hf)) !important;}
+.ag-tramo + .ag-banda + .ag-tramo, .ag-tramo:not(:nth-child(2)){border-top:1.5px solid #ddcfae;}
