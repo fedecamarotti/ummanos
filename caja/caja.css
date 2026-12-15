@@ -2724,3 +2724,5 @@ body.tipo-v2 .modal .ag-seg-visita button.on{border-bottom-color:var(--accent) !
 .ag-tramo{background-image:repeating-linear-gradient(to bottom, #f1e9d6 0 1px, transparent 1px var(--hf)) !important;}
 .ag-tramo + .ag-banda + .ag-tramo, .ag-tramo:not(:nth-child(2)){border-top:1.5px solid #ddcfae;}
 .ag-grid.sin-bar{--bar:0px;} .ag-grid.esp:not(.sin-bar){--bar:14px;}   /* C3 tiene bloques y barras; CO, BL y SL no */
+/* líneas de la grilla de 1 píxel de pantalla exacto (con zoom 125% algunas salían más gruesas) */
+.ag-tramo{background-image:repeating-linear-gradient(to bottom, #f1e9d6 0 var(--lp,1px), transparent var(--lp,1px) var(--hf)) !important;}
