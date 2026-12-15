@@ -2652,3 +2652,19 @@ body.tipo-v2 #fedeTabs .s-tab{font-size:11px !important;}
 body.tipo-v2 .s-tabs:not(#fedeTabs){gap:13px !important;}
 body.tipo-v2 .s-tabs:not(#fedeTabs) .s-tab{font-size:9.5px !important;}
 body.tipo-v2 select.pago-quien{font-size:9.5px;}
+/* PRUEBA solo Fede: Glosario / Menú / Inicio / Salir de arriba como palabras, sin formato botón (mismo estilo que las pestañas) */
+body.estilo-sub #btnGlosario, body.estilo-sub #btnMenu, body.estilo-sub #btnLogout, body.estilo-sub #btnInicioTop{
+  position:relative;background:none !important;border:none !important;box-shadow:none !important;border-radius:0;
+  padding:6px 0 !important;margin:0 10px;min-height:0;height:auto;
+  font-family:'Jost','Montserrat',sans-serif;font-size:11.5px;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:#9c9179;transition:color .25s;}
+body.estilo-sub #btnGlosario::after, body.estilo-sub #btnMenu::after, body.estilo-sub #btnLogout::after, body.estilo-sub #btnInicioTop::after{
+  content:'';position:absolute;left:0;right:.09em;bottom:2px;height:1px;background:var(--text);opacity:0;transform:translateY(3px);transition:opacity .25s, transform .25s;}
+@media (hover:hover){
+  body.estilo-sub #btnGlosario:hover, body.estilo-sub #btnMenu:hover, body.estilo-sub #btnLogout:hover, body.estilo-sub #btnInicioTop:hover{color:var(--text);}
+  body.estilo-sub #btnGlosario:hover::after, body.estilo-sub #btnMenu:hover::after, body.estilo-sub #btnLogout:hover::after, body.estilo-sub #btnInicioTop:hover::after{opacity:.35;transform:none;}
+}
+body.estilo-sub #btnMenu[aria-expanded="true"]{color:var(--text);}
+body.estilo-sub #btnMenu[aria-expanded="true"]::after{opacity:1;transform:none;background:var(--accent);height:1.5px;}
+body.estilo-sub #btnMenu .menu-icon{display:none;}
+body.estilo-sub #btnGlosario, body.estilo-sub #btnMenu, body.estilo-sub #btnLogout, body.estilo-sub #btnInicioTop{align-items:center;line-height:1.2;height:30px !important;}
+body.estilo-sub :is(#btnGlosario, #btnMenu, #btnLogout, #btnInicioTop):not(.col-hidden){display:inline-flex !important;}
