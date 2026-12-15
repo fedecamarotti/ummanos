@@ -582,7 +582,7 @@ function aplicarRolUI(){
   document.getElementById('movBar').classList.add('con-tabs');
   document.getElementById('btnNuevo').classList.add('col-hidden');   // "+ Nuevo mov." ahora está debajo de Movimientos
   document.body.classList.toggle('modo-victoria', esVictoria());
-  document.body.classList.toggle('tipo-v2', esFede());   // prueba solo Fede (15/12/2026): todo Montserrat y en mayúsculas
+  document.body.classList.add('tipo-v2', 'estilo-sub');   // desde 15/12/2026 para todos: Montserrat, mayúsculas, pestañas subrayadas
   refrescarSelectsDescuento();   // Cobros: los descuentos de Victoria
   pdIniciar();   // pedidos a secretaría (globito de pendientes)
   // Pedidos secretaría: solo quien lo puede ver (por ahora las recepcionistas no)

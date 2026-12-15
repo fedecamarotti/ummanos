@@ -25,11 +25,14 @@ body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 /* PRUEBA solo Fede (15/12/2026): toda la letra Montserrat, en mayúsculas y sin letras separadas */
 body.tipo-v2, body.tipo-v2 *:not(svg):not(path):not(text){font-family:'Montserrat',sans-serif !important;letter-spacing:0 !important;text-transform:uppercase !important;}
 body.tipo-v2 input[type=email], body.tipo-v2 input[type=password]{text-transform:none !important;}
-body.tipo-v2 .gl-tit{font-size:28px;}
+body.tipo-v2 .gl-side, body.tipo-v2 .gl-side *:not(svg):not(path), body.tipo-v2 .gl-main, body.tipo-v2 .gl-main *:not(svg):not(path){font-size:11px !important;line-height:1.35;}
+body.tipo-v2 .gl-tit{font-weight:700;margin:6px 0 4px;}
+body.tipo-v2 .gl-cat{padding:9px 12px;gap:10px;}
+body.tipo-v2 .gl-cat svg{width:15px;height:15px;}
 body.tipo-v2 .gl-bus{font-size:11.5px;}
 body.tipo-v2 .gl-lista{grid-template-columns:repeat(2, minmax(0,1fr));}
 body.tipo-v2 .gl-lista .info-link{font-size:11px;}
-@media (max-width:760px){ body.tipo-v2 .gl-tit{font-size:22px;} body.tipo-v2 .gl-lista{grid-template-columns:minmax(0,1fr);} }
+@media (max-width:760px){ body.tipo-v2 .gl-lista{grid-template-columns:minmax(0,1fr);} }
 </style>
 <style>
  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -713,7 +716,7 @@ body.tipo-v2 .gl-lista .info-link{font-size:11px;}
  .home-botones button:active, .home-botones a:active { transform: translateY(-1px); }
 </style>
 </head>
-<body id="body" class="cargando">
+<body id="body" class="cargando tipo-v2">
 <div id="ummLoader" aria-hidden="true"><div class="ul-logo"><img class="ul-base" src="caja/images/logo.png" alt=""><img class="ul-fill" src="caja/images/logo.png" alt=""></div></div>
 <svg style="display:none"><defs>
 <symbol id="ico-sheet" viewBox="0 0 24 24" width="14" height="14"><rect fill="none" stroke="currentColor" stroke-width="2" x="3" y="3" width="18" height="18" rx="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M3 9h18M9 21V9"/></symbol><symbol id="ico-pdf" viewBox="0 0 24 24" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="2" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline fill="none" stroke="currentColor" stroke-width="2" points="14 2 14 8 20 8"/></symbol>
@@ -1640,7 +1643,6 @@ body.tipo-v2 .gl-lista .info-link{font-size:11px;}
  }
  cargarLinksGlosario();
  document.getElementById('login-screen').style.display = 'none';
- document.body.classList.toggle('tipo-v2', !!usuarioActual && usuarioActual.rol === 'admin' && ['FEDE','FEDERICO'].includes(primerNombre(usuarioActual)));   // prueba solo Fede: Montserrat y mayúsculas
  document.getElementById('logout-btn').style.display = 'block';
  ocultarPantallas();
  if (role === 'home') {

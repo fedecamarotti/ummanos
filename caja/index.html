@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612151229">
+<link rel="manifest" href="/manifest.webmanifest?v=202612151233">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612151229">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612151233">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,9 +37,9 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612151229">
+<link rel="stylesheet" href="caja.css?v=202612151233">
 </head>
-<body>
+<body class="tipo-v2 estilo-sub">
 <div id="ummLoader" aria-hidden="true"><div class="ul-logo"><img class="ul-base" src="images/logo.png" alt=""><img class="ul-fill" src="images/logo.png" alt=""></div></div>
 
 <!-- ============ LOGIN ============ -->
@@ -776,16 +776,16 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
         <em id="mesMigrado" class="mes-migrado col-hidden">Información migrada de planilla</em>
       </div>
       <div class="s-tabs col-hidden" id="movSubTabs" role="tablist" aria-label="Movimientos">
-        <button class="s-tab active" data-msub="diarios" role="tab"><span class="t-largo">Movimientos diarios</span><span class="t-corto">Diarios</span></button>
-        <button class="s-tab s-tab-badge" data-msub="prueba"><span class="t-largo">Clases de prueba</span><span class="t-corto">Prueba</span> <span class="badge-count col-hidden" id="mSubPruebaN" title="Contactos vencidos">0</span></button>
+        <button class="s-tab active" data-msub="diarios" role="tab"><span class="t-largo">Mov. diarios</span><span class="t-corto">Diarios</span></button>
+        <button class="s-tab s-tab-badge" data-msub="prueba"><span class="t-largo">CDP</span><span class="t-corto">Prueba</span> <span class="badge-count col-hidden" id="mSubPruebaN" title="Contactos vencidos">0</span></button>
         <button class="s-tab s-tab-badge col-hidden" data-msub="deriv" title="Oculto por ahora (no se usa)"><span class="t-largo">Derivaciones</span><span class="t-corto">Deriv.</span> <span class="badge-count col-hidden" id="mSubDerivN" title="Contactos vencidos">0</span></button>
-        <button class="s-tab s-tab-badge" data-msub="pedidos"><span class="t-largo">Pedidos secretaría</span><span class="t-corto">Pedidos</span> <span class="badge-count col-hidden" id="mSubPedN" title="Pedidos pendientes">0</span></button>
-        <button class="s-tab" data-msub="pacientes"><span class="t-largo">Pacientes/alumnos</span><span class="t-corto">Pacientes</span></button>
+        <button class="s-tab s-tab-badge" data-msub="pedidos"><span class="t-largo">Ped. secretaría</span><span class="t-corto">Pedidos</span> <span class="badge-count col-hidden" id="mSubPedN" title="Pedidos pendientes">0</span></button>
+        <button class="s-tab" data-msub="pacientes"><span class="t-largo">Ummanos</span><span class="t-corto">Pacientes</span></button>
         <button class="s-tab s-tab-badge" data-msub="presupuesto"><span class="t-largo">Presupuestos</span><span class="t-corto">Presup.</span> <span class="badge-count col-hidden" id="mSubPresN" title="Presupuestos sin enviar y turnos a confirmar">0</span></button>
         <button class="s-tab" data-msub="supl"><span class="t-largo">Suplementación</span><span class="t-corto">Suplem.</span></button>
-        <button class="s-tab col-hidden" data-msub="pago" id="mSubPago"><span class="t-largo">Pago profesional</span><span class="t-corto">Pago prof.</span></button>
-        <button class="s-tab" data-msub="reporte"><span class="t-largo">Reporte diario</span><span class="t-corto">Reporte</span></button>
-        <button class="s-tab col-hidden" data-msub="horas" id="mSubHoras"><span class="t-largo">Horas secretaría</span><span class="t-corto">Horas</span></button>
+        <button class="s-tab col-hidden" data-msub="pago" id="mSubPago"><span class="t-largo">Pago prof.</span><span class="t-corto">Pago prof.</span></button>
+        <button class="s-tab" data-msub="reporte"><span class="t-largo">Rep. diario</span><span class="t-corto">Reporte</span></button>
+        <button class="s-tab col-hidden" data-msub="horas" id="mSubHoras"><span class="t-largo">Horas sec.</span><span class="t-corto">Horas</span></button>
         <button class="s-tab s-tab-badge" data-msub="deudores">Deudores <span class="badge-count col-hidden" id="mSubDeudoresN">0</span></button>
       </div>
       <div class="su-der"><button type="button" class="btn col-hidden" id="suBtnFijo">Valor fijo</button></div>
@@ -2315,14 +2315,14 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612151229"></script>
-<script src="js/caja.js?v=202612151229"></script>
-<script src="js/sueros.js?v=202612151229"></script>
-<script src="js/cremas.js?v=202612151229"></script>
-<script src="js/paneles.js?v=202612151229"></script>
-<script src="js/pedidos.js?v=202612151229"></script>
-<script src="js/liquidaciones.js?v=202612151229"></script>
-<script src="js/agenda.js?v=202612151229"></script>
-<script src="js/extras.js?v=202612151229"></script>
+<script src="js/base.js?v=202612151233"></script>
+<script src="js/caja.js?v=202612151233"></script>
+<script src="js/sueros.js?v=202612151233"></script>
+<script src="js/cremas.js?v=202612151233"></script>
+<script src="js/paneles.js?v=202612151233"></script>
+<script src="js/pedidos.js?v=202612151233"></script>
+<script src="js/liquidaciones.js?v=202612151233"></script>
+<script src="js/agenda.js?v=202612151233"></script>
+<script src="js/extras.js?v=202612151233"></script>
 </body>
 </html>
