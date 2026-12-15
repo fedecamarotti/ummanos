@@ -929,7 +929,7 @@ function agAbrirBloque(b, pre, modo='dia'){
     ? 'Cambia el mapa de ocupación. El calendario no se toca.'
     : 'Cambia el calendario. El mapa de ocupación no se toca.';
   document.getElementById('agbAlcanceWrap').classList.toggle('col-hidden', modo==='plan');
-  document.querySelectorAll('#agbAlcance [data-a]').forEach(x=> x.classList.toggle('on', x.dataset.a==='dia'));
+  document.getElementById('agbAlcance').value = 'dia';
   if(modo!=='plan') agPintarAlcance();
   document.getElementById('overlayAgBloque').classList.add('show');
   if(!b) setTimeout(()=> document.getElementById('agbProf').focus(), 50);
@@ -939,13 +939,17 @@ async function agGuardarPlantilla(doc, nuevo){
   await db.collection('agendaBloques').doc(doc).set({semanas: nuevo, modificadoPor: currentUser.nombre, modificadoEn: firebase.firestore.FieldValue.serverTimestamp()});
   if(doc==='_plan') agPlan = nuevo; else agCal = nuevo;
 }
+// Aplica (desplegable, 15/12/2026): solo este día / siempre el 1er (2do…) miércoles / todos los miércoles
 function agPintarAlcance(){
   const f = document.getElementById('agbFecha').value;
-  const d = f ? agDeISO(f) : null, w = d ? d.getDay() : 0;
-  const bt = document.querySelector('#agbAlcance [data-a="siempre"]');
-  bt.textContent = (w>=1 && w<=5) ? `Siempre (${AG_DIAS[w-1].toLowerCase()} de semana ${agSemanaDe(d)})` : 'Siempre';
-  bt.disabled = !(w>=1 && w<=5);
-  if(bt.disabled) document.querySelectorAll('#agbAlcance [data-a]').forEach(x=> x.classList.toggle('on', x.dataset.a==='dia'));
+  const d = f ? agDeISO(f) : null, w = d ? d.getDay() : 0, ok = w>=1 && w<=5;
+  const sel = document.getElementById('agbAlcance');
+  const dia = ok ? AG_DIAS[w-1].toLowerCase() : '';
+  const ord = ok ? ['1er','2do','3er','4to'][agSemanaDe(d)-1] : '';
+  sel.querySelector('[value="siempre"]').textContent = ok ? `Siempre el ${ord} ${dia} del mes` : 'Siempre';
+  sel.querySelector('[value="todas"]').textContent = ok ? `Todos los ${dia}` : 'Todas las semanas';
+  sel.querySelectorAll('[value="siempre"],[value="todas"]').forEach(o=> o.disabled = !ok);
+  if(!ok) sel.value = 'dia';
 }
 const agLimpio = b=>{ const o = {c:b.c, p:b.p, d:b.d, h:b.h}; if(b.e) o.e = b.e; if(b.col) o.col = b.col; return o; };
 async function agAgregarDia(fechaISO, b, tipo){
@@ -954,7 +958,8 @@ async function agAgregarDia(fechaISO, b, tipo){
 async function agGuardarBloque(quitar){
   const modo = agBloqueModo, orig = agBloqueEdit;
   const fechaISO = modo==='dia' ? document.getElementById('agbFecha').value : '';
-  const siempre = modo==='dia' && (document.querySelector('#agbAlcance .on')||{dataset:{}}).dataset.a==='siempre';
+  const alcance = modo==='dia' ? document.getElementById('agbAlcance').value : 'dia';
+  const siempre = alcance==='siempre' || alcance==='todas';
   let nuevo = null;
   if(!quitar){
     let p = document.getElementById('agbProf').value.trim();
@@ -984,10 +989,11 @@ async function agGuardarBloque(quitar){
     } else if(siempre){
       const d = agDeISO(fechaISO), s = agSemanaDe(d), w = d.getDay();
       const cal = JSON.parse(JSON.stringify(agCal));
-      cal[s] = cal[s] || {}; cal[s][w] = cal[s][w] || [];
+      const semanas = alcance==='todas' ? [1,2,3,4] : [s];   // "todos los miércoles": las 4 semanas del mes
       if(orig && orig._src==='cal'){ const l = cal[orig._sem][orig._w]; const i = l.findIndex(x=> agMismo(x, orig)); if(i>=0) l.splice(i,1); }
+      if(orig && alcance==='todas') semanas.forEach(k=>{ const l = (cal[k]||{})[w]; if(l){ const i = l.findIndex(x=> agMismo(x, orig)); if(i>=0) l.splice(i,1); } });
       if(orig && orig._src==='dia') await db.collection('agendaBloques').doc(orig._id).update({estado:'anulado', anuladoPor: currentUser.nombre});
-      if(nuevo) cal[s][w].push(agLimpio(nuevo));
+      if(nuevo) semanas.forEach(k=>{ cal[k] = cal[k] || {}; cal[k][w] = cal[k][w] || []; if(!cal[k][w].some(x=> agMismo(x, nuevo) && (x.e||'')===(nuevo.e||''))) cal[k][w].push(agLimpio(nuevo)); });
       await agGuardarPlantilla('_calendario', cal);
       agFecha = d;
     } else {
@@ -1089,7 +1095,6 @@ async function agGuardarBloque(quitar){
   $('agbGuardar').onclick = ()=> agGuardarBloque(false);
   $('agbQuitar').onclick = ()=> agGuardarBloque(true);
   $('agbFecha').onchange = agPintarAlcance;
-  document.querySelectorAll('#agbAlcance [data-a]').forEach(b=> b.onclick = ()=>{ if(!b.disabled) document.querySelectorAll('#agbAlcance [data-a]').forEach(x=> x.classList.toggle('on', x===b)); });
   $('agbDesde').onchange = ()=>{ const h = $('agbHasta').value, de = $('agbDesde').value; $('agbHasta').innerHTML = agOpcionesHasta(de, agMin(h) > agMin(de) ? h : agHHMM(Math.min(agMin(de)+240, AG_FIN*60)), agBloqueModo==='plan' ? 60 : 30); };
   document.querySelectorAll('#agbCons [data-c]').forEach(b=> b.onclick = ()=> b.classList.toggle('on'));   // C1, C2 o los dos
   attachAutocomplete($('agbProf'), ()=> agEsp ? agProfsEsp() : agProfs());
