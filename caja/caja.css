@@ -2717,3 +2717,6 @@ body.tipo-v2 .modal .ag-seg-visita{gap:10px;}
 body.tipo-v2 .modal .ag-seg-visita button{text-decoration:none;padding:4px 2px 5px !important;border-bottom:1.5px solid transparent !important;}
 body.tipo-v2 .modal .ag-seg-visita button.on{border-bottom-color:var(--accent) !important;}
 .agt-form.es-libre .ga-nota{grid-area:trat;}   /* C3: la nota pasa al lugar del tratamiento */
+/* sin franjas (--band 0): las 12 y las 16 van alineadas como el resto (antes quedaban 6px más abajo); solo las 8 sin correr */
+.ag-hora-banda + .ag-hora{transform:translateY(-6px);padding-top:0;}
+.ag-horas > .ag-hora-banda:first-child + .ag-hora{transform:none;padding-top:1px;}
