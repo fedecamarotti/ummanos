@@ -438,8 +438,8 @@ function agRenderCal(){
   </div>`;
   // en PC las filas se estiran para que entre todo el día sin scroll
   const grid = cont.querySelector('.ag-grid');
-  if(!movil){ const cab = grid.querySelector('.ag-horas').getBoundingClientRect().top - cont.getBoundingClientRect().top; const bandV = parseFloat(getComputedStyle(grid).getPropertyValue('--band')), band = isNaN(bandV) ? 14 : bandV;
-    const hf = Math.max(22, Math.floor((cont.clientHeight - cab - 2 - band*AG_CORTES.length)/filas)); grid.style.setProperty('--hf', hf+'px'); }
+  { const cab = grid.querySelector('.ag-horas').getBoundingClientRect().top - cont.getBoundingClientRect().top; const bandV = parseFloat(getComputedStyle(grid).getPropertyValue('--band')), band = isNaN(bandV) ? 14 : bandV;
+    const hf = Math.max(16, Math.min(movil ? 30 : 999, Math.floor((cont.clientHeight - cab - 2 - band*AG_CORTES.length)/filas))); /* mínimo 16 (15/12/2026): de 8 a 20 entra sin scrollear */ grid.style.setProperty('--hf', hf+'px'); }
   agAjustarTextos(cont);
   cont.querySelectorAll('.ag-cabdia[data-f]').forEach(h=> h.onclick = ()=>{ agFecha = agDeISO(h.dataset.f); agVista = agVista==='dia' ? 'semana' : 'dia'; agMostrar(); });
   cont.querySelectorAll('.ag-diatab').forEach(b=> b.onclick = ()=>{ agFecha = agDeISO(b.dataset.f); agMostrar(); });
