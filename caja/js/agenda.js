@@ -345,6 +345,14 @@ function agNumTramos(da, dbb, nom){
   const txt = a===z ? `BLOQUE ${a}` : (z-a===1 ? `BLOQUE ${a} Y ${z}` : `BLOQUES ${a} A ${z}`);
   return `<span class="ag-b-num">${txt}</span>${nom?' - ':''}`;
 }
+// C3 y BL: los días con bloque de SUEROTERAPIA en el calendario principal llevan un bloqueo automático
+// "SUEROTERAPIA EN C3/BL" (no se guarda: se arma con los bloques; los tramos seguidos se unen)
+function agBloqueosSueros(d, esp){
+  const bs = agBloquesDe(d).filter(b=> b.p===AG_SUE).map(b=> [agMin(b.d), agMin(b.h)]).sort((x, y)=> x[0]-y[0]);
+  const unidos = [];
+  bs.forEach(([a, z])=>{ const u = unidos[unidos.length-1]; if(u && a <= u[1]) u[1] = Math.max(u[1], z); else unidos.push([a, z]); });
+  return unidos.map(([a, z])=> ({tipo:'bloqueo', _auto:true, consul:esp, fechaISO:agISO(d), desde:agHHMM(a), hasta:agHHMM(z), detalle:`SUEROTERAPIA EN ${esp}`, estado:'activo'}));
+}
 function agRenderCal(){
   if(agVista==='mes') return agRenderMes();
   const unDia = agVista==='dia' && !agMovil();
@@ -409,6 +417,7 @@ function agRenderCal(){
         ancho.forEach(t=> t._ancho = true);
         lista = [...agDelDia(iso,'C1').filter(t=> !enAncho(t)), ...ancho];
       } else lista = agDelDia(iso, c).filter(t=> !enAncho(t));
+      if(AG_ESP_COMPARTIDOS.includes(agEsp)) lista = [...agBloqueosSueros(d, agEsp), ...lista];   // C3 / BL: bloqueo automático donde hay agenda de sueroterapia
       const turnos = [...agLanesConBloqueos(lista.filter(t=> !t._ancho && agVisible(t.prof))), ...agCarrilesSala(lista.filter(t=> t._ancho && agVisible(t.prof)))].map(t=>{
         const a = agMin(t.desde), b = agMin(t.hasta);
         const k = agPintados.push(t) - 1;
@@ -470,7 +479,7 @@ function agRenderCal(){
       const bn = e.target.closest('.ag-b-nom');
       if(bn){ agAbrirBloque(agBloquesPintados[Number(bn.dataset.b)]); return; }
       const t = e.target.closest('.ag-turno');
-      if(t){ agAbrirTurno(agPintados[Number(t.dataset.k)]); return; }
+      if(t){ const tt = agPintados[Number(t.dataset.k)]; if(tt && tt._auto){ ummAviso(`${tt.detalle}: se genera solo porque en el calendario principal hay agenda de sueroterapia de ${tt.desde} a ${tt.hasta} hs. Para cambiarlo, modificá el bloque de sueroterapia en el calendario principal.`); return; } agAbrirTurno(tt); return; }
       const i = slotDe(e);
       agAbrirTurno(null, {fechaISO: col.dataset.f, consul: col.dataset.c, desde: agHHMM(AG_INI*60 + i*AG_SLOT)});
     });
