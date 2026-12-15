@@ -25,6 +25,11 @@ body:not(.cargando) #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 /* PRUEBA solo Fede (15/12/2026): toda la letra Montserrat, en mayúsculas y sin letras separadas */
 body.tipo-v2, body.tipo-v2 *:not(svg):not(path):not(text){font-family:'Montserrat',sans-serif !important;letter-spacing:0 !important;text-transform:uppercase !important;}
 body.tipo-v2 input[type=email], body.tipo-v2 input[type=password]{text-transform:none !important;}
+body.tipo-v2 .gl-tit{font-size:28px;}
+body.tipo-v2 .gl-bus{font-size:11.5px;}
+body.tipo-v2 .gl-lista{grid-template-columns:repeat(2, minmax(0,1fr));}
+body.tipo-v2 .gl-lista .info-link{font-size:11px;}
+@media (max-width:760px){ body.tipo-v2 .gl-tit{font-size:22px;} body.tipo-v2 .gl-lista{grid-template-columns:minmax(0,1fr);} }
 </style>
 <style>
  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
