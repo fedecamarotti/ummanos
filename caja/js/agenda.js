@@ -757,7 +757,7 @@ function agPintarRep(){
 }
 function agProfDelBloque(fechaISO, consul, desde){
   if(!agConBloques()) return '';
-  const b = agBloquesDe(agDeISO(fechaISO)).find(b=> agEnCons(b, consul) && agMin(desde) >= agMin(b.d) && agMin(desde) < agMin(b.h));
+  const b = agBloquesDe(agDeISO(fechaISO)).find(b=> (AG_ESPACIOS[consul] ? b.c===consul : agEnCons(b, consul)) && agMin(desde) >= agMin(b.d) && agMin(desde) < agMin(b.h));
   if(b && (b.col==='JORNADA' || /jornada/i.test(b.e||''))) return '';   // en jornada atienden varias: que lo escriban
   return b ? b.p : '';
 }
@@ -1055,7 +1055,7 @@ async function agGuardarBloque(quitar){
     if(!p){ alert('Ese paciente no está en la lista de pacientes.'); return; }
     abrirFichaPaciente(p.id);
   };
-  const profDeBloque = ()=>{ if(!agConBloques()) return; if(!agEditId && !$('agtProf').dataset.tocado){ $('agtProf').value = agProfDelBloque($('agtFecha').value, (document.querySelector('#agtCons .on')||{dataset:{}}).dataset.c||'C1', $('agtDesde').value); agPintarSala(); } };
+  const profDeBloque = ()=>{ if(!agConBloques()) return; if(!agEditId && !$('agtProf').dataset.tocado){ $('agtProf').value = agProfDelBloque($('agtFecha').value, agEsp || (document.querySelector('#agtCons .on')||{dataset:{}}).dataset.c||'C1', $('agtDesde').value);   /* en C3 busca el bloque de C3 (antes tomaba el de C1) */ agPintarSala(); } };
   document.querySelectorAll('#agtCons [data-c]').forEach(b=> b.onclick = ()=>{ document.querySelectorAll('#agtCons [data-c]').forEach(x=> x.classList.toggle('on', x===b)); if(b.dataset.c!=='ambos') profDeBloque(); });
   document.querySelectorAll('#agtEstado [data-e]').forEach(b=> b.onclick = ()=> document.querySelectorAll('#agtEstado [data-e]').forEach(x=> x.classList.toggle('on', x===b)));
   document.querySelectorAll('#agtDur [data-d]').forEach(b=> b.onclick = ()=>{ agDurTocada = true; agSetDur(b.dataset.d==='otro' ? 'otro' : Number(b.dataset.d)); });
