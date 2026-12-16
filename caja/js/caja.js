@@ -1899,7 +1899,7 @@ async function pdfFormatoUmmana(opts){
   let y = Math.max(40 + LH, cy + ch) + 22;
   doc.autoTable({
     startY: y, margin:{left:M, right:M, bottom:70},
-    head: [opts.head.map(T)], body: opts.body.map(f=> f.map(T)),
+    head: [opts.head.map(T)], body: opts.body.map(f=> f.map(x=> x && typeof x==='object' ? {...x, content: T(x.content)} : T(x))),   // celdas objeto: títulos de área
     theme: 'plain',
     styles: {font:F, fontSize:9.5, textColor:UMM_TXT, cellPadding:{top:7, bottom:7, left:7, right:7}},
     headStyles: {fillColor:UMM_VERDE, textColor:255, fontStyle:'bold', fontSize:8.5},
@@ -2058,11 +2058,32 @@ document.querySelectorAll('#prMoneda button').forEach(b=> b.onclick = ()=> prSet
 attachAutocomplete(document.getElementById('prPac'), ()=> pacienteRegistry);
 attachAutocomplete(document.getElementById('prProf'), ()=> todosLosNombresDeProfesionales());
 const PR_FUERA = 'TRATAMIENTO FUERA DE LISTA';
-function prConceptosProf(){
-  const prof = mayus(document.getElementById('prProf').value.trim());
+// Varias áreas en un presupuesto (16/12/2026): #prItems tiene filas de tratamiento (.pr-fila) y, para cada área extra,
+// una fila de título (.pr-area-fila) con su Profesional / Área; las filas de abajo son de esa área (si no hay título arriba, de "Dr. Dra. / Área")
+function prAreaDeFila(f){
+  for(let e = f.previousElementSibling; e; e = e.previousElementSibling) if(e.classList.contains('pr-area-fila')) return mayus(e.querySelector('.pr-area').value.trim());
+  return mayus(document.getElementById('prProf').value.trim());
+}
+function prAreas(){ const a = [mayus(document.getElementById('prProf').value.trim())]; document.querySelectorAll('#prItems .pr-area-fila .pr-area').forEach(i=> a.push(mayus(i.value.trim()))); return a; }
+function prConceptosProf(profArg){
+  const prof = profArg!=null ? profArg : mayus(document.getElementById('prProf').value.trim());
   const vistos = new Set();
   return (CONCEPTOS[prof] || []).filter(c=> (c.tipo||'ingreso')!=='egreso' && !c.oculto && !vistos.has(c.concepto) && vistos.add(c.concepto))
     .sort(ordenListaPrecios);
+}
+function prAgregarArea(nombre){
+  const h = document.createElement('div'); h.className = 'pr-area-fila';
+  h.innerHTML = `<div class="ac-wrap"><input type="text" class="pr-area" placeholder="Otra área / profesional…" autocomplete="off"></div><button type="button" class="btn-quitar" title="Quitar esta área y sus tratamientos">✕</button>`;
+  document.getElementById('prItems').appendChild(h);
+  const inp = h.querySelector('.pr-area'); if(nombre) inp.value = nombre;
+  attachAutocomplete(inp, ()=> todosLosNombresDeProfesionales(), ()=> setTimeout(prRecalc, 0));
+  ['input','change'].forEach(ev=> inp.addEventListener(ev, ()=> setTimeout(prRecalc, 0)));
+  h.querySelector('.btn-quitar').onclick = ()=>{
+    for(let e = h.nextElementSibling; e && !e.classList.contains('pr-area-fila'); ){ const sig = e.nextElementSibling; e.remove(); e = sig; }
+    h.remove(); if(!document.querySelector('#prItems .pr-fila')) prAgregarFila(); prRecalc();
+  };
+  if(!nombre) setTimeout(()=> inp.focus(), 0);
+  return h;
 }
 function prAgregarFila(){
   const d = document.createElement('div'); d.className = 'pr-fila';
@@ -2075,9 +2096,9 @@ function prAgregarFila(){
     if(v){ det.dataset.acSiempreBak = PR_FUERA; delete det.dataset.acSiempre; det.setAttribute('data-ac-libre',''); det.placeholder = 'Escribí el tratamiento…'; }
     else { det.dataset.acSiempre = PR_FUERA; det.removeAttribute('data-ac-libre'); det.placeholder = 'Elegí el tratamiento…'; }
   };
-  attachAutocomplete(det, ()=> d.classList.contains('libre') ? [] : prConceptosProf().map(c=> c.concepto), valor=>{
+  attachAutocomplete(det, ()=> d.classList.contains('libre') ? [] : prConceptosProf(prAreaDeFila(d)).map(c=> c.concepto), valor=>{
     if(valor === PR_FUERA){ det.value = ''; setLibre(true); det.focus(); setTimeout(()=> det.focus(), 0); return; }
-    const c = prConceptosProf().find(x=> x.concepto===valor);
+    const c = prConceptosProf(prAreaDeFila(d)).find(x=> x.concepto===valor);
     const val = d.querySelector('.pr-val');
     if(c && c.valor && (c.valorMoneda||'$')===prMon){ val.value = Number(c.valor).toLocaleString('es-AR'); prRecalc(); }
   });
@@ -2086,7 +2107,7 @@ function prAgregarFila(){
       if(document.activeElement===det) return;   // sigue escribiendo (p. ej. recién eligió "fuera de lista" y volvió al casillero)
       if(d.classList.contains('libre')){ if(!det.value.trim()) setLibre(false); return; }
       // si no eligió de la lista, se borra: lo libre solo va por "Tratamiento fuera de lista"
-      if(det.value.trim() && !prConceptosProf().some(c=> c.concepto===mayus(det.value.trim()))){ det.value = ''; prRecalc(); }
+      if(det.value.trim() && !prConceptosProf(prAreaDeFila(d)).some(c=> c.concepto===mayus(det.value.trim()))){ det.value = ''; prRecalc(); }
     }, 150);
   });
 
@@ -2095,10 +2116,12 @@ function prAgregarFila(){
   d.querySelector('.btn-quitar').onclick = ()=>{ d.remove(); if(!document.querySelector('#prItems .pr-fila')) prAgregarFila(); prRecalc(); };
 }
 document.getElementById('prAgregar').onclick = prAgregarFila;
+document.getElementById('prOtraArea').onclick = ()=>{ prAgregarArea(); prAgregarFila(); prRecalc(); };
 document.getElementById('prDesc').onchange = prRecalc;
 document.getElementById('prTotalInp').addEventListener('input', e=>{ formatearInputMonto(e.target); prRecalc(); });
 function prDatos(){
   const items = [...document.querySelectorAll('#prItems .pr-fila')].map(f=> ({
+    area: prAreaDeFila(f),
     det: mayus(f.querySelector('.pr-det').value.trim()),
     cant: Number(f.querySelector('.pr-cant').value) || 1,
     val: Number(f.querySelector('.pr-val').value.replace(/\D/g,'')) || 0,
@@ -2114,7 +2137,8 @@ function prDatos(){
 }
 // Suplementos: se suma solo el costo administrativo (el mismo valor fijo de Suplementación; si Fede lo cambia, cambia acá)
 let prAdmQuitado = false;
-const prEsSuplementos = ()=> /SUPLEMENT|^SUP\. VIP$/.test(mayus(document.getElementById('prProf').value.trim()));   // SUP. VIP (antes SUPLEMENTOS)
+// Un solo costo administrativo si hay cualquier suplemento (SUP. VIP, SUP. BIOHELPER o SUP. YSONUT) en alguna de las áreas (16/12/2026); se puede sacar con la ✕
+const prEsSuplementos = ()=> prAreas().some(a=> /SUPLEMENT|^SUP\. (VIP|BIOHELPER|YSONUT)$/.test(a));
 function prAdmMonto(){ return prEsSuplementos() && !prAdmQuitado && prMon==='$' ? suFijoActual() : 0; }
 function prAdmPintar(){
   const sup = prEsSuplementos() && prMon==='$';
@@ -2165,10 +2189,12 @@ function abrirPresupuestoEditar(pr){
   prSetMon(pr.moneda || '$');
   prSetTotModo(!pr.sinTotal);
   document.getElementById('prItems').innerHTML = '';
+  let areaAct = mayus(pr.profesional || '');
   (pr.items || []).forEach(it=>{
+    if(it.area && it.area !== areaAct){ prAgregarArea(it.area); areaAct = it.area; }
     prAgregarFila();
     const f = document.querySelector('#prItems .pr-fila:last-child');
-    const enLista = prConceptosProf().some(c=> c.concepto===mayus(it.det||''));
+    const enLista = prConceptosProf(prAreaDeFila(f)).some(c=> c.concepto===mayus(it.det||''));
     if(!enLista && it.det){   // tratamiento fuera de lista: la fila queda como texto libre
       const det = f.querySelector('.pr-det'); f.classList.add('libre');
       det.dataset.acSiempreBak = det.dataset.acSiempre || ''; delete det.dataset.acSiempre; det.setAttribute('data-ac-libre','');
@@ -2201,6 +2227,18 @@ const UMM_CONTACTO = [['ic-mail','info@ummana.ar'],['ic-wa','11 3920-8108'],['ic
 // Arma el PDF de un presupuesto a partir de sus datos (se usa al crearlo y al volver a abrirlo desde la ficha)
 // presupuesto-apellido-nombre-dd-mm-aaaa.pdf
 const prArchivo = pr=>{ const [y,m,d] = String(pr.fechaISO||'').split('-'); return `presupuesto-${String(pr.paciente||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()}-${d}-${m}-${y}.pdf`; };
+// Presupuesto con varias áreas: en el PDF cada área lleva su título arriba de sus tratamientos
+const prAreasPdf = pr => pr.areas && pr.areas.length > 1 ? pr.areas : null;
+function prBodyConAreas(pr, fila, nCols){
+  if(!prAreasPdf(pr)) return pr.items.map(fila);
+  const out = []; let act = null;
+  pr.items.forEach(i=>{
+    const a = i.area || pr.profesional || '';
+    if(a !== act){ act = a; out.push([{content: a, colSpan: nCols, styles: {fontStyle:'bold', fillColor:[238,232,214], fontSize:8.5}}]); }
+    out.push(fila(i));
+  });
+  return out;
+}
 async function pdfPresupuesto(pr){
   if(pr.sinTotal) return pdfPresupuestoOpciones(pr);
   const tot = [{lbl:'Subtotal', val: fmtMonto(pr.subtotal, pr.moneda), tipo:'sub'}];
@@ -2209,9 +2247,9 @@ async function pdfPresupuesto(pr){
   tot.push({lbl:'TOTAL', val: fmtMonto(pr.total, pr.moneda), tipo:'total'});
   const doc = await pdfFormatoUmmana({
     titulo: 'PRESUPUESTO',
-    datos: [['PACIENTE', pr.paciente, true], ['FECHA', ecFecha(pr.fechaISO)], ['DR. DRA. / ÁREA', pr.profesional || '-']],
+    datos: [['PACIENTE', pr.paciente, true], ['FECHA', ecFecha(pr.fechaISO)], ['DR. DRA. / ÁREA', prAreasPdf(pr) ? pr.areas.join(' · ') : (pr.profesional || '-')]],
     head: ['Detalle','Cant.','Valor','Subtotal'],
-    body: pr.items.map(i=> [i.det, String(i.cant), fmtMonto(i.val, pr.moneda), fmtMonto(i.cant * i.val, pr.moneda)]),
+    body: prBodyConAreas(pr, i=> [i.det, String(i.cant), fmtMonto(i.val, pr.moneda), fmtMonto(i.cant * i.val, pr.moneda)], 4),
     columnStyles: {1:{halign:'center', cellWidth:44}, 2:{halign:'right', cellWidth:90}, 3:{halign:'right', cellWidth:95}},
     totales: tot,
     notas: pr.notas || '',
@@ -2225,17 +2263,17 @@ async function pdfPresupuestoOpciones(pr){
   const pct = pr.descuentoPct || 0;
   const head = ['Opción','Cant.','Valor','Subtotal'];
   if(pct) head.push('Con descuento');
-  const body = pr.items.map(i=>{
+  const body = prBodyConAreas(pr, i=>{
     const sub = i.cant * i.val, f = [i.det, String(i.cant), fmtMonto(i.val, pr.moneda), fmtMonto(sub, pr.moneda)];
     if(pct) f.push(fmtMonto(pr.redondeo ? totalConDescuento(sub, pct, pr.moneda) : sub - Math.round(sub * pct / 100), pr.moneda));
     return f;
-  });
+  }, pct ? 5 : 4);
   const columnStyles = pct
     ? {1:{halign:'center', cellWidth:38}, 2:{halign:'right', cellWidth:78}, 3:{halign:'right', cellWidth:82}, 4:{halign:'right', cellWidth:92, fontStyle:'bold'}}
     : {1:{halign:'center', cellWidth:44}, 2:{halign:'right', cellWidth:90}, 3:{halign:'right', cellWidth:95, fontStyle:'bold'}};
   const doc = await pdfFormatoUmmana({
     titulo: 'PRESUPUESTO',
-    datos: [['PACIENTE', pr.paciente, true], ['FECHA', ecFecha(pr.fechaISO)], ['DR. DRA. / ÁREA', pr.profesional || '-']],
+    datos: [['PACIENTE', pr.paciente, true], ['FECHA', ecFecha(pr.fechaISO)], ['DR. DRA. / ÁREA', prAreasPdf(pr) ? pr.areas.join(' · ') : (pr.profesional || '-')]],
     head, body, columnStyles, totales: pr.costoAdm ? [{lbl:'Costo administrativo', sub:'(se suma a la opción elegida)', val: fmtMonto(pr.costoAdm, pr.moneda), tipo:'sub'}] : [],
     notas: pr.notas || '',
     observaciones: pr.observaciones || PR_OBSERVACIONES,
@@ -2250,13 +2288,16 @@ document.getElementById('descargarPresupuesto').onclick = async ()=>{
   if(!pac){ alert('Completá el paciente.'); return; }
   if(!d.items.length){ alert('Agregá al menos un tratamiento.'); return; }
   if(d.items.some(i=> !i.det || !i.val)){ alert('Cada tratamiento necesita detalle y valor.'); return; }
-  if([...document.querySelectorAll('#prItems .pr-fila:not(.libre) .pr-det')].some(i=> i.value.trim() && !prConceptosProf().some(c=> c.concepto===mayus(i.value.trim())))){
+  if(prAreas().some(a=> !a)){ alert('Completá el profesional / área de cada bloque (o quitalo con la ✕).'); return; }
+  const fueraDeLista = i=>{ const f = i.closest('.pr-fila'); return i.value.trim() && !prConceptosProf(prAreaDeFila(f)).some(c=> c.concepto===mayus(i.value.trim())); };
+  if([...document.querySelectorAll('#prItems .pr-fila:not(.libre) .pr-det')].some(fueraDeLista)){
     alert('Hay tratamientos que no están en la lista. Elegilos de la lista o usá "Tratamiento fuera de lista".'); return;
   }
   const btn = document.getElementById('descargarPresupuesto'); btn.disabled = true;
   try{
     // se guardan solo los datos (no el PDF): ocupa ~1 KB por presupuesto
-    const pr = {paciente: pac, profesional: prof, fechaISO: fecha, moneda: prMon, items: d.items,
+    const areas = [...new Set(prAreas().filter(Boolean))];
+    const pr = {paciente: pac, profesional: prof, ...(areas.length > 1 ? {areas} : {}), fechaISO: fecha, moneda: prMon, items: d.items,
       subtotal: d.sub, costoAdm: d.adm || 0, descuento: d.desc, descuentoLbl: d.descLbl, total: d.total, redondeo: true,
       ...(prConTotal ? {} : {sinTotal: true, descuentoPct: Number((document.getElementById('prDesc').value || '').split('|')[0]) || 0}),
       notas: mayus(document.getElementById('prNotas').value.trim()),

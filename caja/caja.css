@@ -2784,3 +2784,7 @@ body.fede-nav-on .ag-tabs-hoy .s-tab, body.fede-nav-on .ag-tabs-ocup .s-tab{padd
 .ap-form label{display:flex;flex-direction:column;gap:4px;font-size:9.5px;font-weight:700;color:var(--muted);}
 .ap-form input, .ap-form select{padding:6px 9px;border:1px solid var(--border);border-radius:8px;background:#fff;font:inherit;font-size:11px;min-width:120px;}
 .ap-acc{display:flex;align-items:center;gap:22px;margin-top:14px;}
+/* Presupuestos con varias áreas (16/12/2026) */
+.pr-botones{display:flex;gap:14px;flex-wrap:wrap;margin-top:4px;}
+.pr-area-fila{display:grid;grid-template-columns:1fr 34px;gap:6px;align-items:center;margin:12px 0 6px;padding-top:10px;border-top:1px dashed #e2d4b0;}
+.pr-area-fila .pr-area{width:100%;font-weight:700;}
