@@ -2726,3 +2726,16 @@ body.tipo-v2 .modal .ag-seg-visita button.on{border-bottom-color:var(--accent) !
 .ag-grid.sin-bar{--bar:0px;} .ag-grid.esp:not(.sin-bar){--bar:14px;}   /* C3 tiene bloques y barras; CO, BL y SL no */
 /* líneas de la grilla de 1 píxel de pantalla exacto (con zoom 125% algunas salían más gruesas) */
 .ag-tramo{background-image:repeating-linear-gradient(to bottom, #f1e9d6 0 var(--lp,1px), transparent var(--lp,1px) var(--hf)) !important;}
+/* Productos › Stock (15/12/2026): solo cantidad, tabla angosta */
+#cPanelStock .tabla-stock{min-width:0 !important;max-width:760px;margin:0 auto;}
+/* Lista de precios: costo y valor de los productos (antes en Productos › Stock) */
+.lp-prod{display:flex;gap:10px;flex:0 0 auto;align-items:center;}
+.lp-pp{display:flex;align-items:center;gap:5px;margin:0;}
+.lp-pp > span{font-size:9px;font-weight:700;color:var(--muted);white-space:nowrap;}
+.lp-pp input.lp-pv{width:92px;text-align:right;padding:6px 8px;}
+.lp-pp-vacio{width:150px;}
+@media (max-width:760px){
+  .lp-fila .lp-precio.lp-prod{display:flex;grid-row:3;grid-column:3 / -1;gap:6px;justify-content:flex-end;}
+  .lp-pp input.lp-pv{width:74px;}
+  .lp-pp-vacio{display:none;}
+}

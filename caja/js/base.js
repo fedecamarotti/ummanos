@@ -527,7 +527,7 @@ function esVictoria(){ return !!currentUser && currentUser.rol !== 'admin' && se
 // Liquidaciones: Fede y Pedro
 // Agenda y Productos: Fede y Pedro (igual que Liquidaciones)
 function esFedeOPedro(){ return puedeVerLiq(); }
-// Inicio nuevo (prueba con Fede y Pedro): entran directo a la Agenda y arriba ven campanita · GLOSARIO · Menú (solo Fede) · Salir
+// Inicio nuevo (prueba con Fede y Pedro): entran directo a la Agenda y arriba ven campanita · GLOSARIO · Menú · Salir
 function inicioNuevo(){ return esFedeOPedro(); }
 function puedeVerLiq(){ return esFede() || (!!currentUser && currentUser.rol==='admin' && /\bpedro\b/i.test((currentUser.nombre||'').trim())); }
 function puedeVerVictoria(){ return esFede() || esVictoria(); }
@@ -552,9 +552,12 @@ function aplicarRolUI(){
   document.getElementById('btnCremas').classList.toggle('col-hidden', !esFedeOPedro());
   document.getElementById('btnConta').classList.toggle('col-hidden', !esFede());
   document.getElementById('sBtnPacientes').classList.toggle('col-hidden', !esAdminSueros());
+  // Menú de Fede y Pedro (15/12/2026): sin lo que ya está en la pantalla principal (secciones de arriba o subpestañas)
+  if(esFedeOPedro()) ['btnVistaMovimientos','btnCajas','btnPacientes','btnDeudores','btnSueros','btnCremas','btnConta','btnReporteDiario','btnPagoProfesional']
+    .forEach(id=> document.getElementById(id).classList.add('col-hidden'));
   // Fila de secciones arriba y los botones de cada sección debajo (cada uno ve solo lo que tiene acceso)
   const tabs = document.getElementById('fedeTabs');
-  const verTab = {agenda:esFedeOPedro(), movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFedeOPedro(), informes:esAdmin, conta:puedeVerVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
+  const verTab = {agenda:esFedeOPedro(), movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFedeOPedro(), informes:esAdmin && !esFedeOPedro(), conta:puedeVerVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
   tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !verTab[b.dataset.ir]));
   tabs.classList.toggle('una-sola', Object.values(verTab).filter(Boolean).length===1);
   tabs.classList.remove('col-hidden');
@@ -569,16 +572,15 @@ function aplicarRolUI(){
   document.getElementById('movTipo').classList.toggle('chico', esAdmin);
   document.querySelector('#movTipo [data-tipo="ingreso"]').textContent = esAdmin ? 'ING' : 'Ingreso';
   document.querySelector('#movTipo [data-tipo="egreso"]').textContent = esAdmin ? 'EGR' : 'Egreso';
-  // Recepcionistas: "Calcular pago prof." como botón y sin Menú (todo lo que usan está en los botones)
-  document.getElementById('mSubPago').classList.toggle('col-hidden', esAdmin);
+  // "Pago prof." como subpestaña de Movimientos para todos (desde 15/12/2026 también Fede y Pedro; antes lo tenían en el Menú)
+  document.getElementById('mSubPago').classList.remove('col-hidden');
   // Horas secretaría: botón para las chicas (Fede y Pedro lo tienen en Liquidaciones)
   document.getElementById('mSubHoras').classList.toggle('col-hidden', !(typeof lqHsEsChica==='function' && lqHsEsChica()));
   document.getElementById('menuWrap').classList.toggle('col-hidden', !esAdmin);
-  // Inicio nuevo: GLOSARIO en lugar de INICIO; Pedro sin Menú
+  // Inicio nuevo: GLOSARIO en lugar de INICIO (Pedro también tiene Menú desde 15/12/2026)
   document.getElementById('btnGlosario').classList.toggle('col-hidden', !inicioNuevo());
   document.getElementById('btnInicioTop').classList.toggle('col-hidden', inicioNuevo());
   document.getElementById('menuInicio').classList.toggle('col-hidden', inicioNuevo());
-  if(inicioNuevo() && !esFede()) document.getElementById('menuWrap').classList.add('col-hidden');
   document.getElementById('movBar').classList.add('con-tabs');
   document.getElementById('btnNuevo').classList.add('col-hidden');   // "+ Nuevo mov." ahora está debajo de Movimientos
   document.body.classList.toggle('modo-victoria', esVictoria());

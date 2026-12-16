@@ -60,6 +60,7 @@ function suscribirCremas(){
     });
     renderCremas();
     if(typeof lqAlCargarCremas==='function') lqAlCargarCremas();   // las liquidaciones usan "indica" y costos de las ventas
+    if(typeof lpAlCargarCremas==='function') lpAlCargarCremas();   // Lista de precios: costos y valores de productos
   }, err=>{
     document.getElementById('cTbody').innerHTML = `<tr><td colspan="12" class="empty-state" style="color:#a13a3a;">No se pudieron cargar los datos de cremas: ${err.message}</td></tr>`;
   });
@@ -293,7 +294,7 @@ function renderCremasMovs(){
     return fila('', {
       fecha: `<td>${isoToDisplay(m.fechaISO)}</td>`,
       pac: `<td class="left">${m.pac||''}</td>`,
-      conc: `<td class="concepto">${m.concepto||''}${sinStock ? ' <span class="c-aviso" title="Este producto no tiene precios en Stock">sin precio</span>' : ''}</td>`,
+      conc: `<td class="concepto">${m.concepto||''}${sinStock ? ' <span class="c-aviso" title="Este producto no tiene precios en la Lista de precios">sin precio</span>' : ''}</td>`,
       cant: `<td class="c-cant">-${cantMov(m)}</td>`,
       stock: celdaStock(m.id),
       indica: `<td><select class="c-indica" data-id="${m.id}">${opts}</select></td>`,
@@ -302,7 +303,7 @@ function renderCremasMovs(){
         value="${c.pagoEditado ? fmtPesos(c.pago) : (m.moneda==='USD' ? 'US$ ' : '$') + Number(m.valor||0).toLocaleString('es-AR')}"
         title="${c.pagoEditado ? `Editado acá. En la caja: ${m.moneda==='USD' ? 'US$ ' : '$'}${Number(m.valor||0).toLocaleString('es-AR')}. Borralo para volver a ese valor.` : 'Podés poner el valor en pesos (por ejemplo, si pagó en dólares)'}"></td>`,
       costo: !l ? guion : `<td><input class="c-costo ${c.costoEditado ? 'editado' : ''}" data-id="${m.id}" inputmode="numeric" value="${c.aPagar!=null ? fmtPesos(c.aPagar) : ''}" placeholder="—" ${c.bon ? 'disabled' : ''}
-        title="${c.bon ? 'Bonificada: no se le paga al proveedor' : (c.colageno ? 'Costo pagado (sugerido de Stock); lo podés cambiar' : (c.costo!=null ? `Costo ${fmtUsd(c.costo)} × cotización; lo podés cambiar` : 'Sin costo en Stock'))}"></td>`,
+        title="${c.bon ? 'Bonificada: no se le paga al proveedor' : (c.colageno ? 'Costo pagado (sugerido de la Lista de precios); lo podés cambiar' : (c.costo!=null ? `Costo ${fmtUsd(c.costo)} × cotización; lo podés cambiar` : 'Sin costo en la Lista de precios'))}"></td>`,
       cot: !l ? guion : `<td><input class="c-cot" data-id="${m.id}" inputmode="numeric" value="${c.cot ? c.cot.toLocaleString('es-AR') : ''}" placeholder="—"></td>`,
       pagado: l && l.liq ? `<td><span class="pend" title="Se le paga a Gaby en su liquidación del mes siguiente">liquidación</span></td>` : l && l.prepago ? `<td><span class="pend" title="Comprado por adelantado (ver Recuperación de compras en Informes)">compra</span></td>` : `<td>${l ? `<button type="button" class="c-pag-fecha" data-pago="${l.id}" title="Pagado el ${isoToDisplay(l.fechaPago)}${l.proveedor ? ' a ' + l.proveedor : ''} — tocá para ver el detalle">${c.bon ? 'BON' : isoToDisplay(l.fechaPago)}</button>` : '<span class="pend">—</span>'}</td>`,
       prof: l ? `<td class="monto">${celdaMonto(c.prof)}</td>` : guion,
@@ -888,65 +889,26 @@ function renderCremasStock(){
   // ordenado por área (cremas, colágenos, geles, suplementos) y nombre
   const ordenTipo = {crema:0, colageno:1, gel:2, biohelper:3, ysonut:4, libro:5};
   lista.sort((a,b)=> (ordenTipo[tipoProductoCrema(a.prof)] - ordenTipo[tipoProductoCrema(b.prof)]) || (a.nombre||a.codigo).localeCompare(b.nombre||b.codigo, 'es', {numeric:true}));
-  if(!lista.length){ tb.innerHTML = `<tr><td colspan="9" class="empty-state">${ocultos.size && !cVerOcultos ? 'No hay productos a la vista (hay ocultos: tocá el ojito de arriba para verlos).' : 'No hay productos en la Lista de precios.'}</td></tr>`; document.getElementById('cStockFoot').innerHTML = ''; return; }
-  const guion = '<td><span class="pend">—</span></td>';
-  const inp = (p, campo, mon, s)=> `<td><input class="c-precio" data-k="${escAttr(p.clave)}" data-campo="${campo}" data-mon="${mon}" inputmode="decimal" value="${precioTxt(s[campo], mon)}"></td>`;
+  if(!lista.length){ tb.innerHTML = `<tr><td colspan="4" class="empty-state">${ocultos.size && !cVerOcultos ? 'No hay productos a la vista (hay ocultos: tocá el ojito de arriba para verlos).' : 'No hay productos en la Lista de precios.'}</td></tr>`; document.getElementById('cStockFoot').innerHTML = ''; return; }
+  // Desde 15/12/2026 en Stock queda solo la cantidad: costos y valores se editan en la Lista de precios
   tb.innerHTML = lista.map(p=>{
-    const s = cremasStock[p.clave] || {};
-    const pesos = esColageno(p.prof), oc = ocultos.has(p.clave);
-    const libro = tipoProductoCrema(p.prof)==='libro';   // libros sin costo: el 90% de la venta va a la liquidación de Mariela
+    const oc = ocultos.has(p.clave);
     return `<tr class="${oc ? 'c-oculto' : ''}">
       <td class="left">${p.nombre || p.codigo}</td>
       <td class="codigo">${p.prof}</td>
-      ${pesos && !libro ? inp(p,'costo','ars',s) : guion}
-      ${pesos ? guion : inp(p,'costo','usd',s)}
-      ${pesos ? inp(p,'venta','ars',s) : guion}
-      ${pesos ? guion : inp(p,'venta','usd',s)}
       <td class="${stockTxt(p.clave).neg ? 'neg' : ''}" style="font-weight:700;">${stockTxt(p.clave).txt}</td>
       <td class="editcol"><button class="c-ojo ${oc ? 'oculto' : ''}" data-ojo="${escAttr(p.clave)}" title="${oc ? 'Volver a mostrar (en Stock y en la caja)' : 'Ocultar: no lo tenemos más (deja de aparecer en Stock y en la caja)'}">${oc ? OJO_TACHADO : OJO}</button></td>
-      <td class="editcol"><button class="c-quitar" title="Eliminar producto" data-quitar="${escAttr(p.clave)}">✕</button></td>
     </tr>`;
   }).join('');
-  // Totales de lo que está a la vista: costo del stock en pesos y en dólares, y unidades
-  let tUnid = 0, tCostoUsd = 0, tCostoArs = 0;
-  lista.forEach(p=>{
-    const n = stockProducto(p.clave);
-    if(n==null || cremasVentas==null) return;
-    tUnid += n;
-    const st = cremasStock[p.clave] || {}, u = Math.max(0, n);   // el valor se calcula sobre lo que hay (sin negativos)
-    if(st.costo==null || st.costo==='') return;
-    if(esColageno(p.prof)) tCostoArs += u * Number(st.costo); else tCostoUsd += u * Number(st.costo);
-  });
-  const usd = v => 'USD ' + Math.round(v).toLocaleString('es-AR');
+  // Totales de lo que está a la vista: unidades (la valuación en pesos/dólares pasó a Productos › Informes)
+  let tUnid = 0;
+  lista.forEach(p=>{ const n = stockProducto(p.clave); if(n!=null && cremasVentas!=null) tUnid += n; });
   document.getElementById('cStockFoot').innerHTML = `<tr>
     <td colspan="2" class="left">TOTALES <span class="tot-cant">(${lista.length} ${lista.length===1?'producto':'productos'})</span></td>
-    <td title="Costo de lo que hay en stock (unidades × costo)">${tCostoArs ? fmtPesos(tCostoArs) : '<span class="pend">—</span>'}</td>
-    <td title="Costo de lo que hay en stock (unidades × costo)">${tCostoUsd ? usd(tCostoUsd) : '<span class="pend">—</span>'}</td>
-    <td></td><td></td>
     <td class="${tUnid<0?'neg':''}">${tUnid.toLocaleString('es-AR')}</td>
-    <td></td><td></td></tr>`;
-  tb.querySelectorAll('[data-quitar]').forEach(b=> b.onclick = ()=> eliminarProductoCrema(b.dataset.quitar));
+    <td></td></tr>`;
   tb.querySelectorAll('[data-ojo]').forEach(b=> b.onclick = ()=> toggleOcultoProducto(b.dataset.ojo));
-  tb.querySelectorAll('.c-precio').forEach(inp=>{
-    inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.blur(); } });
-    inp.addEventListener('focus', ()=>{   // al editar se ve solo el número
-      const v = (cremasStock[inp.dataset.k]||{})[inp.dataset.campo];
-      inp.value = v==null || v==='' ? '' : String(v).replace('.',',');
-      inp.select();
-    });
-    inp.addEventListener('blur', async ()=>{
-      const k = inp.dataset.k, campo = inp.dataset.campo;
-      const limpio = inp.value.replace(/[^\d,.]/g,'');
-      const v = limpio==='' ? '' : parseDecimal(limpio);
-      inp.value = precioTxt(v, inp.dataset.mon);
-      if(String((cremasStock[k]||{})[campo] ?? '') === String(v)) return;
-      try{
-        await guardarPrecioProducto(k, campo, v, hoyISO());
-        // el valor de venta pasa al concepto (es el precio que ven las chicas en la caja)
-        if(campo==='venta'){ const p = productosCremas().find(x=> x.clave===k); if(p && p.prof) await sincronizarConceptoProducto(p, v); }
-      }catch(e){ alert("No se pudo guardar el precio: " + e.message); }
-    });
-  });
+  // (los costos y valores se editan en la Lista de precios)
 }
 
 /* ---- Compras de Sup. Biohelper / Sup. Ysonut (se compran por adelantado) ----
@@ -1044,7 +1006,7 @@ document.getElementById('ccoGuardar').onclick = async ()=>{
 async function quitarLineaCompra(id){
   if(!esFedeOPedro()) return;
   const l = lineasCompras().find(x=> x.id===id); if(!l) return;
-  if(!await ummConfirm(`¿Eliminar de la compra del ${isoToDisplay(l.fechaISO)} ${Number(l.cant).toLocaleString('es-AR')} × ${l.nombre}?\n\nSe resta del stock. El costo que quedó en Stock no se toca.`)) return;
+  if(!await ummConfirm(`¿Eliminar de la compra del ${isoToDisplay(l.fechaISO)} ${Number(l.cant).toLocaleString('es-AR')} × ${l.nombre}?\n\nSe resta del stock. El costo que quedó en la Lista de precios no se toca.`)) return;
   const nuevas = (cremasCompras||[]).map(c=> c.id!==l.compraId ? c : {...c, lineas: c.lineas.filter((_, i)=> i!==l.idx)})
     .map(c=> c.id!==l.compraId ? c : {...c, total: c.lineas.reduce((a,x)=> a + x.cant * x.unit, 0)})
     .filter(c=> (c.lineas||[]).length);
@@ -1101,12 +1063,39 @@ function renderInformeProductos(){
   document.getElementById('cInfDesde').value = cInfDesde;
   document.getElementById('cInfHasta').value = cInfHasta;
   document.getElementById('cInfVolver').classList.toggle('col-hidden', !(cInfTipo==='recupero' && cInfCompra));
+  document.getElementById('cInfDesde').closest('.s-res-rango').classList.toggle('col-hidden', cInfTipo==='valuacion');   // la valuación es a hoy
   const cont = document.getElementById('cInfRes');
   if(cremasVentas==null){ cont.innerHTML = '<div class="empty-state">Cargando ventas…</div>'; return; }
   const rangoTxt = cInfDesde===cInfHasta ? `del ${fechaLarga(cInfDesde)}` : `del ${fechaLarga(cInfDesde)} al ${fechaLarga(cInfHasta)}`;
   const guion = '<span class="pend">—</span>';
   const kpi = (lbl, v, cls='') => `<div class="s-kpi ${cls}"><div class="lbl">${lbl}</div><div class="val" ${v!=null && v<0 ? 'style="color:#a13a3a;"' : ''}>${v==null ? guion : fmtPesos(v)}</div></div>`;
   const enRango = f => f >= cInfDesde && f <= cInfHasta;
+
+  // Valuación del stock (antes al pie de Productos › Stock): unidades que hay hoy × costo de la Lista de precios
+  if(cInfTipo==='valuacion'){
+    const ocultos = new Set(cremasOcultosVista);
+    const orden = ['crema','colageno','gel','biohelper','ysonut','libro'];
+    const filas = productosCremas().filter(p=> p.prof && !ocultos.has(p.clave)).map(p=>{
+      const n = stockProducto(p.clave), st = cremasStock[p.clave] || {}, t = tipoProductoCrema(p.prof);
+      const u = n==null ? 0 : Math.max(0, n), c = st.costo==null || st.costo==='' ? null : Number(st.costo);
+      return {p, t, n, c, usd: t==='crema', val: c==null ? null : u * c};
+    }).filter(f=> f.n).sort((a,b)=> orden.indexOf(a.t) - orden.indexOf(b.t) || (a.p.nombre||'').localeCompare(b.p.nombre||'', 'es'));
+    const usdTxt = v => 'USD ' + Math.round(v).toLocaleString('es-AR');
+    const totArs = filas.filter(f=> !f.usd && f.val!=null).reduce((s,f)=> s + f.val, 0);
+    const totUsd = filas.filter(f=> f.usd && f.val!=null).reduce((s,f)=> s + f.val, 0);
+    const sinCosto = filas.filter(f=> f.c==null && f.t!=='libro').length;
+    cont.innerHTML = `<h3>Valuación del stock a hoy</h3>
+      <div class="sub">Unidades que hay en stock × costo de la Lista de precios. Cremas en dólares; el resto en pesos.${sinCosto ? ` ${sinCosto} ${sinCosto===1?'producto no tiene':'productos no tienen'} costo cargado.` : ''}</div>
+      <div class="s-kpis"><div class="s-kpi principal"><div class="lbl">Stock en pesos</div><div class="val">${fmtPesos(totArs)}</div></div>
+        <div class="s-kpi"><div class="lbl">Stock en dólares (cremas)</div><div class="val">${usdTxt(totUsd)}</div></div>
+        <div class="s-kpi"><div class="lbl">Unidades</div><div class="val">${filas.reduce((s,f)=> s + Math.max(0, f.n), 0).toLocaleString('es-AR')}</div></div></div>
+      <div class="inf-wrap"><table class="inf-tabla"><thead><tr><th style="text-align:left">Producto</th><th>Área</th><th>Stock</th><th>Costo</th><th>Valuación</th></tr></thead><tbody>
+      ${filas.map(f=> `<tr><td style="text-align:left">${f.p.nombre || f.p.clave}</td><td>${f.p.prof}</td><td class="${f.n<0?'neg':''}">${f.n.toLocaleString('es-AR')}</td>
+        <td>${f.c==null ? guion : (f.usd ? 'USD ' + f.c.toLocaleString('es-AR', {maximumFractionDigits:2}) : fmtPesos(f.c))}</td>
+        <td>${f.val==null ? guion : (f.usd ? usdTxt(f.val) : fmtPesos(f.val))}</td></tr>`).join('') || '<tr><td colspan="5" class="empty-state">No hay productos con stock.</td></tr>'}
+      </tbody></table></div>`;
+    return;
+  }
 
   if(cInfTipo==='recupero'){
     const todas = recuperoComprasSup();
@@ -1181,7 +1170,7 @@ function renderInformeProductos(){
     <div class="inf-wrap"><table class="inf-tabla">
       <colgroup><col><col style="width:80px"><col style="width:120px"><col style="width:120px"><col style="width:110px"><col style="width:120px"></colgroup>
       <thead><tr><th class="left">Producto</th><th>Ventas</th><th>Ingreso</th><th>Insumos</th><th>50% prof</th><th>Ummana</th></tr></thead>
-      <tbody>${filas.length ? filas.map(r=> `<tr><td class="left">${r.nombre}${r.pend ? ` <span class="pend">(${r.pend} ${prepago ? 'sin costo en Stock' : 'sin pago al prov.'})</span>` : ''}</td><td>${r.n}</td>
+      <tbody>${filas.length ? filas.map(r=> `<tr><td class="left">${r.nombre}${r.pend ? ` <span class="pend">(${r.pend} ${prepago ? 'sin costo en Lista de precios' : 'sin pago al prov.'})</span>` : ''}</td><td>${r.n}</td>
         <td class="monto">${fmtPesos(r.pago)}</td><td class="monto">${r.n > r.pend ? fmtPesos(r.ins) : guion}</td><td class="monto">${r.n > r.pend ? fmtPesos(r.prof) : guion}</td>
         <td class="monto ${r.umm<0?'neg':''}">${r.n > r.pend ? fmtPesos(r.umm) : guion}</td></tr>`).join('') : '<tr><td colspan="6" class="empty-state">No hay ventas en estas fechas.</td></tr>'}</tbody>
       ${filas.length ? `<tfoot><tr><td class="left">TOTALES</td><td>${ventas.length}</td><td class="monto">${fmtPesos(tPago)}</td><td class="monto">${conCosto ? fmtPesos(tIns) : guion}</td><td class="monto">${conCosto ? fmtPesos(tProf) : guion}</td><td class="monto">${conCosto ? fmtPesos(tUmm) : guion}</td></tr></tfoot>` : ''}
