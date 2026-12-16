@@ -1071,3 +1071,23 @@ function protegerBotones(raiz){
     if(f && !f.__sinDoble && f.constructor && f.constructor.name === 'AsyncFunction') b.onclick = sinDobleClic(f);
   });
 }
+
+// Celular: flechitas en las filas de títulos que se deslizan de costado (hay-izq / hay-der según lo que queda por ver)
+function marcarTabsDesliza(el){
+  const tabs = el ? [el] : document.querySelectorAll('.s-tabs');
+  tabs.forEach(t=>{
+    if(!t.offsetParent){ return; }
+    const max = t.scrollWidth - t.clientWidth;
+    t.classList.toggle('hay-izq', max > 2 && t.scrollLeft > 2);
+    t.classList.toggle('hay-der', max > 2 && t.scrollLeft < max - 2);
+    if(!t.style.getPropertyValue('--ft')){   // color de fondo de atrás, para que la flechita lo tape prolijo
+      let p = t.parentElement, bg = '';
+      while(p && (!bg || bg==='transparent' || /rgba\(0, 0, 0, 0\)/.test(bg))){ bg = getComputedStyle(p).backgroundColor; p = p.parentElement; }
+      if(bg && !/rgba\(0, 0, 0, 0\)/.test(bg)) t.style.setProperty('--ft', bg);
+    }
+  });
+}
+document.addEventListener('scroll', e=>{ const t = e.target; if(t && t.classList && t.classList.contains('s-tabs')) marcarTabsDesliza(t); }, true);
+document.addEventListener('click', ()=> setTimeout(()=> marcarTabsDesliza(), 60), true);
+window.addEventListener('resize', ()=> marcarTabsDesliza());
+setInterval(()=> marcarTabsDesliza(), 1500);   // por si una fila cambia sola (aparece o se oculta una pestaña)

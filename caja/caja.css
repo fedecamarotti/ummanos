@@ -2739,3 +2739,32 @@ body.tipo-v2 .modal .ag-seg-visita button.on{border-bottom-color:var(--accent) !
   .lp-pp input.lp-pv{width:74px;}
   .lp-pp-vacio{display:none;}
 }
+/* Agenda (15/12/2026): Hoy y Ocupación con el mismo formato que Semana / Mes y + Bloque */
+.ag-tabs-bloque.invisible{visibility:hidden;}
+.ag-acciones{align-items:center;}
+body.fede-nav-on .ag-tabs-hoy .s-tab, body.fede-nav-on .ag-tabs-ocup .s-tab{padding:5px 12px;font-size:11px;}
+/* Celular: las filas de títulos que se deslizan tienen un poco de aire con el borde y una flechita a cada lado
+   cuando hay más para ver (s-tabs con clases hay-izq / hay-der, las pone marcarTabsDesliza en base.js) */
+@media (max-width:760px){
+  body.estilo-sub .s-tabs{padding:0 10px !important;scroll-padding:0 10px;}
+  .s-tabs::before, .s-tabs::after{content:'';position:sticky;flex:0 0 18px;align-self:stretch;z-index:3;pointer-events:none;opacity:0;transition:opacity .2s;
+    background-repeat:no-repeat;background-size:6px 10px, 100% 100%;}
+  .s-tabs::before{left:0;order:-1;margin-right:-30px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cpath d='M5 1 1 5l4 4' fill='none' stroke='%239c8250' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(90deg, var(--ft, #f8f3e8) 55%, transparent);
+    background-position:3px center, 0 0;}
+  .s-tabs::after{right:0;order:999;margin-left:-30px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cpath d='m1 1 4 4-4 4' fill='none' stroke='%239c8250' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(270deg, var(--ft, #f8f3e8) 55%, transparent);
+    background-position:calc(100% - 3px) center, 0 0;}
+  .s-tabs.hay-izq::before, .s-tabs.hay-der::after{opacity:1;}
+}
+@media (max-width:760px){
+  body.estilo-sub .ag-tabs-bloque, body.estilo-sub .ag-tabs-hoy, body.estilo-sub .ag-tabs-ocup, body.estilo-sub #agVistas{padding:0 !important;}
+}
+@media (max-width:760px){
+  /* sticky cuenta desde adentro del padding: se corre 10px para que la flechita quede justo en el borde */
+  .s-tabs::before{left:-10px;} .s-tabs::after{right:-10px;}
+}
+@media (max-width:760px){
+  .s-tabs::before, .s-tabs::after{flex-basis:24px;}
+  .s-tabs::before{margin-right:-36px;} .s-tabs::after{margin-left:-36px;}
+}

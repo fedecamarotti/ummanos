@@ -589,7 +589,7 @@ function mostrarSubMov(sub){
   document.getElementById('fabNuevo').classList.toggle('col-hidden', sub==='pedidos' && !pdPuedeCrear());
   document.getElementById('pvPanel').classList.toggle('col-hidden', sub!=='presupuesto');
   document.getElementById('suPanel').classList.toggle('col-hidden', sub!=='supl');
-  document.getElementById('suBtnFijo').classList.toggle('col-hidden', !(sub==='supl' && esFede()));
+  document.getElementById('suBtnFijo').classList.toggle('col-hidden', !(sub==='supl' && esFedeOPedro()));
   document.getElementById('cpPanel').classList.toggle('col-hidden', sub!=='prueba');
   document.getElementById('dvPanel').classList.toggle('col-hidden', sub!=='deriv');
   document.getElementById('cgPanel').classList.toggle('col-hidden', sub!=='grande');

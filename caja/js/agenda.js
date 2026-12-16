@@ -207,13 +207,14 @@ function agSuscribir(){
 function agRender(){ if(agSub==='agenda') agRenderCal(); else agRenderOcup(); agPintarOjo(); }
 function agMostrar(){
   agSuscribir();
-  document.querySelectorAll('#agSubTabs [data-agsub]').forEach(b=>{
-    if(b.dataset.agsub.startsWith('esp-')) b.classList.toggle('col-hidden', !esFede());
+  document.querySelectorAll('#vistaAgenda [data-agsub]').forEach(b=>{
+    if(b.dataset.agsub.startsWith('esp-')) b.classList.toggle('col-hidden', !esFedeOPedro());   // C3 / CO / BL / SL: Fede y Pedro
     b.classList.toggle('active', b.dataset.agsub===(agEsp ? 'esp-'+agEsp : agSub));
   });
   document.getElementById('agCal').classList.toggle('col-hidden', agSub!=='agenda');
   document.getElementById('agOcup').classList.toggle('col-hidden', agSub!=='ocup');
-  document.getElementById('agAcciones').classList.toggle('invisible', agSub!=='agenda' || !agConBloques());
+  // Ocupación queda siempre a la vista (a la izquierda de + Bloque); + Bloque solo en el calendario principal
+  document.querySelector('#agAcciones .ag-tabs-bloque').classList.toggle('invisible', agSub!=='agenda' || !agConBloques());
   document.getElementById('agHoy').textContent = agSub==='agenda' ? 'Hoy' : 'Este mes';
   document.getElementById('agVistas').classList.toggle('col-hidden', agSub!=='agenda');
   document.querySelectorAll('#agVistas [data-v]').forEach(b=> b.classList.toggle('active', b.dataset.v===agVista));
@@ -1023,7 +1024,7 @@ async function agGuardarBloque(quitar){
 /* ---------- eventos ---------- */
 (function(){
   const $ = id=> document.getElementById(id);
-  document.querySelectorAll('#agSubTabs [data-agsub]').forEach(b=> b.onclick = ()=>{ const v = b.dataset.agsub; if(v.startsWith('esp-')){ agSub = 'agenda'; agEsp = v.slice(4); } else { agSub = v; agEsp = ''; } agMostrar(); });
+  document.querySelectorAll('#vistaAgenda [data-agsub]').forEach(b=> b.onclick = ()=>{ const v = b.dataset.agsub; if(v.startsWith('esp-')){ agSub = 'agenda'; agEsp = v.slice(4); } else { agSub = v; agEsp = ''; } agMostrar(); });
   const mover = s=>{
     if(agSub==='ocup') agFecha = new Date(agFecha.getFullYear(), agFecha.getMonth()+s, 1);
     else if(agVista==='mes') agFecha = new Date(agFecha.getFullYear(), agFecha.getMonth()+s, 1);
