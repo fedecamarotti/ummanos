@@ -133,7 +133,7 @@ function agProfsEsp(esp=agEsp){
   const sis = (typeof todosLosNombresDeProfesionales==='function') ? todosLosNombresDeProfesionales() : [];
   return AG_ESPACIOS[esp].profs.map(n=> sis.find(x=> agSinAc(x)===agSinAc(n)) || n);
 }
-let agVista = 'semana';                // calendario: 'semana' | 'dia' | 'mes'
+let agVista = 'dia';                   // calendario: 'semana' | 'dia' | 'mes' — arranca siempre en HOY (vista del día, pedido de Fede 15/12/2026)
 let agTurnos = [];
 let agSeries = [];                      // bloqueos que se repiten (recurrente:true)
 let agUnsubSeries = null;
@@ -218,6 +218,7 @@ function agMostrar(){
   document.getElementById('agHoy').textContent = agSub==='agenda' ? 'Hoy' : 'Este mes';
   document.getElementById('agVistas').classList.toggle('col-hidden', agSub!=='agenda');
   document.querySelectorAll('#agVistas [data-v]').forEach(b=> b.classList.toggle('active', b.dataset.v===agVista));
+  document.getElementById('agHoy').classList.toggle('active', agSub==='agenda' && agVista==='dia' && agISO(agFecha)===agISO(agHoy()));
   agRender();
 }
 
@@ -1035,7 +1036,7 @@ async function agGuardarBloque(quitar){
   document.querySelectorAll('#agVistas [data-v]').forEach(b=> b.onclick = ()=>{ agVista = b.dataset.v; agMostrar(); });
   $('agPrev').onclick = ()=> mover(-1);
   $('agNext').onclick = ()=> mover(1);
-  $('agHoy').onclick = ()=>{ if(agSub==='agenda'){ agFecha = new Date(); agVista = 'dia'; } else agFecha = agHoy(); agMostrar(); };
+  $('agHoy').onclick = ()=>{ if(agSub==='agenda'){ agFecha = agHoy(); agVista = 'dia'; } else agFecha = agHoy(); agMostrar(); };
   $('agPeriodo').onclick = ()=>{ const i = $('agSalto'); i.value = agISO(agFecha); try{ i.showPicker(); }catch(_){ i.focus(); i.click(); } };
   $('agSalto').onchange = e=>{ if(e.target.value){ agFecha = agDeISO(e.target.value); agMostrar(); } };
   const fechaNueva = ()=> agISO(agMovil() || agVista!=='semana' || agDiasVisibles().some(d=> agISO(d)===agISO(new Date())) ? agFecha : agLunes(agFecha));

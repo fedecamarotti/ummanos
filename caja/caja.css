@@ -2768,3 +2768,5 @@ body.fede-nav-on .ag-tabs-hoy .s-tab, body.fede-nav-on .ag-tabs-ocup .s-tab{padd
   .s-tabs::before, .s-tabs::after{flex-basis:24px;}
   .s-tabs::before{margin-right:-36px;} .s-tabs::after{margin-left:-36px;}
 }
+.ag-tabs-hoy{margin-left:14px;}
+@media (max-width:760px){ .ag-tabs-hoy{margin-left:10px;} }
