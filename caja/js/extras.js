@@ -1733,7 +1733,7 @@ document.addEventListener('keydown', e=>{
    · Pago prof., Ummana y Liq. prof. solo los ven Fede y Pedro (admins).
    · El valor fijo vive en suplementacion/_config (lo cambia Fede con el botón "Valor fijo").
    ===================================================================== */
-const SU_PROVS = ['VIP'];   // desde 15/12/2026 solo VIP: Biohelper e Ysonut se venden por Productos (Sup. Biohelper / Sup. Ysonut)
+const SU_PROVS = ['VIP','YSONUT','BIOHELPER'];   // 16/12/2026: vuelven Biohelper e Ysonut (seguimiento de presupuestos de Tiara); su % al profesional NO sale de acá sino de las ventas (Productos › Sup. Biohelper / Ysonut)
 const SU_FIJO_INICIAL = 15000;
 let suLista = null, unsubSu = null, suMesSuscripto = null, suPendiente = false, suConfig = null, unsubSuCfg = null, suFoco = null;
 const suEsAdmin = ()=> !!currentUser && currentUser.rol === 'admin';
@@ -1748,6 +1748,7 @@ const suFijoDe = x => (x.fijo!==undefined && x.fijo!==null) ? Number(x.fijo) : s
 function suPagoProf(x){
   if(x.pagoProfImp!==undefined && x.pagoProfImp!==null) return Number(x.pagoProfImp);
   if(normBusqueda(x.profDeriva||'')==='particular' || !x.profDeriva) return 0;
+  if(x.prov && x.prov!=='VIP') return 0;   // Biohelper / Ysonut: el % del profesional sale de las ventas en Productos, no de esta planilla
   if(x.valorPx==null) return 0;
   return Math.round(Math.max(0, Number(x.valorPx) - suFijoDe(x)) * 0.25);
 }
@@ -1852,7 +1853,7 @@ function suCambio(el){
   if(campo==='paciente') v = mayus(String(v).trim());
   if(campo==='profDeriva' || campo==='prov'){
     v = suDeLista(campo==='prov' ? SU_PROVS : suProfesionales(), v);
-    if(v==null){ el.value = x[campo]||''; alert(campo==='prov' ? 'En Suplementación el proveedor es solo VIP. Biohelper e Ysonut se cargan en la caja como venta de SUP. BIOHELPER / SUP. YSONUT.' : 'Elegí un profesional de la lista.'); return; }
+    if(v==null){ el.value = x[campo]||''; alert(campo==='prov' ? 'Elegí el proveedor de la lista (VIP, YSONUT o BIOHELPER).' : 'Elegí un profesional de la lista.'); return; }
     el.value = v;
   }
   if(campo==='valorProv'){ v = suNum(v); el.value = suPesos(v); }
