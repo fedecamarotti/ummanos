@@ -53,21 +53,129 @@ async function cajaChicaSaldo(){
 }
 // Plata apartada desde las cajas: egresos de CAJA DIARIA a AHORRO, COMPRA DOLARES y PLAZO FIJO (acumulado, cualquier medio)
 const esCompraDolares = (prof, concepto)=> prof==='CAJA DIARIA' && concepto==='COMPRA DOLARES';
-function apartadosCajaGrande(movs){
-  const r = {ahorro:{}, pf:{}, compraUsd:0, sinCot:0};
+// Apartados (15/12/2026): Ahorro, Plazo fijo y Compra de dólares, cada uno con su libro de movimientos:
+//  · entra: egresos de CAJA DIARIA a AHORRO / PLAZO FIJO / COMPRA DOLARES (cualquier medio y caja; compra = USD comprados)
+//  · intereses (solo plazo fijo): se cargan desde el libro y se guardan en adminCharts/apartados {intereses:[…]}
+//  · sale: retiros = ingresos en caja grande de CAJA DIARIA › RETIRO AHORRO / RETIRO PLAZO FIJO / RETIRO DOLARES
+const AP_DEF = {
+  'ahorro$':  {tit:'Ahorro $',        dep:'AHORRO',         ret:'RETIRO AHORRO',     mon:'$',   int:false, txtDep:'Ingreso a ahorro'},
+  'ahorroUSD':{tit:'Ahorro USD',      dep:'AHORRO',         ret:'RETIRO AHORRO',     mon:'USD', int:false, txtDep:'Ingreso a ahorro'},
+  'cpraUSD':  {tit:'Cpra USD',        dep:'COMPRA DOLARES', ret:'RETIRO DOLARES',    mon:'USD', int:false, txtDep:'Compra de dólares'},
+  'pf$':      {tit:'Plazo fijo $',    dep:'PLAZO FIJO',     ret:'RETIRO PLAZO FIJO', mon:'$',   int:true,  txtDep:'Ingreso a plazo fijo'},
+  'pfUSD':    {tit:'Plazo fijo USD',  dep:'PLAZO FIJO',     ret:'RETIRO PLAZO FIJO', mon:'USD', int:true,  txtDep:'Ingreso a plazo fijo'},
+};
+let cgApartados = {intereses: []}, cgApUnsub = null;
+function suscribirApartados(){
+  if(cgApUnsub) return;
+  cgApUnsub = db.collection('adminCharts').doc('apartados').onSnapshot(d=>{ cgApartados = {intereses: [], ...(d.exists ? d.data() : {})}; renderCajaGrande(); if(apAbierto) apRender(); }, e=> console.warn('apartados', e));
+}
+function librosApartados(movs){
+  const L = {}; Object.keys(AP_DEF).forEach(k=> L[k] = []);
+  const ms = x=> x && x.toMillis ? x.toMillis() : 0;
+  let sinCot = 0;
   (movs||[]).forEach(m=>{
-    if(m.prof!=='CAJA DIARIA' || !/^(AHORRO|PLAZO FIJO|COMPRA DOLARES)$/.test(m.concepto||'')) return;
-    if(m.concepto==='COMPRA DOLARES'){
-      if(m.usdComprados!=null) r.compraUsd += Number(m.usdComprados);
-      else if(m.moneda==='USD') r.compraUsd += Number(m.valor)||0;
-      else r.sinCot++;
+    if(m.prof!=='CAJA DIARIA' || m.pendienteAut || m.rechazadoAut) return;
+    const c = m.concepto || '';
+    const nota = m.notas ? ' · ' + m.notas : '';
+    if(c==='COMPRA DOLARES'){
+      const u = m.usdComprados!=null ? Number(m.usdComprados) : (m.moneda==='USD' ? Number(m.valor)||0 : null);
+      if(u==null){ sinCot++; return; }
+      L.cpraUSD.push({fechaISO:m.fechaISO, t:ms(m.creadoEn), det: 'Compra de dólares' + (m.cotizacionCompra ? ` a $${Number(m.cotizacionCompra).toLocaleString('es-AR')}` : '') + nota, v: u, movId: m.id});
       return;
     }
-    const dst = m.concepto==='AHORRO' ? r.ahorro : r.pf;
-    pagosDe(m).filter(p=> p.medio!=='debe').forEach(p=>{ const k = pagoMoneda(m, p)==='USD' ? 'USD' : '$'; dst[k] = (dst[k]||0) + pagoMontoReal(p); });
+    const esDep = c==='AHORRO' || c==='PLAZO FIJO', esRet = /^RETIRO (AHORRO|PLAZO FIJO|DOLARES)$/.test(c);
+    if(!esDep && !esRet) return;
+    const base = c==='AHORRO' || c==='RETIRO AHORRO' ? 'ahorro' : c==='RETIRO DOLARES' ? 'cpra' : 'pf';
+    pagosDe(m).filter(p=> p.medio!=='debe').forEach(p=>{
+      const mon = pagoMoneda(m, p)==='USD' ? 'USD' : '$';
+      const k = base==='cpra' ? 'cpraUSD' : base + mon;
+      if(!L[k]) return;
+      const v = pagoMontoReal(p);
+      L[k].push({fechaISO:m.fechaISO, t:ms(m.creadoEn), det: (esDep ? AP_DEF[k].txtDep : 'Retiro a caja grande (' + (p.medio==='mp' ? 'Mercado Pago' : 'efectivo') + ')') + nota, v: esDep ? v : -v, movId: m.id});
+    });
   });
-  r.compraUsd = Math.round(r.compraUsd*100)/100;
-  return r;
+  (cgApartados.intereses || []).forEach(i=>{ if(L[i.key]) L[i.key].push({fechaISO:i.fechaISO, t:i.creadoMs||0, det:'Intereses generados' + (i.nota ? ' · ' + i.nota : ''), v:Number(i.valor)||0, intId:i.id}); });
+  Object.values(L).forEach(l=>{ l.sort((a,b)=> (a.fechaISO||'').localeCompare(b.fechaISO||'') || a.t - b.t); let s = 0; l.forEach(x=>{ s += x.v; x.saldo = Math.round(s*100)/100; }); });
+  return {L, sinCot};
+}
+function apartadosCajaGrande(movs){
+  const {L, sinCot} = librosApartados(movs);
+  const sal = k => { const l = L[k]; return l.length ? l[l.length-1].saldo : 0; };
+  return {ahorro:{'$': sal('ahorro$'), USD: sal('ahorroUSD')}, pf:{'$': sal('pf$'), USD: sal('pfUSD')}, compraUsd: sal('cpraUSD'), sinCot, L};
+}
+// ---- Libro de un apartado (se abre tocando su botón arriba) ----
+let apAbierto = null, apForm = null;
+function apAbrir(k){ apAbierto = k; apForm = null; apRender(); document.getElementById('overlayApartado').classList.add('show'); }
+function apCerrar(){ apAbierto = null; document.getElementById('overlayApartado').classList.remove('show'); }
+function apRender(){
+  const ov = document.getElementById('overlayApartado'); if(!ov || !apAbierto) return;
+  const k = apAbierto, def = AP_DEF[k], usd = def.mon==='USD';
+  const fmt = v => usd ? 'USD ' + Number(v).toLocaleString('es-AR', {maximumFractionDigits:2}) : fmtPesos(v);
+  const l = librosApartados(cgDatos.movs).L[k];
+  const saldo = l.length ? l[l.length-1].saldo : 0;
+  const filas = l.map(x=> `<tr><td>${isoToDisplay(x.fechaISO).slice(0,5)}</td><td class="left">${escHtml(x.det)}</td>
+      <td class="${x.v<0 ? 'egr' : 'ing'}">${x.v<0 ? '−' : ''}${fmt(Math.abs(x.v))}</td><td class="sal">${fmt(x.saldo)}</td>
+      <td class="editcol">${x.movId ? `<button class="editbtn" title="Ver / editar el movimiento" data-ap-mov="${x.movId}">&#9998;</button>` : `<button class="btn-quitar" title="Quitar estos intereses" data-ap-int="${x.intId}">✕</button>`}</td></tr>`).join('');
+  const hoy = hoyISO();
+  const form = !apForm ? '' : `<div class="ap-form">
+      <label>Fecha <input type="date" id="apFecha" value="${hoy}"></label>
+      <label>${apForm==='int' ? 'Intereses' : 'Retiro'} ${def.mon} <input type="text" id="apMonto" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+      ${apForm==='ret' ? `<label>Entra a caja grande en <select id="apMedio"><option value="efectivo">Efectivo</option><option value="mp">Mercado Pago</option></select></label>` : ''}
+      <button type="button" class="btn btn-primary" id="apAgregar">Agregar</button><button type="button" class="btn" id="apCancelar">Cancelar</button></div>`;
+  ov.querySelector('.modal').innerHTML = `<button class="close-x" id="apX" aria-label="Cerrar">✕</button>
+    <h2>${def.tit}</h2><div class="modal-sub">Saldo ${fmt(saldo)} · movimientos para ir siguiéndolo</div>
+    <div class="ap-tabla-wrap"><table class="cg-tabla ap-tabla"><colgroup><col style="width:58px"><col><col style="width:120px"><col style="width:120px"><col style="width:34px"></colgroup>
+      <thead><tr><th>Fecha</th><th class="left">Detalle</th><th>Valor</th><th>Saldo</th><th></th></tr></thead>
+      <tbody>${filas || '<tr><td colspan="5" class="cg-vacio">Sin movimientos</td></tr>'}</tbody></table></div>
+    ${form}
+    <div class="modal-actions ap-acc">
+      ${def.int ? '<button type="button" class="btn" id="apInt">Intereses generados</button>' : ''}
+      <button type="button" class="btn" id="apRet">Retiro</button>
+      <span style="flex:1"></span><button type="button" class="btn" id="apCerrarBtn">Cerrar</button></div>`;
+  ov.querySelector('#apX').onclick = apCerrar; ov.querySelector('#apCerrarBtn').onclick = apCerrar;
+  if(ov.querySelector('#apInt')) ov.querySelector('#apInt').onclick = ()=>{ apForm = 'int'; apRender(); document.getElementById('apMonto').focus(); };
+  ov.querySelector('#apRet').onclick = ()=>{ apForm = 'ret'; apRender(); document.getElementById('apMonto').focus(); };
+  ov.querySelectorAll('[data-ap-mov]').forEach(b=> b.onclick = ()=>{ apCerrar(); abrirEdicion(b.dataset.apMov); });
+  ov.querySelectorAll('[data-ap-int]').forEach(b=> b.onclick = ()=> apQuitarInteres(b.dataset.apInt));
+  if(apForm){
+    const mi = document.getElementById('apMonto');
+    mi.addEventListener('input', ()=> formatearInputDecimal ? formatearInputDecimal(mi) : null);
+    mi.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); document.getElementById('apAgregar').click(); } });
+    document.getElementById('apCancelar').onclick = ()=>{ apForm = null; apRender(); };
+    document.getElementById('apAgregar').onclick = sinDobleClic(()=> apForm==='int' ? apGuardarInteres(saldo) : apGuardarRetiro(saldo));
+  }
+}
+async function apGuardarInteres(){
+  const k = apAbierto, fechaISO = document.getElementById('apFecha').value, valor = numAR(document.getElementById('apMonto').value);
+  if(!fechaISO){ alert('Elegí la fecha.'); return; }
+  if(!(valor > 0)){ alert('Poné el monto de los intereses.'); return; }
+  const item = {id: 'in' + Date.now().toString(36), key: k, fechaISO, valor, creadoPor: currentUser.nombre, creadoMs: Date.now()};
+  try{ await db.collection('adminCharts').doc('apartados').set({intereses: firebase.firestore.FieldValue.arrayUnion(item)}, {merge:true}); apForm = null; }
+  catch(e){ alert('No se pudieron guardar los intereses: ' + e.message); }
+}
+async function apQuitarInteres(id){
+  const it = (cgApartados.intereses || []).find(i=> i.id===id); if(!it) return;
+  if(!await ummConfirm(`¿Quitar los intereses del ${isoToDisplay(it.fechaISO)} (${Number(it.valor).toLocaleString('es-AR')})?`)) return;
+  try{ await db.collection('adminCharts').doc('apartados').set({intereses: (cgApartados.intereses || []).filter(i=> i.id!==id), quitados: firebase.firestore.FieldValue.arrayUnion({...it, quitadoPor: currentUser.nombre, quitadoMs: Date.now()})}, {merge:true}); }
+  catch(e){ alert('No se pudo quitar: ' + e.message); }
+}
+async function apGuardarRetiro(saldo){
+  const k = apAbierto, def = AP_DEF[k];
+  const fechaISO = document.getElementById('apFecha').value, valor = numAR(document.getElementById('apMonto').value), medio = document.getElementById('apMedio').value;
+  if(!fechaISO){ alert('Elegí la fecha.'); return; }
+  if(!(valor > 0)){ alert('Poné el monto que retirás.'); return; }
+  const fmt = v => def.mon==='USD' ? 'USD ' + Number(v).toLocaleString('es-AR', {maximumFractionDigits:2}) : fmtPesos(v);
+  if(valor > saldo + 0.001 && !await ummConfirm(`El retiro (${fmt(valor)}) es más que el saldo (${fmt(saldo)}). ¿Cargarlo igual?`)) return;
+  if(!await ummConfirm(`El retiro se carga en caja grande.\n\n${fmt(valor)} entran a caja grande en ${medio==='mp' ? 'Mercado Pago' : 'efectivo'}${def.mon==='USD' ? ' (dólares)' : ''} el ${isoToDisplay(fechaISO)}.`, {si:'Cargar retiro', no:'Volver'})) return;
+  try{
+    await db.collection('movimientos').add({
+      fechaISO, fechaDisplay: isoToDisplay(fechaISO), pac: '', prof: 'CAJA DIARIA', concepto: def.ret, codigo: '', notas: '',
+      moneda: def.mon, valor, pagos: [{medio, valor, cobradoPor: 'ummana', saldada: false, fechaSaldadoISO: null, fechaSaldadoDisplay: null}],
+      tieneDeudaPendiente: false, jornada: false, caja: 'grande', tipo: 'ingreso',
+      creadoPor: currentUser.nombre, creadoEn: firebase.firestore.FieldValue.serverTimestamp(), cajaId: 'SIN_CAJA', retiroApartado: k,
+    });
+    apForm = null;
+  }catch(e){ alert('No se pudo cargar el retiro: ' + e.message); }
 }
 function cotCompraNum(){ return Number(String(document.getElementById('inpCotCompra').value||'').replace(/\./g,'').replace(',','.').replace(/[^\d.]/g,'')) || 0; }
 function cotCompraActiva(){ return !document.getElementById('cotCompraWrap').classList.contains('col-hidden'); }
@@ -100,6 +208,7 @@ function renderCajaGrande(){
   const pill = (t, v, tip)=> `<span class="cg-pill"${tip ? ` title="${tip}"` : ''}>${t}<b>${v}</b></span>`;
   const num = (v, mon)=> Number(v||0).toLocaleString('es-AR', mon==='USD' ? {maximumFractionDigits:2} : {});
   // Apartado (Ahorro / Compra de dólares / Plazo fijo): acumulado de esos egresos, por cualquier medio
+  suscribirApartados();
   const ap = apartadosCajaGrande(cgDatos.movs);
   const chTip = cgChica && cgChica.abierta ? 'Caja abierta: lo esperado ahora' : 'Último cierre';
   saldos.innerHTML = pill('CG $', num(total['$'])) + pill('CG USD', num(total.USD,'USD'))
@@ -108,9 +217,10 @@ function renderCajaGrande(){
     + (cgChica ? pill('CC $', num(cgChica.pesos), chTip) + pill('CC USD', cgChica.usd==null ? '—' : num(cgChica.usd,'USD'), chTip)
                : pill('CC', '—'))
     + (()=>{   // apartados: solo los que tienen saldo
-      const ps = (ap.ahorro['$'] ? pill('Ahorro $', num(ap.ahorro['$'])) : '') + (ap.ahorro.USD ? pill('Ahorro USD', num(ap.ahorro.USD,'USD')) : '')
-        + (ap.compraUsd ? pill('Cpra USD', num(ap.compraUsd,'USD'), ap.sinCot ? `Hay ${ap.sinCot} compra(s) sin cotización que no se cuentan` : 'Dólares comprados (pesos ÷ cotización)') : '')
-        + (ap.pf['$'] ? pill('Plazo fijo $', num(ap.pf['$'])) : '') + (ap.pf.USD ? pill('Plazo fijo USD', num(ap.pf.USD,'USD')) : '');
+      const apPill = (k, v, tip)=> Math.abs(v) > 0.004 ? `<button type="button" class="cg-pill cg-pill-ap" data-ap="${k}" title="${tip || 'Ver movimientos'}">${AP_DEF[k].tit}<b>${num(v, AP_DEF[k].mon)}</b></button>` : '';
+      const ps = apPill('ahorro$', ap.ahorro['$']) + apPill('ahorroUSD', ap.ahorro.USD)
+        + apPill('cpraUSD', ap.compraUsd, ap.sinCot ? `Hay ${ap.sinCot} compra(s) sin cotización que no se cuentan` : 'Dólares comprados · ver movimientos')
+        + apPill('pf$', ap.pf['$']) + apPill('pfUSD', ap.pf.USD);
       return ps ? '<span class="cg-sep"></span>' + ps : '';
     })();
   const SECC = [['$','EFECTIVO $','$'], ['USD','EFECTIVO USD','USD'], ['MP','MERCADO PAGO','$'], ['MPUSD','MERCADO PAGO USD','USD']];
@@ -120,13 +230,29 @@ function renderCajaGrande(){
       const v = netoCajaGrande(m)[k]; saldo += v;
       const origen = esCajaGrande(m) ? '' : ` <span class="cg-auto">(${(k==='$'||k==='USD') && esCambioDeGrande(m) ? 'a caja chica' : 'desde caja chica'})</span>`;
       const quien = m.creadoPor ? nombreCortoUsuario(m.creadoPor) : '';
-      return `<tr><td class="editcol"><button class="editbtn" title="Editar" onclick="abrirEdicion('${m.id}')">&#9998;</button></td><td>${ecFecha(m.fechaISO).slice(0,5)}</td><td class="left">${escHtml(m.pac||'')} · ${escHtml(m.concepto||'')}${m.notas ? ' · ' + escHtml(m.notas) : ''}${origen}</td><td>${escHtml(quien)}</td>`
+      const det = `${m.pac||''} · ${m.concepto||''}${m.notas ? ' · ' + m.notas : ''}`;
+      return `<tr data-det="${escAttr(normBusqueda(det + ' ' + ecFecha(m.fechaISO)))}" data-quien="${escAttr(normBusqueda(quien))}"><td class="editcol"><button class="editbtn" title="Editar" onclick="abrirEdicion('${m.id}')">&#9998;</button></td><td>${ecFecha(m.fechaISO).slice(0,5)}</td><td class="left">${escHtml(m.pac||'')} · ${escHtml(m.concepto||'')}${m.notas ? ' · ' + escHtml(m.notas) : ''}${origen}</td><td>${escHtml(quien)}</td>`
         + `<td class="ing">${v>0 ? fmtMonto(v,mon) : ''}</td><td class="egr">${v<0 ? fmtMonto(-v,mon) : ''}</td><td class="sal">${fmtMonto(saldo,mon)}</td></tr>`;
     }).join('');
     return `<div class="sheet-wrap cg-cuadro"><table class="cg-tabla"><colgroup><col style="width:34px"><col style="width:64px"><col><col style="width:100px"><col style="width:130px"><col style="width:130px"><col style="width:140px"></colgroup>
-      <thead><tr><th></th><th>Fecha</th><th class="left cg-tit">${tit}</th><th>Cargó</th><th>Ingreso</th><th>Egreso</th><th>Saldo</th></tr></thead>
+      <thead><tr><th></th><th>Fecha</th><th class="left cg-tit"><input type="text" class="th-search th-search-left cg-bus" data-k="${k}" data-campo="det" placeholder="${tit}" value="${escAttr((cgFiltro[k]||{}).det||'')}" autocomplete="off"></th><th><input type="text" class="th-search cg-bus" data-k="${k}" data-campo="quien" placeholder="Cargó" value="${escAttr((cgFiltro[k]||{}).quien||'')}" autocomplete="off"></th><th>Ingreso</th><th>Egreso</th><th>Saldo</th></tr></thead>
       <tbody>${filas || `<tr><td colspan="7" class="cg-vacio">Sin movimientos este mes · saldo ${fmtMonto(saldo,mon)}</td></tr>`}</tbody></table></div>`;
   }).join('');
+  // buscadores de cada cuadro (cada uno filtra solo su cuadro; el saldo de cada fila no cambia)
+  hoja.querySelectorAll('.cg-bus').forEach(inp=>{
+    inp.addEventListener('input', ()=>{ (cgFiltro[inp.dataset.k] = cgFiltro[inp.dataset.k] || {})[inp.dataset.campo] = inp.value; cgAplicarFiltro(inp.closest('table'), inp.dataset.k); });
+    cgAplicarFiltro(inp.closest('table'), inp.dataset.k);
+  });
+  if(cgFoco){ const el = hoja.querySelector(`.cg-bus[data-k="${cgFoco.k}"][data-campo="${cgFoco.c}"]`); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+  saldos.querySelectorAll('[data-ap]').forEach(b=> b.onclick = ()=> apAbrir(b.dataset.ap));
+  if(apAbierto && !apForm) apRender();
+}
+let cgFiltro = {}, cgFoco = null;
+document.addEventListener('focusin', e=>{ if(e.target.classList && e.target.classList.contains('cg-bus')) cgFoco = {k: e.target.dataset.k, c: e.target.dataset.campo}; });
+document.addEventListener('focusout', e=>{ if(e.target.classList && e.target.classList.contains('cg-bus')) setTimeout(()=>{ if(!(document.activeElement && document.activeElement.classList.contains('cg-bus'))) cgFoco = null; }, 0); });
+function cgAplicarFiltro(tabla, k){
+  const f = cgFiltro[k] || {}, d = normBusqueda(f.det||''), q = normBusqueda(f.quien||'');
+  tabla.querySelectorAll('tbody tr[data-det]').forEach(tr=>{ tr.style.display = (!d || tr.dataset.det.includes(d)) && (!q || tr.dataset.quien.includes(q)) ? '' : 'none'; });
 }
 function netoEfectivoMovimiento(m, mon){
   mon = mon || '$';

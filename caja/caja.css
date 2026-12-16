@@ -2770,3 +2770,17 @@ body.fede-nav-on .ag-tabs-hoy .s-tab, body.fede-nav-on .ag-tabs-ocup .s-tab{padd
 }
 .ag-tabs-hoy{margin-left:14px;}
 @media (max-width:760px){ .ag-tabs-hoy{margin-left:10px;} }
+/* Caja grande (15/12/2026): buscadores por cuadro y libro de Ahorro / Plazo fijo / Cpra USD */
+.cg-tabla th .cg-bus{width:100%;font-size:inherit;font-weight:700;}
+.cg-tabla th.cg-tit .cg-bus::placeholder{color:var(--text);font-weight:800;opacity:1;}
+.cg-pill-ap{cursor:pointer;font-family:inherit;transition:border-color .15s, background .15s;}
+.cg-pill-ap:hover{border-color:var(--accent);background:#fbf3df;}
+.ap-modal{max-width:640px;}
+.ap-tabla-wrap{max-height:52vh;overflow:auto;border:1px solid var(--border);border-radius:12px;}
+.ap-tabla td{padding:6px 8px;border-bottom:1px solid #f0ebdc;text-align:center;font-size:11px;}
+.ap-tabla td.left{text-align:left;}
+.ap-tabla td.ing{color:#2f7a2f;font-weight:600;} .ap-tabla td.egr{color:#a13a3a;font-weight:600;} .ap-tabla td.sal{font-weight:700;}
+.ap-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;margin-top:12px;padding:10px 12px;border:1px dashed #e2d4b0;border-radius:12px;background:#fdf9ee;}
+.ap-form label{display:flex;flex-direction:column;gap:4px;font-size:9.5px;font-weight:700;color:var(--muted);}
+.ap-form input, .ap-form select{padding:6px 9px;border:1px solid var(--border);border-radius:8px;background:#fff;font:inherit;font-size:11px;min-width:120px;}
+.ap-acc{display:flex;align-items:center;gap:22px;margin-top:14px;}
