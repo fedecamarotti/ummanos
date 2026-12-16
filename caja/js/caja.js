@@ -2227,9 +2227,10 @@ const UMM_CONTACTO = [['ic-mail','info@ummana.ar'],['ic-wa','11 3920-8108'],['ic
 // Arma el PDF de un presupuesto a partir de sus datos (se usa al crearlo y al volver a abrirlo desde la ficha)
 // presupuesto-apellido-nombre-dd-mm-aaaa.pdf
 const prArchivo = pr=>{ const [y,m,d] = String(pr.fechaISO||'').split('-'); return `presupuesto-${String(pr.paciente||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()}-${d}-${m}-${y}.pdf`; };
-// Presupuesto con varias áreas: en el PDF cada área lleva su título arriba de sus tratamientos
+// Presupuesto con varias áreas: en el PDF van todas en "Dr. Dra. / Área"; los productos van seguidos, sin título por área
 const prAreasPdf = pr => pr.areas && pr.areas.length > 1 ? pr.areas : null;
 function prBodyConAreas(pr, fila, nCols){
+  return pr.items.map(fila);   // Fede (16/12/2026): sin filas de título por área en el PDF, solo los productos
   if(!prAreasPdf(pr)) return pr.items.map(fila);
   const out = []; let act = null;
   pr.items.forEach(i=>{
