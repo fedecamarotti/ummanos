@@ -1221,9 +1221,9 @@ function renderLibros(){
   tb.innerHTML = ventas.map(m=>{
     const v = valor(m), mar = v==null ? null : libroMarie(v);
     return `<tr><td>${isoToDisplay(m.fechaISO)}</td><td class="left">${escHtml(m.pac||'')}</td><td class="concepto">${escHtml(m.concepto||'')}</td><td>1</td>
-      <td class="monto">${v==null ? 'US$ ' + Number(m.valor||0).toLocaleString('es-AR') : fmtPesos(v)}</td><td class="monto">${celdaMonto(mar)}</td><td class="monto">${celdaMonto(v==null ? null : v - mar)}</td>${v==null ? '<td><span class="pend">—</span></td>' : celdaLiquidacion(m, null, 'libro')}</tr>`;
+      <td class="monto">${v==null ? 'US$ ' + Number(m.valor||0).toLocaleString('es-AR') : fmtPesos(v)}</td>${v==null ? '<td><span class="pend">—</span></td>' : celdaLiquidacion(m, null, 'libro')}<td class="monto">${celdaMonto(mar)}</td><td class="monto">${celdaMonto(v==null ? null : v - mar)}</td></tr>`;
   }).join('') || `<tr><td colspan="8" class="empty-state">No hay ventas de libros en este mes.</td></tr>`;
   const tot = ventas.reduce((a,m)=>{ const v = valor(m); if(v!=null){ a.v += v; a.m += libroMarie(v); } return a; }, {v:0, m:0});
   tf.innerHTML = ventas.length ? `<tr><td colspan="3" class="left">TOTALES <span class="tot-cant">(${ventas.length} ${ventas.length===1?'libro':'libros'})</span></td><td>${ventas.length}</td>
-    <td class="monto">${fmtPesos(tot.v)}</td><td class="monto">${fmtPesos(tot.m)}</td><td class="monto">${fmtPesos(tot.v - tot.m)}</td><td></td></tr>` : '';
+    <td class="monto">${fmtPesos(tot.v)}</td><td></td><td class="monto">${fmtPesos(tot.m)}</td><td class="monto">${fmtPesos(tot.v - tot.m)}</td></tr>` : '';
 }

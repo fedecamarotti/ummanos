@@ -2792,3 +2792,11 @@ body.fede-nav-on .ag-tabs-hoy .s-tab, body.fede-nav-on .ag-tabs-ocup .s-tab{padd
 .tabla-cremas:not(.c-con-liq) .c-col-liq{display:none;}
 .tabla-cremas.tabla-libros{min-width:1066px;}
 @media (max-width:700px){ #cPanelLibros > .sheet-wrap{width:calc(100% - 20px) !important;margin:8px 10px 12px !important;} }
+/* Productos: botones de la barra como palabras subrayadas (como en el resto) */
+#vistaCremas #cBtnAjuste, #vistaCremas #cBtnOcultos, #vistaCremas #cBtnPagados, #vistaCremas #cBtnLinea, #vistaCremas #cBtnStockIni{
+  background:none !important;border:none !important;box-shadow:none !important;border-radius:0;padding:2px 0 !important;min-height:0;height:auto;
+  font-size:11px !important;text-decoration:underline;text-underline-offset:3px;color:var(--text,#3a3226);}
+#vistaCremas #cBtnOcultos{text-decoration:none;border-bottom:1px solid currentColor !important;padding:0 0 2px !important;}
+#vistaCremas #cBtnOcultos svg, #vistaCremas #cBtnOcultos i{width:14px;height:14px;}
+/* Stock: el recuadro del ancho de la tabla (sin espacio vacío a los costados) */
+#cPanelStock > .sheet-wrap{max-width:760px !important;}
