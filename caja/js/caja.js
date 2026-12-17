@@ -924,7 +924,7 @@ async function cargarStockCremasForm(){
   if(overlay.classList.contains('show') && esProfCremas(selProfesional.value||'')) actualizarSoloConceptos();
 }
 function actualizarIndicaVisible(){
-  const ok = movTipo==='ingreso' && esProfCremas(selProfesional.value||'') && ['gel','biohelper','ysonut'].includes(tipoProductoCrema(selProfesional.value||''));   // "Indicó" solo en geles y suplementos (cremas, colágenos y libros no le pagan al profesional)
+  const ok = movTipo==='ingreso' && esProfCremas(selProfesional.value||'') && ['crema','colageno','gel','biohelper','ysonut'].includes(tipoProductoCrema(selProfesional.value||''));   // "Indicó" en todos los productos menos libros (el 50% va al que lo indicó)
   document.getElementById('indicaWrap').classList.toggle('col-hidden', !ok);
   if(typeof alinearProdExtras==='function') alinearProdExtras();
 }
