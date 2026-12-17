@@ -568,6 +568,7 @@ function aplicarRolUI(){
     ['diarios','pedidos','prueba','presupuesto','supl','deudores','pacientes','reporte','deriv','pago']
       .forEach(k=>{ const b = sub.querySelector(`[data-msub="${k}"]`); if(b) sub.appendChild(b); });
   }
+  { const bs = document.querySelector('#movSubTabs [data-msub="supl"]'); if(bs) bs.classList.toggle('col-hidden', esFedeOPedro()); }   // Fede y Pedro: Sup. VIP está en Productos
   // Recepcionistas: Tipo como antes (Ingreso / Egreso) y sin selector de caja (siempre CHICA). Fede y Pedro: ING / EGR + CAJA
   document.getElementById('movTipo').classList.toggle('chico', esAdmin);
   document.querySelector('#movTipo [data-tipo="ingreso"]').textContent = esAdmin ? 'ING' : 'Ingreso';

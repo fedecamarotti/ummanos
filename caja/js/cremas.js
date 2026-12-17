@@ -103,7 +103,7 @@ const cantMov = m=> Math.max(1, parseInt(m && m.cantidad, 10) || 1);
 /* ---- % profesional de cada producto, con historial: cremas/_pctProf → hist: {tipo: [{desde, pct, por}]} ----
    Cada venta usa el % vigente en su fecha. No se puede cambiar desde un mes anterior (esas liquidaciones ya se cerraron). */
 let cremasPctProf = {};
-const PCT_PROF_INICIAL = {crema:50, colageno:50, gel:50, biohelper:50, ysonut:50, libro:90};
+const PCT_PROF_INICIAL = {crema:50, colageno:50, gel:50, biohelper:50, ysonut:50, libro:90, vip:50};
 function pctProfAl(tipo, fechaISO){
   let pct = PCT_PROF_INICIAL[tipo] ?? 50;
   (cremasPctProf[tipo] || []).slice().sort((a,b)=> a.desde < b.desde ? -1 : 1).forEach(h=>{ if(h.desde <= (fechaISO||'9999')) pct = Number(h.pct); });
@@ -162,8 +162,16 @@ function renderCremas(){
   document.getElementById('cMesNext').disabled = mesCremas.year===hoyRef.getFullYear() && mesCremas.month===(hoyRef.getMonth()+1);
   document.getElementById('cMesPrev').disabled = cMesInicio() <= CREMAS_DESDE.slice(0,8) + '01';   // arranca en agosto 2026
   const esLibros = cTab==='libro';
-  const esMovs = cTab!=='stock' && cTab!=='informes' && !esLibros;
-  document.getElementById('cMesSel').style.visibility = esMovs || esLibros ? '' : 'hidden';   // Stock e Informes no van por mes
+  const esVip = cTab==='vip';   // Sup. VIP: la planilla de Suplementación (la misma que usa Tiara en Movimientos)
+  const esMovs = cTab!=='stock' && cTab!=='informes' && !esLibros && !esVip;
+  document.getElementById('cMesSel').style.visibility = esMovs || esLibros || esVip ? '' : 'hidden';
+  { const sp = document.getElementById('suPanel'), vc = document.getElementById('vistaCremas');
+    if(esVip){
+      if(sp.parentElement!==vc) document.getElementById('cPanelInf').after(sp);
+      sp.classList.remove('col-hidden');
+      if(typeof suscribirSupl==='function'){ suscribirSupl(); renderSupl(); }
+    } else if(sp.parentElement===vc) sp.classList.add('col-hidden');
+    document.getElementById('cBtnVipFijo').classList.toggle('col-hidden', !esVip || !esFedeOPedro()); }   // Stock e Informes no van por mes
   document.querySelectorAll('.c-tab[data-ctab]').forEach(b=> b.classList.toggle('active', b.dataset.ctab===cTab));
   // pelotita roja en Cremas / Colágenos / Geles cuando hay ventas sin pagar al proveedor (recordatorio)
   if(cremasVentas!=null){
@@ -183,10 +191,10 @@ function renderCremas(){
   document.getElementById('cBtnLinea').classList.add('col-hidden');   // reemplazado por el + (Cargar pago)
   document.getElementById('cBtnStockIni').classList.add('col-hidden');   // ya no se usa
   const fab = document.getElementById('cBtnPagoNuevo');
-  fab.classList.toggle('col-hidden', !esMovs || cTab==='gel');   // geles: a Gaby se le paga por su liquidación
-  fab.title = esPrepago(cTab) ? 'Cargar compra' : 'Cargar pago'; fab.setAttribute('aria-label', fab.title);
-  document.getElementById('cBtnAjuste').classList.toggle('col-hidden', cTab==='informes');
-  document.getElementById('cBtnPctProf').classList.toggle('col-hidden', !(esMovs || esLibros) || !esFedeOPedro());
+  fab.classList.toggle('col-hidden', !(esMovs || esVip) || cTab==='gel');   // geles: a Gaby se le paga por su liquidación
+  fab.title = esVip ? 'Nueva fila' : esPrepago(cTab) ? 'Cargar compra' : 'Cargar pago'; fab.setAttribute('aria-label', fab.title);
+  document.getElementById('cBtnAjuste').classList.toggle('col-hidden', cTab==='informes' || esVip);
+  document.getElementById('cBtnPctProf').classList.toggle('col-hidden', !(esMovs || esLibros || esVip) || !esFedeOPedro());
   { const hoyPct = pctProfAl(cTab, cMesFin() > hoyISO() ? hoyISO() : cMesInicio());   // el % del mes que se está viendo
     const thP = document.getElementById('cThProf'); if(thP) thP.textContent = `${hoyPct}% prof`;
     const thM = document.getElementById('lThMarie'), thU = document.getElementById('lThUmm');
@@ -653,6 +661,7 @@ function cpgRender(){
 }
 document.getElementById('cBtnPagoNuevo').onclick = ()=>{
   if(!esFedeOPedro()) return;
+  if(cTab==='vip') return suNueva();
   if(esPrepago(cTab)) return abrirCompraSup(cTab);
   document.getElementById('cpgFecha').value = hoyISO();
   document.getElementById('cpgProv').value = PROV_CREMAS[cTab] || 'GISE';
@@ -1244,7 +1253,7 @@ function renderLibros(){
 }
 
 /* ---- Botón "% profesional": fija el % del profesional de la pestaña desde una fecha ---- */
-const NOMBRE_PCT = {crema:'Cremas', colageno:'Colágenos', gel:'Geles', biohelper:'Sup. Biohelper', ysonut:'Sup. Ysonut', libro:'Libros (Marie)'};
+const NOMBRE_PCT = {vip:'Sup. VIP', crema:'Cremas', colageno:'Colágenos', gel:'Geles', biohelper:'Sup. Biohelper', ysonut:'Sup. Ysonut', libro:'Libros (Marie)'};
 function pctProfAbrir(){ pctProfRender(); document.getElementById('overlayPctProf').classList.add('show'); }
 function pctProfCerrar(){ document.getElementById('overlayPctProf').classList.remove('show'); }
 function pctProfRender(){
@@ -1253,7 +1262,7 @@ function pctProfRender(){
   const filas = [{desde:'', pct: PCT_PROF_INICIAL[tipo] ?? 50, ini:true}, ...hist].map(h=> `<tr><td>${h.ini ? 'Inicial' : isoToDisplay(h.desde)}</td><td>${h.pct}%</td><td class="left">${h.ini ? '' : escHtml(h.por||'')}</td></tr>`).join('');
   ov.querySelector('.modal').innerHTML = `<button class="close-x" id="ppX" aria-label="Cerrar">✕</button>
     <h2>% profesional · ${NOMBRE_PCT[tipo] || tipo}</h2>
-    <div class="modal-sub">Hoy: ${pctProfAl(tipo, hoyISO())}% ${tipo==='libro' ? 'para Marie' : 'del margen para el que lo indicó'}. Cada venta usa el % vigente en su fecha.</div>
+    <div class="modal-sub">Hoy: ${pctProfAl(tipo, hoyISO())}% ${tipo==='libro' ? 'para Marie' : tipo==='vip' ? 'de (valor PX − valor fijo − valor prov.) para el que lo indica' : 'del margen para el que lo indicó'}. Cada venta usa el % vigente en su fecha.</div>
     <div class="ap-tabla-wrap"><table class="cg-tabla ap-tabla"><colgroup><col style="width:110px"><col style="width:90px"><col></colgroup>
       <thead><tr><th>Desde</th><th>%</th><th class="left">Cargó</th></tr></thead><tbody>${filas}</tbody></table></div>
     <div class="ap-form">
@@ -1276,7 +1285,9 @@ async function pctProfGuardar(tipo){
   try{
     await db.collection('cremas').doc('_pctProf').set({hist}, {merge:true});
     cremasPctProf = hist; pctProfRender(); renderCremas();
+    if(tipo==='vip' && typeof renderSupl==='function'){ suHeadAdmin = null; renderSupl(); }
     if(typeof lqAlCambiarVentas==='function') lqAlCambiarVentas();
   }catch(e){ ummAviso('No se pudo guardar: ' + e.message); }
 }
 document.getElementById('cBtnPctProf').onclick = pctProfAbrir;
+document.getElementById('cBtnVipFijo').onclick = ()=> document.getElementById('suBtnFijo').click();

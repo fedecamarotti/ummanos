@@ -588,7 +588,9 @@ function mostrarSubMov(sub){
   else if(pdP.parentElement===document.getElementById('vistaMovimientos')) pdP.classList.add('col-hidden');
   document.getElementById('fabNuevo').classList.toggle('col-hidden', sub==='pedidos' && !pdPuedeCrear());
   document.getElementById('pvPanel').classList.toggle('col-hidden', sub!=='presupuesto');
-  document.getElementById('suPanel').classList.toggle('col-hidden', sub!=='supl');
+  { const sp = document.getElementById('suPanel'), vm = document.getElementById('vistaMovimientos');
+    if(sub==='supl' && sp.parentElement!==vm) document.getElementById('pdPanel').before(sp);   // vuelve de Productos
+    if(sp.parentElement===vm) sp.classList.toggle('col-hidden', sub!=='supl'); }
   document.getElementById('suBtnFijo').classList.toggle('col-hidden', !(sub==='supl' && esFedeOPedro()));
   document.getElementById('cpPanel').classList.toggle('col-hidden', sub!=='prueba');
   document.getElementById('dvPanel').classList.toggle('col-hidden', sub!=='deriv');
@@ -1737,7 +1739,11 @@ const SU_PROVS = ['VIP','YSONUT','BIOHELPER'];   // 16/12/2026: vuelven Biohelpe
 const SU_FIJO_INICIAL = 15000;
 let suLista = null, unsubSu = null, suMesSuscripto = null, suPendiente = false, suConfig = null, unsubSuCfg = null, suFoco = null;
 const suEsAdmin = ()=> !!currentUser && currentUser.rol === 'admin';
-const suYM = ()=> mesInicioISO().slice(0,7);
+// En Productos › Sup. VIP (Fede y Pedro) va con el mes de Productos; en Movimientos, con el de Movimientos
+const suEnProductos = ()=>{ const sp = document.getElementById('suPanel'); return !!sp && sp.parentElement && sp.parentElement.id==='vistaCremas'; };
+const suYM = ()=> suEnProductos() && typeof mesCremas!=='undefined' ? `${mesCremas.year}-${String(mesCremas.month).padStart(2,'0')}` : mesInicioISO().slice(0,7);
+// % del profesional que indica (Productos › Sup. VIP › % profesional), vigente en la fecha de la fila
+const suPct = x=> typeof pctProfAl==='function' ? pctProfAl('vip', (x && (x.fechaISO || (x.mes ? x.mes + '-01' : ''))) || hoyISO()) : 50;
 const suFijoActual = ()=> (suConfig && Number(suConfig.fijo) >= 0 && suConfig.fijo !== undefined) ? Number(suConfig.fijo) : SU_FIJO_INICIAL;
 const suPesos = v => (v===null || v===undefined || v==='') ? '' : '$ ' + Number(v).toLocaleString('es-AR');
 const suNum = s => { const d = String(s||'').replace(/[^\d]/g,''); return d ? Number(d) : null; };
@@ -1745,12 +1751,24 @@ function suProfesionales(){ return ['PARTICULAR', ...dvProfesionales().filter(n=
 function suDeLista(lista, v){ const k = normBusqueda(String(v||'').trim()); if(!k) return ''; return lista.find(n=> normBusqueda(n)===k) ?? null; }
 // Fijo de la fila: el que quedó guardado al cargarla (si no, el actual)
 const suFijoDe = x => (x.fijo!==undefined && x.fijo!==null) ? Number(x.fijo) : suFijoActual();
+// Pago al profesional que indica: % (50% de entrada) de lo que queda = valor PX − valor fijo − valor prov. (como en los demás productos)
 function suPagoProf(x){
   if(x.pagoProfImp!==undefined && x.pagoProfImp!==null) return Number(x.pagoProfImp);
   if(normBusqueda(x.profDeriva||'')==='particular' || !x.profDeriva) return 0;
   if(x.prov && x.prov!=='VIP') return 0;   // Biohelper / Ysonut: el % del profesional sale de las ventas en Productos, no de esta planilla
   if(x.valorPx==null) return 0;
-  return Math.round(Math.max(0, Number(x.valorPx) - suFijoDe(x)) * 0.25);
+  return Math.round(Math.max(0, Number(x.valorPx) - suFijoDe(x) - Number(x.valorProv||0)) * suPct(x) / 100);
+}
+// En qué liquidación se le paga: la del mes siguiente a que pagó el paciente (Pagado PX)
+function suLiqTxt(x){
+  if(x.liqProf) return {txt:'liquidada', vacia:false};   // marcadas a mano antes de que se sumara sola
+  if(!x.pagado || !(x.prov==='VIP' || !x.prov) || !suPagoProf(x)) return {txt:'', vacia:true};
+  const base = x.pagadoFechaISO || x.fechaISO || (x.mes ? x.mes + '-01' : '');
+  const [y, mo] = base.slice(0,7).split('-').map(Number); if(!y) return {txt:'', vacia:true};
+  const sig = mo===12 ? 1 : mo+1;
+  const per = typeof lqPersonaDeIndica==='function' ? lqPersonaDeIndica(x.profDeriva) : null;
+  const n = (typeof LIQ_CORTO!=='undefined' && per && LIQ_CORTO[per]) || String(per || x.profDeriva || '').split(/[\s,]+/).filter(Boolean)[per ? 0 : 1] || '';
+  return {txt: `${n} · ${MESES[sig-1].slice(0,3)}`, vacia:false};
 }
 function suUmmana(x){
   if(x.ummanaImp!==undefined && x.ummanaImp!==null) return Number(x.ummanaImp);
@@ -1780,16 +1798,20 @@ function suscribirSupl(){
       });
 }
 // Columnas: [campo, título (con \n = dos renglones), ancho, soloAdmin]
-const SU_COLS = [['fechaISO','Fecha',62],['paciente','Paciente',190],['profDeriva','Prof.\nderiva',170],['prov','Prov.',86],['presPedido','Pres.\npedido',52],
+const SU_COLS = [['fechaISO','Fecha',62],['paciente','Paciente',190],['profDeriva','Indica',170],['prov','Prov.',86],['presPedido','Pres.\npedido',52],
   ['valorProv','Valor\nprov.',86],['valorPx','Valor\nPX',90],['presEnviado','Pres.\nenviado',56],['pagado','Pagado\nPX',54],['pedidoProv','Pedido\na prov.',56],
   ['fechaEntrega','Fecha\nentrega',72],['recibido','Recibido\nUmmana',62],['entregado','Entregado\na PX',70],
-  ['pagoProf','Pago prof.\n25%',84,true],['ummana','Ummana',84,true],['liqProf','Liq.\nprof.',44,true],['_del','',30]];
+  ['liq','Liquidación',110,true],['pagoProf','Prof.\n50%',84,true],['ummana','Ummana',84,true],['_del','',30]];
 let suHeadAdmin = null;
 function suArmarCabecera(){
   const ad = suEsAdmin();
-  if(suHeadAdmin===ad) return;
-  suHeadAdmin = ad;
-  const cols = SU_COLS.filter(c=> ad || !c[3]);
+  // el % del título es el del mes que se mira (si se cambió después, los meses anteriores muestran el que estaba)
+  const ref = suYM()===hoyISO().slice(0,7) ? hoyISO() : suYM() + '-01';
+  const pct = typeof pctProfAl==='function' ? pctProfAl('vip', ref) : 50;
+  const clave = ad + '|' + pct;
+  if(suHeadAdmin===clave) return;
+  suHeadAdmin = clave;
+  const cols = SU_COLS.filter(c=> ad || !c[3]).map(c=> c[0]==='pagoProf' ? [c[0], `Prof.\n${pct}%`, c[2], c[3]] : c);
   document.getElementById('suCols').innerHTML = cols.map(c=> `<col style="width:${c[2]}px">`).join('');
   document.getElementById('suHead').innerHTML = '<tr>' + cols.map(c=>{
     if(c[0]==='_del') return '<th></th>';
@@ -1805,7 +1827,7 @@ function suArmarCabecera(){
   });
 }
 function renderSupl(){
-  if(movSub!=='supl') return;
+  if(movSub!=='supl' && !suEnProductos()) return;
   suArmarCabecera();
   const tb = document.getElementById('suBody');
   if(tb.contains(document.activeElement) && document.activeElement.matches('input[type=text], input[type=date]')){ suPendiente = true; return; }
@@ -1832,7 +1854,7 @@ function renderSupl(){
       <td><input type="text" readonly class="cp-fc" data-campo="fechaEntrega" data-iso="${x.fechaEntrega||''}" value="${cpFechaCorta(x.fechaEntrega)}" placeholder="—"></td>
       <td>${sw('recibido', !!x.recibido)}</td>
       <td>${sw('entregado', !!x.entregado)}</td>
-      ${ad ? `<td class="su-num">${pp ? suPesos(pp) : '–'}</td><td class="su-num">${um==null ? '' : (um ? suPesos(um) : '–')}</td><td><input type="checkbox" data-campo="liqProf" ${x.liqProf?'checked':''}></td>` : ''}
+      ${ad ? (()=>{ const lq = suLiqTxt(x); return `<td class="su-liq">${lq.vacia ? '<span class="pend" title="Se suma a la liquidación del que indica cuando el paciente pagó">—</span>' : escHtml(lq.txt)}</td>`; })() + `<td class="su-num">${pp ? suPesos(pp) : '–'}</td><td class="su-num">${um==null ? '' : (um ? suPesos(um) : '–')}</td>` : ''}
       <td><button type="button" class="cp-del" title="Eliminar">✕</button></td>
     </tr>`;
   }).join('');
@@ -1876,6 +1898,7 @@ function suCambio(el){
     const tds = tr.querySelectorAll('td.su-num'), pp = suPagoProf(x), um = suUmmana(x);
     if(tds[0]) tds[0].textContent = pp ? suPesos(pp) : '–';
     if(tds[1]) tds[1].textContent = um==null ? '' : (um ? suPesos(um) : '–');
+    const tl = tr.querySelector('td.su-liq'); if(tl){ const lq = suLiqTxt(x); tl.innerHTML = lq.vacia ? '<span class="pend">—</span>' : escHtml(lq.txt); }
   }
 }
 suBody.addEventListener('change', e=>{
@@ -1891,6 +1914,8 @@ suBody.addEventListener('click', async e=>{
     const id = sw.closest('tr').dataset.id, campo = sw.dataset.campo, on = !sw.classList.contains('on');
     sw.classList.toggle('on', on); sw.setAttribute('aria-pressed', on ? 'true' : 'false'); sw.title = on ? 'Sí' : 'No';
     const x = (suLista||[]).find(y=> y.id===id); if(x) x[campo] = on;
+    // Pagado PX: se guarda el día en que pagó (de ahí sale en qué liquidación del profesional va)
+    if(campo==='pagado'){ const f = on ? hoyISO() : null; if(x) x.pagadoFechaISO = f; suGuardar(id, {pagado: on, pagadoFechaISO: f}); if(suEsAdmin()) renderSupl(); return; }
     suGuardar(id, {[campo]: on});
     return;
   }
@@ -1967,7 +1992,7 @@ document.getElementById('sufGuardar').onclick = async ()=>{
     sufCerrar();
   }catch(e){ alert('No se pudo guardar: ' + e.message); }
 };
-['mesPrev','mesNext'].forEach(id=> document.getElementById(id).addEventListener('click', ()=>{ if(movSub==='supl'){ suscribirSupl(); renderSupl(); } }));
+['mesPrev','mesNext'].forEach(id=> document.getElementById(id).addEventListener('click', ()=>{ if(movSub==='supl' && !suEnProductos()){ suscribirSupl(); renderSupl(); } }));
 
 // Migración (una sola vez, la hace el usuario de Fede): lo que estaba en la planilla, cada fila en su mes.
 // [mes, fecha, paciente, prof, presPedido, valorProv, valorPx, presEnviado, pagado, pedidoProv, entrega, recibido, entregado, pagoProf, ummana, liqProf]

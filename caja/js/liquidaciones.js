@@ -153,6 +153,7 @@ const lqCantTxt = it=>{
 const LQ_LIBROS_PERSONA = 'MARIELA HERRERO', LQ_GELES_PERSONA = 'GABRIELA BASLINI';
 const LQ_TIPOS_AUTO = ['libro','gel','ysonut','biohelper','crema','colageno'];
 const LQ_AUTO_DESDE = '2027-01';   // solo desde la liquidación de enero 2027 (las anteriores se cargaron a mano)
+let lqSuplVip = [];   // filas de Sup. VIP con el paciente ya pagado
 let lqProd = [], lqProdUnsub = null, lqProdListo = false, lqCremasListo = false;
 function lqTituloCorto(t){
   const s = String(t||'').trim();
@@ -190,6 +191,11 @@ function lqItemsAuto(liq){
   pct('ysonut', '% SUPLEMENTOS YSONUT', 'supYsonut');
   pct('biohelper', '% SUPLEMENTOS BIOHELPER', 'supBiohelper');
   pct('crema', '% VENTA CREMAS', 'pctCremas');
+  // Sup. VIP: el % del profesional que indica, cuando el paciente pagó (liquidación del mes siguiente al pago)
+  { const tot = lqSuplVip.filter(x=> !x.eliminado && x.pagado && !x.liqProf && (x.prov==='VIP' || !x.prov)
+      && ((x.pagadoFechaISO || x.fechaISO || (x.mes||'') + '-01').slice(0,7))===per && lqPersonaDeIndica(x.profDeriva)===persona)
+      .reduce((s,x)=> s + (typeof suPagoProf==='function' ? suPagoProf(x) : 0), 0);
+    if(tot) items.push({c:'% SUPLEMENTACION VIP', imp: Math.round(tot), auto:'supVip'}); }
   pct('colageno', '% VENTA COLÁGENOS', 'pctColagenos');
   return items;
 }
@@ -244,7 +250,11 @@ async function lqSuscribirProductos(){
     lqProd = porGrupo.flat(); lqProdListo = true;
     lqAlCambiarVentas();
   }, err=> console.warn('No se pudieron leer las ventas de productos', err)));
-  lqProdUnsub = ()=> unsubs.forEach(u=> u());
+  const unsubVip = db.collection('suplementacion').where('pagado','==', true).onSnapshot(snap=>{
+    lqSuplVip = snap.docs.filter(d=> !d.id.startsWith('_')).map(d=> ({id:d.id, ...d.data()}));
+    if(lqProdListo) lqAlCambiarVentas();
+  }, err=> console.warn('No se pudo leer Sup. VIP para las liquidaciones', err));
+  lqProdUnsub = ()=>{ unsubs.forEach(u=> u()); unsubVip(); };
 }
 function lqSuscribir(){
   if(lqUnsub || !puedeVerLiq()) return;

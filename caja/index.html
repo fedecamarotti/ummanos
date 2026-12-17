@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612171725">
+<link rel="manifest" href="/manifest.webmanifest?v=202612171812">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612171725">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612171812">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,7 +44,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612171725">
+<link rel="stylesheet" href="caja.css?v=202612171812">
 </head>
 <body class="tipo-v2 estilo-sub">
 <div id="ummLoader" aria-hidden="true"><div class="ul-hoja"><div class="ul-capa ul-base"></div><div class="ul-capa"><div class="ul-agua"><svg class="o2" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q12.5 14 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg><svg class="o1" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q12.5 0 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg><i></i></div></div></div></div>
@@ -790,7 +790,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
         <button class="s-tab s-tab-badge" data-msub="pedidos"><span class="t-largo">Ped. secretaría</span><span class="t-corto">Pedidos</span> <span class="badge-count col-hidden" id="mSubPedN" title="Pedidos pendientes">0</span></button>
         <button class="s-tab" data-msub="pacientes"><span class="t-largo">Ummanos</span><span class="t-corto">Pacientes</span></button>
         <button class="s-tab s-tab-badge" data-msub="presupuesto"><span class="t-largo">Presupuestos</span><span class="t-corto">Presup.</span> <span class="badge-count col-hidden" id="mSubPresN" title="Presupuestos sin enviar y turnos a confirmar">0</span></button>
-        <button class="s-tab" data-msub="supl"><span class="t-largo">Suplementación</span><span class="t-corto">Suplem.</span></button>
+        <button class="s-tab" data-msub="supl"><span class="t-largo">Sup. VIP</span><span class="t-corto">Sup. VIP</span></button>
         <button class="s-tab col-hidden" data-msub="pago" id="mSubPago"><span class="t-largo">Pago prof.</span><span class="t-corto">Pago prof.</span></button>
         <button class="s-tab" data-msub="reporte"><span class="t-largo">Rep. diario</span><span class="t-corto">Reporte</span></button>
         <button class="s-tab col-hidden" data-msub="horas" id="mSubHoras"><span class="t-largo">Horas sec.</span><span class="t-corto">Horas</span></button>
@@ -1070,6 +1070,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
         <button class="s-tab c-tab active" data-ctab="crema" role="tab">Cremas</button>
         <button class="s-tab c-tab" data-ctab="colageno" role="tab">Colágenos</button>
         <button class="s-tab c-tab" data-ctab="gel" role="tab">Geles</button>
+        <button class="s-tab c-tab" data-ctab="vip" role="tab">Sup. VIP</button>
         <button class="s-tab c-tab" data-ctab="biohelper" role="tab">Sup. Biohelper</button>
         <button class="s-tab c-tab" data-ctab="ysonut" role="tab">Sup. Ysonut</button>
         <button class="s-tab c-tab" data-ctab="libro" role="tab">Libros</button>
@@ -1079,6 +1080,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
       <div style="justify-self:end;display:flex;gap:8px;">
         <button class="btn s-cfg-btn col-hidden" id="cBtnPagados" title="Mostrar u ocultar lo que ya está pagado"></button>
         <button class="btn s-cfg-btn c-ojo-btn col-hidden" id="cBtnOcultos" title="Mostrar los productos ocultos"></button>
+        <button class="btn s-cfg-btn col-hidden" id="cBtnVipFijo" title="Valor fijo administrativo que se suma al valor PX">Valor fijo</button>
         <button class="btn s-cfg-btn col-hidden" id="cBtnPctProf" title="Fijar el % del profesional desde una fecha">% profesional</button>
         <button class="btn s-cfg-btn" id="cBtnAjuste" title="Stock que trae o se lleva el proveedor">⇅ Ingreso/retiro</button>
         <button class="btn s-cfg-btn col-hidden" id="cBtnLinea" title="Cierra las ventas pendientes con una fecha de pago">＋ Línea de pago</button>
@@ -2325,14 +2327,14 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612171725"></script>
-<script src="js/caja.js?v=202612171725"></script>
-<script src="js/sueros.js?v=202612171725"></script>
-<script src="js/cremas.js?v=202612171725"></script>
-<script src="js/paneles.js?v=202612171725"></script>
-<script src="js/pedidos.js?v=202612171725"></script>
-<script src="js/liquidaciones.js?v=202612171725"></script>
-<script src="js/agenda.js?v=202612171725"></script>
-<script src="js/extras.js?v=202612171725"></script>
+<script src="js/base.js?v=202612171812"></script>
+<script src="js/caja.js?v=202612171812"></script>
+<script src="js/sueros.js?v=202612171812"></script>
+<script src="js/cremas.js?v=202612171812"></script>
+<script src="js/paneles.js?v=202612171812"></script>
+<script src="js/pedidos.js?v=202612171812"></script>
+<script src="js/liquidaciones.js?v=202612171812"></script>
+<script src="js/agenda.js?v=202612171812"></script>
+<script src="js/extras.js?v=202612171812"></script>
 </body>
 </html>
