@@ -147,10 +147,10 @@ const lqCantTxt = it=>{
    · Libros: 90% de lo cobrado → Mariela Herrero ("VENTA LIBRO (TÍTULO…)")
    · Geles: costo de cada gel vendido → Gabriela Baslini ("VENTA GELES COSTO", cantidad × costo de Stock)
             50% prof → el profesional que lo indicó (Gaby: "VENTA GELES % GABY")
-   · Sup. Ysonut / Sup. Biohelper: 50% prof → el profesional que lo indicó ("% SUPLEMENTOS YSONUT/BIOHELPER")
+   · Sup. Ysonut / Sup. Biohelper / Cremas / Colágenos: 50% prof → el profesional que lo indicó ("% SUPLEMENTOS YSONUT/BIOHELPER")
    Lo vendido en un mes va en la liquidación del mes siguiente (como las clases). No se tocan liquidaciones saldadas. */
 const LQ_LIBROS_PERSONA = 'MARIELA HERRERO', LQ_GELES_PERSONA = 'GABRIELA BASLINI';
-const LQ_TIPOS_AUTO = ['libro','gel','ysonut','biohelper'];
+const LQ_TIPOS_AUTO = ['libro','gel','ysonut','biohelper','crema','colageno'];
 const LQ_AUTO_DESDE = '2027-01';   // solo desde la liquidación de enero 2027 (las anteriores se cargaron a mano)
 let lqProd = [], lqProdUnsub = null, lqProdListo = false, lqCremasListo = false;
 function lqTituloCorto(t){
@@ -184,6 +184,8 @@ function lqItemsAuto(liq){
   pct('gel', persona===LQ_GELES_PERSONA ? 'VENTA GELES % GABY' : '% VENTA GELES', 'gelesPct');
   pct('ysonut', '% SUPLEMENTOS YSONUT', 'supYsonut');
   pct('biohelper', '% SUPLEMENTOS BIOHELPER', 'supBiohelper');
+  pct('crema', '% VENTA CREMAS', 'pctCremas');
+  pct('colageno', '% VENTA COLÁGENOS', 'pctColagenos');
   return items;
 }
 // Pone en la liquidación lo que corresponde (agrega, actualiza y saca lo borrado). Devuelve si cambió.
@@ -228,10 +230,16 @@ async function lqSuscribirProductos(){
       lqCremasListo = true;
     }catch(e){ console.warn('No se pudieron leer los datos de productos', e); }
   }
-  lqProdUnsub = db.collection('movimientos').where('prof','in', profs.slice(0,10)).onSnapshot(snap=>{
-    lqProd = snap.docs.map(d=> ({id:d.id, ...d.data()})); lqProdListo = true;
+  // Firestore acepta hasta 10 valores en "in": se escucha en grupos y se juntan
+  const grupos = []; for(let i=0; i<profs.length; i+=10) grupos.push(profs.slice(i, i+10));
+  const porGrupo = grupos.map(()=> null);
+  const unsubs = grupos.map((g, gi)=> db.collection('movimientos').where('prof','in', g).onSnapshot(snap=>{
+    porGrupo[gi] = snap.docs.map(d=> ({id:d.id, ...d.data()}));
+    if(porGrupo.some(x=> x==null)) return;
+    lqProd = porGrupo.flat(); lqProdListo = true;
     lqAlCambiarVentas();
-  }, err=> console.warn('No se pudieron leer las ventas de productos', err));
+  }, err=> console.warn('No se pudieron leer las ventas de productos', err)));
+  lqProdUnsub = ()=> unsubs.forEach(u=> u());
 }
 function lqSuscribir(){
   if(lqUnsub || !puedeVerLiq()) return;

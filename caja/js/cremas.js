@@ -116,8 +116,7 @@ function calcularCrema(m){
   const tieneCostoArs = ex.costoArs!=null && ex.costoArs!=='';
   const aPagar = bon ? 0 : (tieneCostoArs ? Number(ex.costoArs) : costoSugTot);
   const costoEditado = !bon && tieneCostoArs && Number(ex.costoArs)!==costoSugTot;
-  const sinProf = ['crema','colageno'].includes(tipoProductoCrema(m.prof));   // cremas y colágenos: no se le paga nada al profesional (todo el margen es de Ummana)
-  const prof = aPagar==null ? null : (bon || sinProf || indica===PARTICULAR ? 0 : Math.round((pago - aPagar) / 2));
+  const prof = aPagar==null ? null : (bon || indica===PARTICULAR ? 0 : Math.round((pago - aPagar) / 2));   // 50% del margen al que lo indicó (va a su liquidación)
   const ummana = aPagar==null ? null : pago - aPagar - prof;
   return { pago, pagoEditado, indica, cot, colageno, bon, pagado: ['si','bon'].includes(ex.pagado) ? ex.pagado : 'no', venta: !colageno && prod.venta!=null && prod.venta!=='' ? Number(prod.venta) : null, costo, costoSug: costoSugTot, costoEditado, aPagar, prof, ummana };
 }
@@ -231,16 +230,39 @@ function stockDespuesDeVenta(ventas){
   });
   return res;
 }
-const C_ANCHOS = {fecha:'58px', pac:'180px', conc:'250px', cant:'44px', stock:'52px', indica:'150px', usd:'84px', pago:'100px', costo:'104px', cot:'80px', pagado:'74px', prof:'96px', umm:'110px'};
+/* A qué liquidación va cada venta (lo vendido en un mes va en la liquidación del mes siguiente) */
+const LIQ_CORTO = {'GABRIELA BASLINI':'Gaby', 'MARIELA HERRERO':'Marie'};
+function liquidacionDeVenta(m, c, tipo){
+  const [y, mo] = (m.fechaISO||'').slice(0,7).split('-').map(Number);
+  const sig = mo===12 ? {y:y+1, m:1} : {y, m:mo+1};
+  const mesTxt = y ? MESES[sig.m-1].slice(0,3) : '';
+  const corto = n=> LIQ_CORTO[n] || String(n||'').split(/[\s,]+/).filter(Boolean)[0] || '';
+  const quienes = [];
+  if(tipo==='gel') quienes.push('Gaby');
+  if(tipo==='libro') quienes.push('Marie');
+  if(c && c.indica && c.indica!==PARTICULAR && (c.prof==null || c.prof>0)){
+    const per = typeof lqPersonaDeIndica==='function' ? lqPersonaDeIndica(c.indica) : null;
+    const n = corto(per || c.indica);
+    if(n && !quienes.includes(n)) quienes.push(n);
+  }
+  return {txt: quienes.length ? quienes.join(' / ') + ' · ' + mesTxt : '', vacia: !quienes.length};
+}
+function celdaLiquidacion(m, c, tipo){
+  const r = liquidacionDeVenta(m, c, tipo);
+  if(r.vacia) return `<td><span class="pend" title="Particular: no va a ninguna liquidación">—</span></td>`;
+  const det = tipo==='gel' ? 'Costo a Gaby' + (c && c.prof ? ' y 50% al que lo indicó' : '') : (tipo==='libro' ? '90% a Marie' : '50% al que lo indicó');
+  return `<td><span class="c-liq" title="${det}, en la liquidación del mes siguiente">${r.txt}</span></td>`;
+}
+const C_ANCHOS = {fecha:'58px', pac:'180px', conc:'250px', cant:'44px', stock:'52px', indica:'150px', usd:'84px', pago:'100px', costo:'104px', cot:'80px', pagado:'96px', prof:'96px', umm:'110px'};
 function renderCremasMovs(){
   const tb = document.getElementById('cTbody'), tf = document.getElementById('cTfoot');
   const ae = document.activeElement;
   if(ae && tb.contains(ae) && (ae.classList.contains('c-cot') || ae.classList.contains('c-pagopx') || ae.classList.contains('c-costo'))) return; // no pisar lo que se está escribiendo
   const usd = cTab==='crema';   // colágenos y geles: solo pesos
-  const sinProf = cTab==='crema' || cTab==='colageno';   // sin "Indica" ni "50% prof" (no se le paga al profesional)
-  const COLS = (usd ? ['fecha','pac','conc','cant','stock','indica','usd','pago','costo','cot','pagado','prof','umm']
-                   : ['fecha','pac','conc','cant','stock','indica','pago','costo','pagado','prof','umm']).filter(k=> !sinProf || (k!=='indica' && k!=='prof'));
-  tb.closest('table').classList.toggle('c-sin-prof', sinProf);
+  const sinProf = false;   // todas las pestañas tienen "Indica" y "50% prof"
+  const COLS = usd ? ['fecha','pac','conc','cant','stock','indica','usd','pago','costo','cot','pagado','prof','umm']
+                   : ['fecha','pac','conc','cant','stock','indica','pago','costo','pagado','prof','umm'];
+  tb.closest('table').classList.remove('c-sin-prof');
   const nCols = COLS.length;
   tb.closest('table').classList.toggle('c-pesos', !usd);
   document.getElementById('cCols').innerHTML = COLS.map(k=> C_ANCHOS[k] ? `<col style="width:${C_ANCHOS[k]}">` : '<col>').join('');
@@ -248,6 +270,8 @@ function renderCremasMovs(){
   tb.closest('table').style.minWidth = COLS.reduce((a,k)=> a + (parseInt(C_ANCHOS[k])||0), 0) + 'px';
   const prepago = esPrepago(cTab);
   const porLiq = cTab==='gel';   // geles: costo y 50% se pagan en la liquidación de Gaby (sin pago al proveedor aparte)
+  // Geles y suplementos no tienen pago al proveedor que sumar: la columna dice a qué liquidación va cada venta
+  const thPag = document.getElementById('cThPagado'); if(thPag) thPag.textContent = porLiq || prepago ? 'Liquidación' : 'Pagado';
   // arma una fila con las columnas de la pestaña; span = {desde, hasta, html} une celdas (título de pago / totales)
   const fila = (cls, cells, span)=>{
     const i0 = span ? COLS.indexOf(span.desde) : -1, i1 = span ? COLS.indexOf(span.hasta) : -1;
@@ -305,8 +329,8 @@ function renderCremasMovs(){
       costo: !l ? guion : `<td><input class="c-costo ${c.costoEditado ? 'editado' : ''}" data-id="${m.id}" inputmode="numeric" value="${c.aPagar!=null ? fmtPesos(c.aPagar) : ''}" placeholder="—" ${c.bon ? 'disabled' : ''}
         title="${c.bon ? 'Bonificada: no se le paga al proveedor' : (c.colageno ? 'Costo pagado (sugerido de la Lista de precios); lo podés cambiar' : (c.costo!=null ? `Costo ${fmtUsd(c.costo)} × cotización; lo podés cambiar` : 'Sin costo en la Lista de precios'))}"></td>`,
       cot: !l ? guion : `<td><input class="c-cot" data-id="${m.id}" inputmode="numeric" value="${c.cot ? c.cot.toLocaleString('es-AR') : ''}" placeholder="—"></td>`,
-      pagado: l && l.liq ? `<td><span class="pend" title="Se le paga a Gaby en su liquidación del mes siguiente">liquidación</span></td>` : l && l.prepago ? `<td><span class="pend" title="Comprado por adelantado (ver Recuperación de compras en Informes)">compra</span></td>` : `<td>${l ? `<button type="button" class="c-pag-fecha" data-pago="${l.id}" title="Pagado el ${isoToDisplay(l.fechaPago)}${l.proveedor ? ' a ' + l.proveedor : ''} — tocá para ver el detalle">${c.bon ? 'BON' : isoToDisplay(l.fechaPago)}</button>` : '<span class="pend">—</span>'}</td>`,
-      prof: l ? `<td class="monto">${celdaMonto(c.prof)}</td>` : guion,
+      pagado: l && (l.liq || l.prepago) ? celdaLiquidacion(m, c, cTab) : `<td>${l ? `<button type="button" class="c-pag-fecha" data-pago="${l.id}" title="Pagado el ${isoToDisplay(l.fechaPago)}${l.proveedor ? ' a ' + l.proveedor : ''} — tocá para ver el detalle">${c.bon ? 'BON' : isoToDisplay(l.fechaPago)}</button>` : '<span class="pend">—</span>'}</td>`,
+      prof: l ? `<td class="monto" title="${c.prof ? 'Va a ' + liquidacionDeVenta(m, c, cTab).txt.toLowerCase() : ''}">${celdaMonto(c.prof)}</td>` : guion,
       umm: l ? `<td class="monto ${c.ummana!=null && c.ummana<0 ? 'neg' : ''}">${celdaMonto(c.ummana)}</td>` : guion,
     });
   };
@@ -1183,7 +1207,7 @@ const libroMarie = v => Math.round((Number(v)||0) * LIBROS_PCT_MARIE / 100);
 ['lfFecha','lfPaciente','lfConcepto'].forEach(id=> document.getElementById(id).addEventListener('input', ()=> renderLibros()));
 function renderLibros(){
   const tb = document.getElementById('lTbody'), tf = document.getElementById('lTfoot');
-  if(cremasVentas==null){ tb.innerHTML = '<tr><td colspan="7" class="empty-state">Cargando ventas…</td></tr>'; tf.innerHTML = ''; return; }
+  if(cremasVentas==null){ tb.innerHTML = '<tr><td colspan="8" class="empty-state">Cargando ventas…</td></tr>'; tf.innerHTML = ''; return; }
   const f = id => document.getElementById(id).value;
   const ventas = ventasCremasTodas().filter(m=> tipoProductoCrema(m.prof)==='libro' && m.fechaISO >= cMesInicio() && m.fechaISO < cMesFin())
     .filter(m=> (!f('lfFecha') || contiene(isoToDisplay(m.fechaISO), f('lfFecha'))) && (!f('lfPaciente') || contiene(m.pac, f('lfPaciente'))) && (!f('lfConcepto') || contiene(m.concepto, f('lfConcepto'))));
@@ -1191,9 +1215,9 @@ function renderLibros(){
   tb.innerHTML = ventas.map(m=>{
     const v = valor(m), mar = v==null ? null : libroMarie(v);
     return `<tr><td>${isoToDisplay(m.fechaISO)}</td><td class="left">${escHtml(m.pac||'')}</td><td class="concepto">${escHtml(m.concepto||'')}</td><td>1</td>
-      <td class="monto">${v==null ? 'US$ ' + Number(m.valor||0).toLocaleString('es-AR') : fmtPesos(v)}</td><td class="monto">${celdaMonto(mar)}</td><td class="monto">${celdaMonto(v==null ? null : v - mar)}</td></tr>`;
-  }).join('') || `<tr><td colspan="7" class="empty-state">No hay ventas de libros en este mes.</td></tr>`;
+      <td class="monto">${v==null ? 'US$ ' + Number(m.valor||0).toLocaleString('es-AR') : fmtPesos(v)}</td><td class="monto">${celdaMonto(mar)}</td><td class="monto">${celdaMonto(v==null ? null : v - mar)}</td>${v==null ? '<td><span class="pend">—</span></td>' : celdaLiquidacion(m, null, 'libro')}</tr>`;
+  }).join('') || `<tr><td colspan="8" class="empty-state">No hay ventas de libros en este mes.</td></tr>`;
   const tot = ventas.reduce((a,m)=>{ const v = valor(m); if(v!=null){ a.v += v; a.m += libroMarie(v); } return a; }, {v:0, m:0});
   tf.innerHTML = ventas.length ? `<tr><td colspan="3" class="left">TOTALES <span class="tot-cant">(${ventas.length} ${ventas.length===1?'libro':'libros'})</span></td><td>${ventas.length}</td>
-    <td class="monto">${fmtPesos(tot.v)}</td><td class="monto">${fmtPesos(tot.m)}</td><td class="monto">${fmtPesos(tot.v - tot.m)}</td></tr>` : '';
+    <td class="monto">${fmtPesos(tot.v)}</td><td class="monto">${fmtPesos(tot.m)}</td><td class="monto">${fmtPesos(tot.v - tot.m)}</td><td></td></tr>` : '';
 }

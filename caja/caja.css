@@ -1244,7 +1244,6 @@ body.fede-nav-on #vistaConta > .sueros-bar{margin-top:8px;}
   .mes-selector span{min-width:120px;}
   .mes-selector{flex-wrap:wrap;row-gap:4px;}
   .mes-selector .mes-migrado{flex-basis:100%;font-size:11px;text-align:center;}
-  #vistaCremas .sueros-bar > .mes-selector{display:none;}
   /* pestañas: se deslizan de costado en vez de cortarse */
   .s-tabs{max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
   .s-tabs::-webkit-scrollbar{display:none;}
@@ -2788,3 +2787,5 @@ body.fede-nav-on .ag-tabs-hoy .s-tab, body.fede-nav-on .ag-tabs-ocup .s-tab{padd
 .pr-botones{display:flex;gap:14px;flex-wrap:wrap;margin-top:4px;}
 .pr-area-fila{display:grid;grid-template-columns:1fr 34px;gap:6px;align-items:center;margin:12px 0 6px;padding-top:10px;border-top:1px dashed #e2d4b0;}
 .pr-area-fila .pr-area{width:100%;font-weight:700;}
+
+.tabla-cremas .c-liq{font-size:11px;white-space:nowrap;}
