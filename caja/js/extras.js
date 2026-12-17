@@ -1799,9 +1799,9 @@ function suscribirSupl(){
 }
 // Columnas: [campo, título (con \n = dos renglones), ancho, soloAdmin]
 const SU_COLS = [['fechaISO','Fecha',62],['paciente','Paciente',190],['profDeriva','Indica',170],['prov','Prov.',86],['presPedido','Pres.\npedido',52],
-  ['valorProv','Valor\nprov.',86],['valorPx','Valor\nPX',90],['presEnviado','Pres.\nenviado',56],['pagado','Pagado\nPX',54],['pedidoProv','Pedido\na prov.',56],
-  ['fechaEntrega','Fecha\nentrega',72],['recibido','Recibido\nUmmana',62],['entregado','Entregado\na PX',70],
-  ['liq','Liquidación',110,true],['pagoProf','Prof.\n50%',84,true],['ummana','Ummana',84,true],['_del','',30]];
+  ['valorProv','Valor\nprov.',86],['valorPx','Valor\nPX',90],['presEnviado','Pres.\nenv.',56],['pagado','Pag.\nPX',54],['pedidoProv','Pedido\nprov.',56],
+  ['fechaEntrega','Fecha\nentrega',72],['recibido','Recibido\nUmmana',62],['entregado','Entreg.\nPX',70],
+  ['liq','Liquidación',110,true],['pagoProf','Prof. 50%',84,true],['ummana','Ummana',84,true],['_del','',30]];
 let suHeadAdmin = null;
 function suArmarCabecera(){
   const ad = suEsAdmin();
@@ -1811,7 +1811,7 @@ function suArmarCabecera(){
   const clave = ad + '|' + pct;
   if(suHeadAdmin===clave) return;
   suHeadAdmin = clave;
-  const cols = SU_COLS.filter(c=> ad || !c[3]).map(c=> c[0]==='pagoProf' ? [c[0], `Prof.\n${pct}%`, c[2], c[3]] : c);
+  const cols = SU_COLS.filter(c=> ad || !c[3]).map(c=> c[0]==='pagoProf' ? [c[0], `Prof. ${pct}%`, c[2], c[3]] : c);
   document.getElementById('suCols').innerHTML = cols.map(c=> `<col style="width:${c[2]}px">`).join('');
   document.getElementById('suHead').innerHTML = '<tr>' + cols.map(c=>{
     if(c[0]==='_del') return '<th></th>';

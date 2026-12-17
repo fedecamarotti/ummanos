@@ -2802,3 +2802,6 @@ body.fede-nav-on .ag-tabs-hoy .s-tab, body.fede-nav-on .ag-tabs-ocup .s-tab{padd
 #cPanelStock > .sheet-wrap{max-width:760px !important;}
 #vistaCremas #suPanel{margin-top:6px;}
 .su-tabla td.su-liq{font-size:11px;white-space:nowrap;text-align:center;}
+.su-tabla thead .th-search, .su-tabla thead .th-search::placeholder{text-align:center !important;}
+.su-tabla thead th{text-align:center;vertical-align:middle;}
+.su-tabla thead textarea.th-search{resize:none;overflow:hidden;}
