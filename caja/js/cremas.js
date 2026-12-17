@@ -56,7 +56,8 @@ function suscribirCremas(){
       else if(d.id==='_pagos') cremasPagos = d.data().lineas || [];
       else if(d.id==='_ajustes') cremasAjustes = d.data().items || [];
       else if(d.id==='_compras') cremasCompras = d.data().items || [];
-      else cremasExtra[d.id] = d.data();
+      else if(d.id==='_pctProf') cremasPctProf = d.data().hist || {};
+      else if(!d.id.startsWith('_')) cremasExtra[d.id] = d.data();
     });
     renderCremas();
     if(typeof lqAlCargarCremas==='function') lqAlCargarCremas();   // las liquidaciones usan "indica" y costos de las ventas
@@ -99,6 +100,15 @@ function precioCremaAl(clave, fechaISO){
 }
 // Unidades de una venta (campo cantidad; las viejas son de 1)
 const cantMov = m=> Math.max(1, parseInt(m && m.cantidad, 10) || 1);
+/* ---- % profesional de cada producto, con historial: cremas/_pctProf → hist: {tipo: [{desde, pct, por}]} ----
+   Cada venta usa el % vigente en su fecha. No se puede cambiar desde un mes anterior (esas liquidaciones ya se cerraron). */
+let cremasPctProf = {};
+const PCT_PROF_INICIAL = {crema:50, colageno:50, gel:50, biohelper:50, ysonut:50, libro:90};
+function pctProfAl(tipo, fechaISO){
+  let pct = PCT_PROF_INICIAL[tipo] ?? 50;
+  (cremasPctProf[tipo] || []).slice().sort((a,b)=> a.desde < b.desde ? -1 : 1).forEach(h=>{ if(h.desde <= (fechaISO||'9999')) pct = Number(h.pct); });
+  return pct;
+}
 function calcularCrema(m){
   const ex = cremasExtra[m.id] || {};
   const prod = precioCremaAl(claveProducto(m), m.fechaISO);
@@ -116,7 +126,8 @@ function calcularCrema(m){
   const tieneCostoArs = ex.costoArs!=null && ex.costoArs!=='';
   const aPagar = bon ? 0 : (tieneCostoArs ? Number(ex.costoArs) : costoSugTot);
   const costoEditado = !bon && tieneCostoArs && Number(ex.costoArs)!==costoSugTot;
-  const prof = aPagar==null ? null : (bon || indica===PARTICULAR ? 0 : Math.round((pago - aPagar) / 2));   // 50% del margen al que lo indicó (va a su liquidación)
+  const pctP = pctProfAl(tipoProductoCrema(m.prof), m.fechaISO);
+  const prof = aPagar==null ? null : (bon || indica===PARTICULAR ? 0 : Math.round((pago - aPagar) * pctP / 100));   // % del margen al que lo indicó (va a su liquidación); el % se fija en "% profesional"
   const ummana = aPagar==null ? null : pago - aPagar - prof;
   return { pago, pagoEditado, indica, cot, colageno, bon, pagado: ['si','bon'].includes(ex.pagado) ? ex.pagado : 'no', venta: !colageno && prod.venta!=null && prod.venta!=='' ? Number(prod.venta) : null, costo, costoSug: costoSugTot, costoEditado, aPagar, prof, ummana };
 }
@@ -175,6 +186,11 @@ function renderCremas(){
   fab.classList.toggle('col-hidden', !esMovs || cTab==='gel');   // geles: a Gaby se le paga por su liquidación
   fab.title = esPrepago(cTab) ? 'Cargar compra' : 'Cargar pago'; fab.setAttribute('aria-label', fab.title);
   document.getElementById('cBtnAjuste').classList.toggle('col-hidden', cTab==='informes');
+  document.getElementById('cBtnPctProf').classList.toggle('col-hidden', !(esMovs || esLibros) || !esFedeOPedro());
+  { const hoyPct = pctProfAl(cTab, cMesFin() > hoyISO() ? hoyISO() : cMesInicio());   // el % del mes que se está viendo
+    const thP = document.getElementById('cThProf'); if(thP) thP.textContent = `${hoyPct}% prof`;
+    const thM = document.getElementById('lThMarie'), thU = document.getElementById('lThUmm');
+    if(esLibros && thM){ thM.textContent = `${hoyPct}% Marie`; thU.textContent = `${100-hoyPct}% Ummana`; } }
   const ojo = document.getElementById('cBtnOcultos');
   ojo.classList.toggle('col-hidden', cTab!=='stock');
   ojo.classList.toggle('activo', cVerOcultos);
@@ -712,7 +728,7 @@ function abrirDetallePago(id, ancla){
     <div class="cpd-tot"><span>Total del pago <small>${vs.length} ${vs.length===1?'producto':'productos'}</small></span><b>${fmtPesos(lineaNueva(l) && l.total!=null ? Number(l.total) : tCosto)}</b></div>
     <div class="cpd-rend">
       <div><span>Vendido</span><b>${fmtPesos(tPago)}</b></div>
-      <div><span>50% profesional</span><b>${fmtPesos(tProf)}</b></div>
+      <div><span>% profesional</span><b>${fmtPesos(tProf)}</b></div>
       <div><span>Ummana</span><b class="${tUmm<0?'neg':''}">${fmtPesos(tUmm)}</b></div>
     </div>
     <button type="button" class="cpd-del">Eliminar este pago</button>`;
@@ -1190,7 +1206,7 @@ function renderInformeProductos(){
     <div class="s-kpis">
       ${kpi('Ingreso total', tPago, 'principal')}
       ${kpi('Pago de insumos', conCosto ? tIns : null)}
-      ${kpi('50% prof', conCosto ? tProf : null)}
+      ${kpi('% prof', conCosto ? tProf : null)}
       ${kpi('Renta Ummana', conCosto ? tUmm : null)}
     </div>
     <div class="s-kpis-sec">
@@ -1199,7 +1215,7 @@ function renderInformeProductos(){
     </div>
     <div class="inf-wrap"><table class="inf-tabla">
       <colgroup><col><col style="width:80px"><col style="width:120px"><col style="width:120px"><col style="width:110px"><col style="width:120px"></colgroup>
-      <thead><tr><th class="left">Producto</th><th>Ventas</th><th>Ingreso</th><th>Insumos</th><th>50% prof</th><th>Ummana</th></tr></thead>
+      <thead><tr><th class="left">Producto</th><th>Ventas</th><th>Ingreso</th><th>Insumos</th><th>% prof</th><th>Ummana</th></tr></thead>
       <tbody>${filas.length ? filas.map(r=> `<tr><td class="left">${r.nombre}${r.pend ? ` <span class="pend">(${r.pend} ${prepago ? 'sin costo en Lista de precios' : 'sin pago al prov.'})</span>` : ''}</td><td>${r.n}</td>
         <td class="monto">${fmtPesos(r.pago)}</td><td class="monto">${r.n > r.pend ? fmtPesos(r.ins) : guion}</td><td class="monto">${r.n > r.pend ? fmtPesos(r.prof) : guion}</td>
         <td class="monto ${r.umm<0?'neg':''}">${r.n > r.pend ? fmtPesos(r.umm) : guion}</td></tr>`).join('') : '<tr><td colspan="6" class="empty-state">No hay ventas en estas fechas.</td></tr>'}</tbody>
@@ -1208,8 +1224,7 @@ function renderInformeProductos(){
 }
 
 /* ---- Libros: se venden en la caja (área LIBROS); 90% para Mariela Herrero (va a su liquidación) y 10% Ummana ---- */
-const LIBROS_PCT_MARIE = 90;
-const libroMarie = v => Math.round((Number(v)||0) * LIBROS_PCT_MARIE / 100);
+const libroMarie = (v, fechaISO) => Math.round((Number(v)||0) * pctProfAl('libro', fechaISO) / 100);
 ['lfFecha','lfPaciente','lfConcepto'].forEach(id=> document.getElementById(id).addEventListener('input', ()=> renderLibros()));
 function renderLibros(){
   const tb = document.getElementById('lTbody'), tf = document.getElementById('lTfoot');
@@ -1219,11 +1234,49 @@ function renderLibros(){
     .filter(m=> (!f('lfFecha') || contiene(isoToDisplay(m.fechaISO), f('lfFecha'))) && (!f('lfPaciente') || contiene(m.pac, f('lfPaciente'))) && (!f('lfConcepto') || contiene(m.concepto, f('lfConcepto'))));
   const valor = m => m.moneda==='USD' ? null : (Number(m.valor)||0);
   tb.innerHTML = ventas.map(m=>{
-    const v = valor(m), mar = v==null ? null : libroMarie(v);
+    const v = valor(m), mar = v==null ? null : libroMarie(v, m.fechaISO);
     return `<tr><td>${isoToDisplay(m.fechaISO)}</td><td class="left">${escHtml(m.pac||'')}</td><td class="concepto">${escHtml(m.concepto||'')}</td><td>1</td>
       <td class="monto">${v==null ? 'US$ ' + Number(m.valor||0).toLocaleString('es-AR') : fmtPesos(v)}</td>${v==null ? '<td><span class="pend">—</span></td>' : celdaLiquidacion(m, null, 'libro')}<td class="monto">${celdaMonto(mar)}</td><td class="monto">${celdaMonto(v==null ? null : v - mar)}</td></tr>`;
   }).join('') || `<tr><td colspan="8" class="empty-state">No hay ventas de libros en este mes.</td></tr>`;
-  const tot = ventas.reduce((a,m)=>{ const v = valor(m); if(v!=null){ a.v += v; a.m += libroMarie(v); } return a; }, {v:0, m:0});
+  const tot = ventas.reduce((a,m)=>{ const v = valor(m); if(v!=null){ a.v += v; a.m += libroMarie(v, m.fechaISO); } return a; }, {v:0, m:0});
   tf.innerHTML = ventas.length ? `<tr><td colspan="3" class="left">TOTALES <span class="tot-cant">(${ventas.length} ${ventas.length===1?'libro':'libros'})</span></td><td>${ventas.length}</td>
     <td class="monto">${fmtPesos(tot.v)}</td><td></td><td class="monto">${fmtPesos(tot.m)}</td><td class="monto">${fmtPesos(tot.v - tot.m)}</td></tr>` : '';
 }
+
+/* ---- Botón "% profesional": fija el % del profesional de la pestaña desde una fecha ---- */
+const NOMBRE_PCT = {crema:'Cremas', colageno:'Colágenos', gel:'Geles', biohelper:'Sup. Biohelper', ysonut:'Sup. Ysonut', libro:'Libros (Marie)'};
+function pctProfAbrir(){ pctProfRender(); document.getElementById('overlayPctProf').classList.add('show'); }
+function pctProfCerrar(){ document.getElementById('overlayPctProf').classList.remove('show'); }
+function pctProfRender(){
+  const ov = document.getElementById('overlayPctProf'), tipo = cTab;
+  const hist = (cremasPctProf[tipo] || []).slice().sort((a,b)=> a.desde < b.desde ? -1 : 1);
+  const filas = [{desde:'', pct: PCT_PROF_INICIAL[tipo] ?? 50, ini:true}, ...hist].map(h=> `<tr><td>${h.ini ? 'Inicial' : isoToDisplay(h.desde)}</td><td>${h.pct}%</td><td class="left">${h.ini ? '' : escHtml(h.por||'')}</td></tr>`).join('');
+  ov.querySelector('.modal').innerHTML = `<button class="close-x" id="ppX" aria-label="Cerrar">✕</button>
+    <h2>% profesional · ${NOMBRE_PCT[tipo] || tipo}</h2>
+    <div class="modal-sub">Hoy: ${pctProfAl(tipo, hoyISO())}% ${tipo==='libro' ? 'para Marie' : 'del margen para el que lo indicó'}. Cada venta usa el % vigente en su fecha.</div>
+    <div class="ap-tabla-wrap"><table class="cg-tabla ap-tabla"><colgroup><col style="width:110px"><col style="width:90px"><col></colgroup>
+      <thead><tr><th>Desde</th><th>%</th><th class="left">Cargó</th></tr></thead><tbody>${filas}</tbody></table></div>
+    <div class="ap-form">
+      <label>Fecha de modificación <input type="date" id="ppFecha" value="${hoyISO().slice(0,8)}01"></label>
+      <label>Porcentaje <input type="text" id="ppPct" inputmode="decimal" placeholder="${pctProfAl(tipo, hoyISO())}" autocomplete="off"></label>
+    </div>
+    <div class="modal-actions ap-acc"><span style="flex:1"></span><button type="button" class="btn" id="ppCerrar">Cerrar</button><button type="button" class="btn btn-primary" id="ppGuardar">Guardar</button></div>`;
+  ov.querySelector('#ppX').onclick = pctProfCerrar; ov.querySelector('#ppCerrar').onclick = pctProfCerrar;
+  ov.querySelector('#ppGuardar').onclick = ()=> pctProfGuardar(tipo);
+}
+async function pctProfGuardar(tipo){
+  const desde = document.getElementById('ppFecha').value;
+  const pct = Number(String(document.getElementById('ppPct').value).replace(',','.'));
+  if(!desde){ ummAviso('Elegí la fecha de modificación.'); return; }
+  if(desde < hoyISO().slice(0,8) + '01'){ ummAviso('No se puede modificar desde el mes anterior ya que ya se cerraron las liquidaciones.'); return; }
+  if(!(pct >= 0 && pct <= 100)){ ummAviso('Poné un porcentaje entre 0 y 100.'); return; }
+  if(!await ummConfirm(`${NOMBRE_PCT[tipo] || tipo}: desde el ${isoToDisplay(desde)} el profesional pasa a cobrar el ${pct}%${tipo==='libro' ? '' : ' del margen'}.\n\nLas ventas desde esa fecha (y las liquidaciones todavía no saldadas) se recalculan con el nuevo %.`, {si:'Guardar'})) return;
+  const hist = {...cremasPctProf};
+  hist[tipo] = [...(hist[tipo] || []).filter(h=> h.desde!==desde), {desde, pct, por: currentUser.nombre}].sort((a,b)=> a.desde < b.desde ? -1 : 1);
+  try{
+    await db.collection('cremas').doc('_pctProf').set({hist}, {merge:true});
+    cremasPctProf = hist; pctProfRender(); renderCremas();
+    if(typeof lqAlCambiarVentas==='function') lqAlCambiarVentas();
+  }catch(e){ ummAviso('No se pudo guardar: ' + e.message); }
+}
+document.getElementById('cBtnPctProf').onclick = pctProfAbrir;

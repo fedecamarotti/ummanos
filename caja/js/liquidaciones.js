@@ -176,7 +176,7 @@ function lqItemsAuto(liq){
   const tipo = m=> tipoProductoCrema(m.prof);
   const items = [];
   if(persona===LQ_LIBROS_PERSONA)
-    ventas.filter(m=> tipo(m)==='libro' && m.moneda!=='USD').forEach(m=> items.push({c: `VENTA LIBRO (${lqTituloCorto(m.concepto)})`, imp: Math.round((Number(m.valor)||0) * 0.9), cat:'libro', auto:'libro', libroId: m.id}));
+    ventas.filter(m=> tipo(m)==='libro' && m.moneda!=='USD').forEach(m=> items.push({c: `VENTA LIBRO (${lqTituloCorto(m.concepto)})`, imp: Math.round((Number(m.valor)||0) * pctProfAl('libro', m.fechaISO) / 100), cat:'libro', auto:'libro', libroId: m.id}));
   if(persona===LQ_GELES_PERSONA){
     const porCosto = {};
     ventas.filter(m=> tipo(m)==='gel').forEach(m=>{ const c = calcularCrema(m), q = cantMov(m); if(c.bon || !c.aPagar) return; const u = Math.round(c.aPagar / q); porCosto[u] = (porCosto[u]||0) + q; });
@@ -231,7 +231,7 @@ async function lqSuscribirProductos(){
   else if(!lqCremasListo){
     try{
       const snap = await db.collection('cremas').get();
-      snap.docs.forEach(d=>{ if(d.id==='_stock') cremasStock = d.data().productos || {}; else if(d.id==='_pagos') cremasPagos = d.data().lineas || []; else if(!d.id.startsWith('_')) cremasExtra[d.id] = d.data(); });
+      snap.docs.forEach(d=>{ if(d.id==='_stock') cremasStock = d.data().productos || {}; else if(d.id==='_pagos') cremasPagos = d.data().lineas || []; else if(d.id==='_pctProf') cremasPctProf = d.data().hist || {}; else if(!d.id.startsWith('_')) cremasExtra[d.id] = d.data(); });
       lqCremasListo = true;
     }catch(e){ console.warn('No se pudieron leer los datos de productos', e); }
   }
@@ -443,7 +443,7 @@ function lqAbrir(liq){
   if(liq.id && lqSyncAuto(liq)) lqEdOriginal = '';   // hay ventas nuevas: queda para guardar
   // Mantenimiento cargado con el formato viejo (horas por fila): pasa al formato por días (se guarda al tocar Guardar)
   const pp = lqPersona(liq.persona);
-  if(pp && /MANTEN/.test(pp.area)) liq.anexos.forEach((a, ai)=>{
+  if(pp && /MANTEN/.test(pp.area) && !liq.saldada) liq.anexos.forEach((a, ai)=>{
     if(a.tipo!=='horas' || a.porDia) return;
     const hs = a.filas.map(f=> String(f.horas||'').replace(',','.')).filter(Boolean);
     a.porDia = true; a.horasDia = Number(hs[0]) || LQ_MANT.horasDia; a.titulo = 'SUELDO';
@@ -814,6 +814,7 @@ async function lqGuardar(){
   const l = lqEd;
   if(!l.persona){ ummAviso('Elegí el profesional.'); return; }
   const id = l.id || lqDocId(l.mes, l.persona);
+  if(l.id && (lqTodas.find(x=> x.id===id) || {}).saldada){ ummAviso('Esta liquidación está saldada: ya no se modifica. Si de verdad hay que cambiarla, primero quitale el tilde de saldada.'); return; }
   if(!l.id && lqTodas.some(x=> x.id===id)){ ummAviso(`${l.persona} ya tiene liquidación de ${lqMesLargo(l.mes).toLowerCase()}.`); return; }
   const t = lqTotales(l);
   const datos = JSON.parse(JSON.stringify({...l, id: undefined, _copiado: undefined}));
