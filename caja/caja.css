@@ -2789,3 +2789,6 @@ body.fede-nav-on .ag-tabs-hoy .s-tab, body.fede-nav-on .ag-tabs-ocup .s-tab{padd
 .pr-area-fila .pr-area{width:100%;font-weight:700;}
 
 .tabla-cremas .c-liq{font-size:11px;white-space:nowrap;}
+.tabla-cremas:not(.c-con-liq) .c-col-liq{display:none;}
+.tabla-cremas.tabla-libros{min-width:1066px;}
+@media (max-width:700px){ #cPanelLibros > .sheet-wrap{width:calc(100% - 20px) !important;margin:8px 10px 12px !important;} }

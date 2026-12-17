@@ -249,21 +249,24 @@ function liquidacionDeVenta(m, c, tipo, pago){
   }
   return {txt: quienes.length ? quienes.join(' / ') + ' · ' + mesTxt : '', vacia: !quienes.length};
 }
-function celdaLiquidacion(m, c, tipo){
-  const r = liquidacionDeVenta(m, c, tipo);
+function celdaLiquidacion(m, c, tipo, pago){
+  if((tipo==='crema' || tipo==='colageno') && !pago) return `<td><span class="pend" title="Se suma a la liquidación cuando se le paga al proveedor">—</span></td>`;
+  const r = liquidacionDeVenta(m, c, tipo, pago);
   if(r.vacia) return `<td><span class="pend" title="Particular: no va a ninguna liquidación">—</span></td>`;
-  const det = tipo==='gel' ? 'Costo a Gaby' + (c && c.prof ? ' y 50% al que lo indicó' : '') : (tipo==='libro' ? '90% a Marie' : '50% al que lo indicó');
+  const det = tipo==='crema' || tipo==='colageno' ? '50% al que lo indicó (cuenta desde el pago al proveedor)' : tipo==='gel' ? 'Costo a Gaby' + (c && c.prof ? ' y 50% al que lo indicó' : '') : (tipo==='libro' ? '90% a Marie' : '50% al que lo indicó');
   return `<td><span class="c-liq" title="${det}, en la liquidación del mes siguiente">${r.txt}</span></td>`;
 }
-const C_ANCHOS = {fecha:'58px', pac:'180px', conc:'250px', cant:'44px', stock:'52px', indica:'150px', usd:'84px', pago:'100px', costo:'104px', cot:'80px', pagado:'96px', prof:'96px', umm:'110px'};
+const C_ANCHOS = {fecha:'58px', pac:'180px', conc:'250px', cant:'44px', stock:'52px', indica:'150px', usd:'84px', pago:'100px', costo:'104px', cot:'80px', pagado:'96px', liq:'110px', prof:'96px', umm:'110px'};
 function renderCremasMovs(){
   const tb = document.getElementById('cTbody'), tf = document.getElementById('cTfoot');
   const ae = document.activeElement;
   if(ae && tb.contains(ae) && (ae.classList.contains('c-cot') || ae.classList.contains('c-pagopx') || ae.classList.contains('c-costo'))) return; // no pisar lo que se está escribiendo
   const usd = cTab==='crema';   // colágenos y geles: solo pesos
   const sinProf = false;   // todas las pestañas tienen "Indica" y "50% prof"
-  const COLS = usd ? ['fecha','pac','conc','cant','stock','indica','usd','pago','costo','cot','pagado','prof','umm']
-                   : ['fecha','pac','conc','cant','stock','indica','pago','costo','pagado','prof','umm'];
+  const conLiq = cTab==='crema' || cTab==='colageno';   // tienen "Pagado" (al proveedor) y además "Liquidación"
+  const COLS = (usd ? ['fecha','pac','conc','cant','stock','indica','usd','pago','costo','cot','pagado','liq','prof','umm']
+                   : ['fecha','pac','conc','cant','stock','indica','pago','costo','pagado','liq','prof','umm']).filter(k=> k!=='liq' || conLiq);
+  tb.closest('table').classList.toggle('c-con-liq', conLiq);
   tb.closest('table').classList.remove('c-sin-prof');
   const nCols = COLS.length;
   tb.closest('table').classList.toggle('c-pesos', !usd);
@@ -332,6 +335,7 @@ function renderCremasMovs(){
         title="${c.bon ? 'Bonificada: no se le paga al proveedor' : (c.colageno ? 'Costo pagado (sugerido de la Lista de precios); lo podés cambiar' : (c.costo!=null ? `Costo ${fmtUsd(c.costo)} × cotización; lo podés cambiar` : 'Sin costo en la Lista de precios'))}"></td>`,
       cot: !l ? guion : `<td><input class="c-cot" data-id="${m.id}" inputmode="numeric" value="${c.cot ? c.cot.toLocaleString('es-AR') : ''}" placeholder="—"></td>`,
       pagado: l && (l.liq || l.prepago) ? celdaLiquidacion(m, c, cTab) : `<td>${l ? `<button type="button" class="c-pag-fecha" data-pago="${l.id}" title="Pagado el ${isoToDisplay(l.fechaPago)}${l.proveedor ? ' a ' + l.proveedor : ''} — tocá para ver el detalle">${c.bon ? 'BON' : isoToDisplay(l.fechaPago)}</button>` : '<span class="pend">—</span>'}</td>`,
+      liq: celdaLiquidacion(m, c, cTab, pagos[m.id]),
       prof: l ? `<td class="monto" title="${c.prof ? 'Va a ' + liquidacionDeVenta(m, c, cTab, l).txt.toLowerCase() : ''}">${celdaMonto(c.prof)}</td>` : guion,
       umm: l ? `<td class="monto ${c.ummana!=null && c.ummana<0 ? 'neg' : ''}">${celdaMonto(c.ummana)}</td>` : guion,
     });
