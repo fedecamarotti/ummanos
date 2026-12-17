@@ -232,8 +232,10 @@ function stockDespuesDeVenta(ventas){
 }
 /* A qué liquidación va cada venta (lo vendido en un mes va en la liquidación del mes siguiente) */
 const LIQ_CORTO = {'GABRIELA BASLINI':'Gaby', 'MARIELA HERRERO':'Marie'};
-function liquidacionDeVenta(m, c, tipo){
-  const [y, mo] = (m.fechaISO||'').slice(0,7).split('-').map(Number);
+function liquidacionDeVenta(m, c, tipo, pago){
+  // cremas y colágenos: cuenta desde el pago al proveedor; lo demás, desde la venta
+  const base = (tipo==='crema' || tipo==='colageno') && pago && pago.fechaPago ? pago.fechaPago : m.fechaISO;
+  const [y, mo] = (base||'').slice(0,7).split('-').map(Number);
   const sig = mo===12 ? {y:y+1, m:1} : {y, m:mo+1};
   const mesTxt = y ? MESES[sig.m-1].slice(0,3) : '';
   const corto = n=> LIQ_CORTO[n] || String(n||'').split(/[\s,]+/).filter(Boolean)[0] || '';
@@ -330,7 +332,7 @@ function renderCremasMovs(){
         title="${c.bon ? 'Bonificada: no se le paga al proveedor' : (c.colageno ? 'Costo pagado (sugerido de la Lista de precios); lo podés cambiar' : (c.costo!=null ? `Costo ${fmtUsd(c.costo)} × cotización; lo podés cambiar` : 'Sin costo en la Lista de precios'))}"></td>`,
       cot: !l ? guion : `<td><input class="c-cot" data-id="${m.id}" inputmode="numeric" value="${c.cot ? c.cot.toLocaleString('es-AR') : ''}" placeholder="—"></td>`,
       pagado: l && (l.liq || l.prepago) ? celdaLiquidacion(m, c, cTab) : `<td>${l ? `<button type="button" class="c-pag-fecha" data-pago="${l.id}" title="Pagado el ${isoToDisplay(l.fechaPago)}${l.proveedor ? ' a ' + l.proveedor : ''} — tocá para ver el detalle">${c.bon ? 'BON' : isoToDisplay(l.fechaPago)}</button>` : '<span class="pend">—</span>'}</td>`,
-      prof: l ? `<td class="monto" title="${c.prof ? 'Va a ' + liquidacionDeVenta(m, c, cTab).txt.toLowerCase() : ''}">${celdaMonto(c.prof)}</td>` : guion,
+      prof: l ? `<td class="monto" title="${c.prof ? 'Va a ' + liquidacionDeVenta(m, c, cTab, l).txt.toLowerCase() : ''}">${celdaMonto(c.prof)}</td>` : guion,
       umm: l ? `<td class="monto ${c.ummana!=null && c.ummana<0 ? 'neg' : ''}">${celdaMonto(c.ummana)}</td>` : guion,
     });
   };

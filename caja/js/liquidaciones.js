@@ -147,7 +147,8 @@ const lqCantTxt = it=>{
    · Libros: 90% de lo cobrado → Mariela Herrero ("VENTA LIBRO (TÍTULO…)")
    · Geles: costo de cada gel vendido → Gabriela Baslini ("VENTA GELES COSTO", cantidad × costo de Stock)
             50% prof → el profesional que lo indicó (Gaby: "VENTA GELES % GABY")
-   · Sup. Ysonut / Sup. Biohelper / Cremas / Colágenos: 50% prof → el profesional que lo indicó ("% SUPLEMENTOS YSONUT/BIOHELPER")
+   · Sup. Ysonut / Sup. Biohelper: 50% prof → el profesional que lo indicó
+   · Cremas / Colágenos: 50% prof → el que lo indicó, en la liquidación del mes siguiente al pago al proveedor ("% SUPLEMENTOS YSONUT/BIOHELPER")
    Lo vendido en un mes va en la liquidación del mes siguiente (como las clases). No se tocan liquidaciones saldadas. */
 const LQ_LIBROS_PERSONA = 'MARIELA HERRERO', LQ_GELES_PERSONA = 'GABRIELA BASLINI';
 const LQ_TIPOS_AUTO = ['libro','gel','ysonut','biohelper','crema','colageno'];
@@ -165,9 +166,13 @@ function lqPersonaDeIndica(ind){ const w = lqPalabras(ind); const p = w && LQ_PE
 const lqEsAuto = it=> !!it.auto || it.cat==='libro';
 function lqItemsAuto(liq){
   const per = lqSumMes(liq.mes, -1), persona = liq.persona;
-  const ventas = lqProd.filter(m=> !m.eliminado && !m.migrado && (m.fechaISO||'').slice(0,7)===per && esProfCremas(m.prof||'')
+  const validas = lqProd.filter(m=> !m.eliminado && !m.migrado && esProfCremas(m.prof||'')
     && !esGastoMov(m) && !/salda deuda/i.test(m.concepto||'') && !m.saldaDeuda && !(m.saldaDeudas||[]).length)
-    .sort((a,b)=> a.fechaISO.localeCompare(b.fechaISO));
+    .sort((a,b)=> (a.fechaISO||'').localeCompare(b.fechaISO||''));
+  const ventas = validas.filter(m=> (m.fechaISO||'').slice(0,7)===per);
+  // Cremas y colágenos: el 50% va recién cuando se le paga al proveedor (Gise / Flavia), en la liquidación del mes siguiente al pago
+  const pagos = typeof pagosPorVenta==='function' ? pagosPorVenta(validas) : {};
+  const pagadasEn = t=> validas.filter(m=> tipoProductoCrema(m.prof)===t && pagos[m.id] && (pagos[m.id].fechaPago||'').slice(0,7)===per);
   const tipo = m=> tipoProductoCrema(m.prof);
   const items = [];
   if(persona===LQ_LIBROS_PERSONA)
@@ -178,7 +183,7 @@ function lqItemsAuto(liq){
     Object.entries(porCosto).sort((a,b)=> a[0]-b[0]).forEach(([costo, n])=> items.push({c:'VENTA GELES COSTO', veces: n, val: Number(costo), auto:'gelesCosto'}));
   }
   const pct = (t, txt, key)=>{
-    const tot = ventas.filter(m=> tipo(m)===t).reduce((s,m)=>{ const c = calcularCrema(m); return s + (lqPersonaDeIndica(c.indica)===persona ? (Number(c.prof)||0) : 0); }, 0);
+    const tot = (t==='crema' || t==='colageno' ? pagadasEn(t) : ventas.filter(m=> tipo(m)===t)).reduce((s,m)=>{ const c = calcularCrema(m); return s + (lqPersonaDeIndica(c.indica)===persona ? (Number(c.prof)||0) : 0); }, 0);
     if(tot) items.push({c: txt, imp: Math.round(tot), auto: key});
   };
   pct('gel', persona===LQ_GELES_PERSONA ? 'VENTA GELES % GABY' : '% VENTA GELES', 'gelesPct');
@@ -226,7 +231,7 @@ async function lqSuscribirProductos(){
   else if(!lqCremasListo){
     try{
       const snap = await db.collection('cremas').get();
-      snap.docs.forEach(d=>{ if(d.id==='_stock') cremasStock = d.data().productos || {}; else if(!d.id.startsWith('_')) cremasExtra[d.id] = d.data(); });
+      snap.docs.forEach(d=>{ if(d.id==='_stock') cremasStock = d.data().productos || {}; else if(d.id==='_pagos') cremasPagos = d.data().lineas || []; else if(!d.id.startsWith('_')) cremasExtra[d.id] = d.data(); });
       lqCremasListo = true;
     }catch(e){ console.warn('No se pudieron leer los datos de productos', e); }
   }
