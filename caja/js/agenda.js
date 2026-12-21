@@ -770,7 +770,7 @@ function agPintarSala(){
   document.getElementById('agtConsWrap').classList.toggle('col-hidden', agTipo!=='bloqueo' && (!agConsLibre || sue));
   document.getElementById('agtConsWrap').classList.toggle('ga-cons-t', agTipo!=='bloqueo' && agConsLibre && !sue);
   // sueroterapia: turnos de 45' por defecto (30 / 45 / 60 / otro)
-  document.querySelector('#agtDur [data-d="45"]').classList.toggle('col-hidden', !sue && !(agEsp==='C3' && agTipo!=='bloqueo') && agDur!==45);   // C3: 30 / 45 / 60 / otro (60 por defecto)
+  document.querySelector('#agtDur [data-d="45"]').classList.toggle('col-hidden', !sue && !((!agEsp || agEsp==='C3') && agTipo!=='bloqueo') && agDur!==45);   // C1/C2 y C3: 30 / 45 / 60 / otro (60 por defecto; pedido 21/12/2026)
   // clases de SL: 60 / 90 / otro, 90' por defecto
   const sl = agEsp==='SL' && agTipo!=='bloqueo';
   document.querySelector('#agtDur [data-d="90"]').classList.toggle('col-hidden', !sl);
@@ -821,11 +821,29 @@ function agAbrirTurno(t, pre){
   document.getElementById('agtFichaWrap').classList.toggle('col-hidden', !t || agEsBloqueo(t) || agEsClase() || agEsLibre());   // la ficha solo en un turno ya creado
   agSetTipo(t && agEsBloqueo(t) ? 'bloqueo' : 'turno');
   agSoloVer(!agPuedeEditarTurno(t), t);
+  agPintarRegistro(t);
   document.getElementById('agtSerieAviso').textContent = agEditOcurr ? `Se repite: ${AG_REPITE[t.repite]}. Los cambios valen para toda la serie.` : '';
   document.getElementById('overlayAgTurno').classList.add('show');
   setTimeout(()=> document.getElementById('agtPac').focus(), 50);
 }
 const agCerrarTurno = ()=> document.getElementById('overlayAgTurno').classList.remove('show');
+// Registro de quién agendó / editó el turno: solo lo ven Fede y Pedro, abajo de todo
+function agFechaHora(ts){
+  const d = ts && ts.toDate ? ts.toDate() : (ts && ts.seconds ? new Date(ts.seconds*1000) : null);
+  if(!d) return '';
+  return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()} a las ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} hs`;
+}
+function agPintarRegistro(t){
+  const el = document.getElementById('agtLog');
+  const ver = !!t && !t._auto && typeof esFedeOPedro==='function' && esFedeOPedro();
+  const lineas = [];
+  if(ver && t.creadoPor) lineas.push(`${agEsBloqueo(t) ? 'Bloqueado' : 'Agendado'} por ${agEsc(t.creadoPor)}${t.creadoEn ? ', ' + agFechaHora(t.creadoEn) : ''}`);
+  const ms = x=> x && x.toMillis ? x.toMillis() : (x && x.seconds ? x.seconds*1000 : 0);
+  const editado = t && t.modificadoEn && (!t.creadoEn || ms(t.modificadoEn) - ms(t.creadoEn) > 5000);   // al crear también se guarda modificadoEn: no cuenta como edición
+  if(ver && t.modificadoPor && editado) lineas.push(`Editado por ${agEsc(t.modificadoPor)}, ${agFechaHora(t.modificadoEn)}`);
+  el.innerHTML = lineas.map(l=> `<div>${l}</div>`).join('');
+  el.classList.toggle('col-hidden', !lineas.length);
+}
 // Turno en modo "solo ver" (profesionales): todo bloqueado, sin Guardar, Cancelar ni WhatsApp; la Ficha sí
 function agSoloVer(si, t){
   const ov = document.getElementById('overlayAgTurno');

@@ -2818,3 +2818,5 @@ body.modo-victoria .vic-tabs{display:none !important;}   /* Victoria: Ped. secre
 /* Sueros dentro de la app (Gabriela): botones de la barra como palabras subrayadas, como el resto */
 #vistaPortal .p-bar .btn{background:none !important;border:none !important;box-shadow:none !important;padding:2px 0 !important;min-height:0;height:auto;font-size:11px !important;text-decoration:underline;text-underline-offset:3px;color:var(--text,#3a3226) !important;}
 #vistaPortal .p-bar{gap:14px;}
+.agt-log{margin-top:10px;font-size:9px;font-style:italic;color:#9c9179;text-transform:none;line-height:1.5;}
+body.tipo-v2 .agt-log{text-transform:uppercase;}
