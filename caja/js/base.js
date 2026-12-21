@@ -467,6 +467,7 @@ const alCambiarSesion = async (user)=>{
   document.getElementById('portal').classList.add('col-hidden');
   document.getElementById('app').classList.remove('col-hidden');
   document.body.classList.add('listo');   // se va la pantalla de carga
+  if(esProfAgenda()){ aplicarRolUIProf(); return; }   // profesionales: solo la agenda (no se leen movimientos, cajas, etc.)
   aplicarRolUI();
   iniciarListeners();
 };
@@ -528,9 +529,30 @@ function esVictoria(){ return !!currentUser && currentUser.rol !== 'admin' && se
 // Agenda y Productos: Fede y Pedro (igual que Liquidaciones)
 function esFedeOPedro(){ return puedeVerLiq(); }
 // Inicio nuevo (prueba con Fede y Pedro): entran directo a la Agenda y arriba ven campanita · GLOSARIO · Menú · Salir
-function inicioNuevo(){ return esFedeOPedro(); }
+function inicioNuevo(){ return esFedeOPedro() || esProfAgenda(); }
+// Profesionales (21/12/2026): usuario con rol "profesional" → solo la Agenda que tiene habilitada (usuarios/{uid}.agenda), arriba Glosario y Salir
+function esProfAgenda(){ return !!currentUser && currentUser.rol === 'profesional'; }
 function puedeVerLiq(){ return esFede() || (!!currentUser && currentUser.rol==='admin' && /\bpedro\b/i.test((currentUser.nombre||'').trim())); }
 function puedeVerVictoria(){ return esFede() || esVictoria(); }
+/* Profesionales: solo la Agenda (los calendarios y agendas del ojito que tienen habilitados), sin caja ni menú.
+   Arriba a la derecha: Glosario y Salir. No se leen movimientos, cajas ni la lista entera de pacientes. */
+function aplicarRolUIProf(){
+  document.body.classList.add('tipo-v2', 'estilo-sub', 'modo-prof');
+  const pn = primerNombre(), nombreLindo = pn ? pn.charAt(0) + pn.slice(1).toLowerCase() : '';
+  document.getElementById('bienvenida').textContent = nombreLindo ? `${NOMBRES_FEMENINOS.includes(pn) ? 'Bienvenida' : 'Bienvenido'} ${nombreLindo}!` : '';
+  ['btnCierre','cajaStatus','cajaHint','alWrap','menuWrap','btnNuevo','btnInicioTop','btnVistaPrevia'].forEach(id=>{ const el = document.getElementById(id); if(el) el.classList.add('col-hidden'); });
+  document.getElementById('btnGlosario').classList.remove('col-hidden');
+  const tabs = document.getElementById('fedeTabs');
+  tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', b.dataset.ir!=='agenda'));
+  tabs.classList.add('una-sola'); tabs.classList.remove('col-hidden');
+  // nombres de profesionales (para los colores y el ojito)
+  unsubProfesionales = db.collection('profesionales').onSnapshot(snap=>{
+    profesionalesFullList = snap.docs.map(d=> ({id:d.id, ...d.data()}));
+    if(vistaActual==='agenda' && typeof agRender==='function') agRender();
+  }, e=> console.warn('profesionales', e));
+  if(typeof agIniciarProf==='function') agIniciarProf();
+  mostrarVista('agenda');
+}
 function aplicarRolUI(){
   const esAdmin = currentUser.rol === 'admin';
   document.getElementById('btnCierre').classList.toggle('col-hidden', esAdmin);

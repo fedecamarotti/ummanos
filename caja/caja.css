@@ -2805,3 +2805,12 @@ body.fede-nav-on .ag-tabs-hoy .s-tab, body.fede-nav-on .ag-tabs-ocup .s-tab{padd
 .su-tabla thead .th-search, .su-tabla thead .th-search::placeholder{text-align:center !important;}
 .su-tabla thead th{text-align:center;vertical-align:middle;}
 .su-tabla thead textarea.th-search{resize:none;overflow:hidden;}
+/* Profesionales: turno y ficha solo para ver */
+#overlayAgTurno.ag-solo-ver #agtGuardar, #overlayAgTurno.ag-solo-ver #agtCancelarTurno, #overlayAgTurno.ag-solo-ver #agtWaWrap, #overlayAgTurno.ag-solo-ver #agtPacNuevo{display:none !important;}
+#overlayAgTurno.ag-solo-ver .ag-seg{pointer-events:none;}
+#overlayAgTurno.ag-solo-ver input:disabled, #overlayAgTurno.ag-solo-ver select:disabled, #overlayPacientes.pf-solo-ver input:disabled, #overlayPacientes.pf-solo-ver select:disabled{opacity:1;color:var(--text,#3a3226);background:transparent;-webkit-text-fill-color:var(--text,#3a3226);}
+#overlayPacientes.pf-solo-ver #pfGuardar, #overlayPacientes.pf-solo-ver #pfEliminar, #overlayPacientes.pf-solo-ver #pfUnificar, #overlayPacientes.pf-solo-ver #pfEditarNombre,
+#overlayPacientes.pf-solo-ver #pfBtnHist, #overlayPacientes.pf-solo-ver #pfPres, #overlayPacientes.pf-solo-ver #pfGoogleWrap, #overlayPacientes.pf-solo-ver #pfVolver,
+#overlayPacientes.pf-solo-ver .pf-areas{display:none !important;}
+#overlayPacientes.pf-solo-ver .pf-medio, #overlayPacientes.pf-solo-ver #pfMedio{pointer-events:none;}
+body.modo-prof .ag-ojo-pop .ag-ojo-acc{display:none;}

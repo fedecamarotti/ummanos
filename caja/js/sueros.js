@@ -110,7 +110,7 @@ function marcarSeccion(){
   if(ms && currentUser && currentUser.rol==='admin') ms.classList.toggle('col-hidden', act==='grande');
 }
 function mostrarVista(v){
-  if((v==='sueros' && !esAdminSueros()) || (v==='movimientos' && esVictoria()) || (v==="cremas" && !esFedeOPedro()) || (v==='conta' && !esFede()) || (v==='trat' && !puedeVerVictoria()) || (v==='pedidos' && !puedeVerVictoria()) || (v==='informes' && currentUser.rol!=='admin') || (v==='liq' && !puedeVerLiq()) || (v==='agenda' && !esFedeOPedro())) return;
+  if((v==='sueros' && !esAdminSueros()) || (v==='movimientos' && esVictoria()) || (v==="cremas" && !esFedeOPedro()) || (v==='conta' && !esFede()) || (v==='trat' && !puedeVerVictoria()) || (v==='pedidos' && !puedeVerVictoria()) || (v==='informes' && currentUser.rol!=='admin') || (v==='liq' && !puedeVerLiq()) || (v==='agenda' && !(esFedeOPedro() || esProfAgenda())) || (esProfAgenda() && v!=='agenda')) return;
   vistaActual = v;
   document.getElementById('vistaMovimientos').classList.toggle('col-hidden', v!=='movimientos');
   document.getElementById('vistaSueros').classList.toggle('col-hidden', v!=='sueros');
@@ -1519,6 +1519,7 @@ function primerNombre(){ return mayus(((currentUser && currentUser.nombre) || ''
 function esUsuarioCaja(){
   if(!currentUser) return false;
   if(currentUser.rol === 'admin') return true;
+  if(currentUser.rol === 'profesional') return true;   // profesionales: solo la Agenda
   if(esVictoria()) return true;
   return USUARIOS_CAJA.includes(primerNombre());
 }

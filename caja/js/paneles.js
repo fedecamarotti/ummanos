@@ -618,8 +618,17 @@ function abrirFichaPaciente(id){
   pfMarcarVacios();
   pacVistaPanel('ficha');
   overlayPacientes.classList.add('show');
-  renderAreasPaciente(p);
+  pfSoloLectura(typeof esProfAgenda==='function' && esProfAgenda());
+  if(!(typeof esProfAgenda==='function' && esProfAgenda())) renderAreasPaciente(p);   // profesionales: sin movimientos
   if(nuevo) document.getElementById('pfApellido').focus();
+}
+// Profesionales (agenda): ven los datos del paciente, sin poder cambiarlos; sin historial, presupuestos ni áreas
+function pfSoloLectura(si){
+  overlayPacientes.classList.toggle('pf-solo-ver', si);
+  document.querySelectorAll('#pacVistaFicha input, #pacVistaFicha select, #pacVistaFicha textarea').forEach(el=>{
+    if(si){ if(!el.disabled){ el.disabled = true; el.dataset.pfRo = '1'; } }
+    else if(el.dataset.pfRo){ el.disabled = false; delete el.dataset.pfRo; }
+  });
 }
 window.abrirFichaPaciente = abrirFichaPaciente;
 function abrirFichaPacientePorNombre(nombre){

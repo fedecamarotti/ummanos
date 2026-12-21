@@ -145,7 +145,31 @@ let agUnsub = null, agUnsubB = null, agUnsubPlan = null, agRango = '';
 let agEditId = null;
 let agOcultos = new Set((()=>{ try{ return JSON.parse(localStorage.getItem('agOcultos')||'[]'); }catch(_){ return []; } })());
 const agMovil = ()=> window.matchMedia('(max-width: 760px)').matches;
-const agVisible = p=> !p || !agOcultos.has(p);
+const agVisible = p=> agPermitido(p) && (!p || !agOcultos.has(p));
+/* ---- Profesionales (21/12/2026): cada uno ve solo los calendarios y agendas habilitados en usuarios/{uid}.agenda:
+   {prof:'CASTRO, CECILIA', cal:['principal','C3','CO','BL','SL'], ver:{principal:[nombres] | 'todos', C3:'todos', …}, agenda:['C3']}
+   Nadie edita bloques; solo quien tiene 'C3' en agenda da y cambia SUS turnos en C3. Al tocar un turno se ve el detalle y la ficha (solo lectura). */
+const agCfg = ()=> (typeof esProfAgenda==='function' && esProfAgenda() && currentUser.agenda) || null;
+function agPermisos(){
+  const c = agCfg(); if(!c) return null;
+  const v = (c.ver||{})[agEsp || 'principal'];
+  if(v==='todos') return null;
+  return new Set((Array.isArray(v) ? v : []).map(x=> agSinAc(x)));
+}
+function agPermitido(p){ const s = agPermisos(); return !s || !p || s.has(agSinAc(p)); }
+function agCalPermitido(k){ const c = agCfg(); return !c || (c.cal||[]).includes(k); }
+function agPuedeAgendar(){ const c = agCfg(); return !c || (!!agEsp && (c.agenda||[]).includes(agEsp)); }
+function agPuedeEditarTurno(t){
+  const c = agCfg(); if(!c) return true;
+  if(!agPuedeAgendar()) return false;
+  return !t || (!agEsBloqueo(t) && !t._auto && agSinAc(t.prof)===agSinAc(c.prof));
+}
+function agIniciarProf(){
+  const c = agCfg() || {};
+  const cals = c.cal || [];
+  agSub = 'agenda'; agEsp = cals.includes('principal') || !cals.length ? '' : cals[0];
+  agOcultos = new Set();   // el ojito arranca mostrando todo lo que tiene habilitado
+}
 
 function agBloquesDe(d, cambios = agCambios){
   const w = d.getDay(); if(w<1 || w>5) return [];
@@ -162,11 +186,11 @@ function agDiasVisibles(){
   const l = agLunes(agFecha); return [0,1,2,3,4].map(i=> agSumar(l,i));
 }
 function agTodasLasAgendas(){
-  if(agEsp) return agProfsEsp();
+  if(agEsp) return agProfsEsp().filter(agPermitido);
   const s = new Set();
   [agPlan, agCal].forEach(pl=> Object.values(pl).forEach(sem=> Object.values(sem).forEach(l=> (l||[]).forEach(b=>{ if(!agEsBloqueDeEsp(b)) s.add(b.p); }))));
   agCambios.forEach(x=> { if(x.tipo==='agrega' && x.estado!=='anulado' && !agEsBloqueDeEsp(x)) s.add(x.p); });
-  return [...s].sort((a,b)=> a.localeCompare(b));
+  return [...s].filter(agPermitido).sort((a,b)=> a.localeCompare(b));
 }
 
 function agSuscribir(){
@@ -208,13 +232,15 @@ function agRender(){ if(agSub==='agenda') agRenderCal(); else agRenderOcup(); ag
 function agMostrar(){
   agSuscribir();
   document.querySelectorAll('#vistaAgenda [data-agsub]').forEach(b=>{
-    if(b.dataset.agsub.startsWith('esp-')) b.classList.toggle('col-hidden', !esFedeOPedro());   // C3 / CO / BL / SL: Fede y Pedro
+    if(agCfg()) b.classList.toggle('col-hidden', !agCalPermitido(b.dataset.agsub==='agenda' ? 'principal' : b.dataset.agsub.slice(4)));   // profesionales: solo sus calendarios
+    else if(b.dataset.agsub.startsWith('esp-')) b.classList.toggle('col-hidden', !esFedeOPedro());   // C3 / CO / BL / SL: Fede y Pedro
     b.classList.toggle('active', b.dataset.agsub===(agEsp ? 'esp-'+agEsp : agSub));
   });
   document.getElementById('agCal').classList.toggle('col-hidden', agSub!=='agenda');
   document.getElementById('agOcup').classList.toggle('col-hidden', agSub!=='ocup');
   // Ocupación queda siempre a la vista (a la izquierda de + Bloque); + Bloque solo en el calendario principal
   document.querySelector('#agAcciones .ag-tabs-bloque').classList.toggle('invisible', agSub!=='agenda' || !agConBloques());
+  document.getElementById('agAcciones').classList.toggle('col-hidden', !!agCfg());   // profesionales: sin Ocupación ni + Bloque
   document.getElementById('agHoy').textContent = agSub==='agenda' ? 'Hoy' : 'Este mes';
   document.getElementById('agVistas').classList.toggle('col-hidden', agSub!=='agenda');
   document.querySelectorAll('#agVistas [data-v]').forEach(b=> b.classList.toggle('active', b.dataset.v===agVista));
@@ -486,9 +512,10 @@ function agRenderCal(){
     col.addEventListener('click', e=>{
       if(agArrastreHecho){ agArrastreHecho = false; return; }   // fue un arrastre, no un clic
       const bn = e.target.closest('.ag-b-nom');
-      if(bn){ agAbrirBloque(agBloquesPintados[Number(bn.dataset.b)]); return; }
+      if(bn){ if(agCfg()) return; agAbrirBloque(agBloquesPintados[Number(bn.dataset.b)]); return; }
       const t = e.target.closest('.ag-turno');
       if(t){ const tt = agPintados[Number(t.dataset.k)]; if(tt && tt._auto){ ummAviso(`${tt.detalle}: se genera solo porque en el calendario principal hay agenda de sueroterapia de ${tt.desde} a ${tt.hasta} hs. Para cambiarlo, modificá el bloque de sueroterapia en el calendario principal.`); return; } agAbrirTurno(tt); return; }
+      if(!agPuedeAgendar()) return;   // profesionales: solo ven (salvo C3)
       const i = slotDe(e);
       agAbrirTurno(null, {fechaISO: col.dataset.f, consul: col.dataset.c, desde: agHHMM(AG_INI*60 + i*AG_SLOT)});
     });
@@ -542,6 +569,7 @@ function agEmpezarArrastre(e, col, filas){
   if(e.button !== 0 || e.pointerType !== 'mouse') return;          // en el celular la agenda se desplaza con el dedo
   const el = e.target.closest('.ag-turno'); if(!el) return;
   const t = agPintados[Number(el.dataset.k)]; if(!t || !t.id || t.recurrente) return;   // las series no se arrastran
+  if(!agPuedeEditarTurno(t)) return;   // profesionales: solo ven
   e.preventDefault();   // que no seleccione texto al arrastrar
   const slotPx = parseFloat(getComputedStyle(col.closest('.ag-grid')).getPropertyValue('--hf')) || (col.getBoundingClientRect().height / filas);
   const a0 = agMin(t.desde), dur = agMin(t.hasta) - a0;
@@ -792,13 +820,33 @@ function agAbrirTurno(t, pre){
   document.getElementById('agtCancelarTurno').classList.toggle('col-hidden', !t);
   document.getElementById('agtFichaWrap').classList.toggle('col-hidden', !t || agEsBloqueo(t) || agEsClase() || agEsLibre());   // la ficha solo en un turno ya creado
   agSetTipo(t && agEsBloqueo(t) ? 'bloqueo' : 'turno');
+  agSoloVer(!agPuedeEditarTurno(t), t);
   document.getElementById('agtSerieAviso').textContent = agEditOcurr ? `Se repite: ${AG_REPITE[t.repite]}. Los cambios valen para toda la serie.` : '';
   document.getElementById('overlayAgTurno').classList.add('show');
   setTimeout(()=> document.getElementById('agtPac').focus(), 50);
 }
 const agCerrarTurno = ()=> document.getElementById('overlayAgTurno').classList.remove('show');
+// Turno en modo "solo ver" (profesionales): todo bloqueado, sin Guardar, Cancelar ni WhatsApp; la Ficha sí
+function agSoloVer(si, t){
+  const ov = document.getElementById('overlayAgTurno');
+  ov.classList.toggle('ag-solo-ver', si);
+  ov.querySelectorAll('.agt-form input, .agt-form select, #agtRepWrap select, #agtRepWrap input').forEach(el=>{
+    if(si){ if(!el.disabled){ el.disabled = true; el.dataset.agRo = '1'; } }
+    else if(el.dataset.agRo){ el.disabled = false; delete el.dataset.agRo; }
+  });
+  const c = agCfg();
+  if(c){
+    document.getElementById('agtTipoWrap').classList.add('col-hidden');   // los profesionales no cargan bloqueos
+    document.getElementById('agtPacNuevo').classList.add('col-hidden');
+    if(si && t) document.getElementById('agtTitulo').textContent = agEsBloqueo(t) ? 'Bloqueo' : (agEsClase() ? 'Clase' : 'Turno') + (agEsp ? ' · ' + agEsp : '');
+    // C3: el turno nuevo es de la profesional que está agendando (no se puede cambiar)
+    const prof = document.getElementById('agtProf');
+    if(!si && agPuedeAgendar()){ if(!t) prof.value = agProfsEsp().find(n=> agSinAc(n)===agSinAc(c.prof)) || c.prof; prof.disabled = true; prof.dataset.agRo = '1'; }
+  }
+}
 
 async function agGuardarTurno(){
+  if(agCfg() && !agPuedeEditarTurno(agEditId ? {prof: document.getElementById('agtProf').value} : null)){ ummAviso('No tenés permiso para cambiar este turno.'); return; }
   const bq = agTipo==='bloqueo';
   const fechaISO = document.getElementById('agtFecha').value;
   const consul = agEsp || (document.querySelector('#agtCons .on')||{}).dataset?.c || 'C1';
@@ -890,6 +938,7 @@ async function agControlEspacio(fechaISO, desde, hasta, consul, salaSue, excluir
   return true;
 }
 async function agCancelarTurno(){
+  if(agCfg() && !agPuedeAgendar()){ ummAviso('No tenés permiso para cambiar este turno.'); return; }
   if(!agEditId) return;
   const bq = agTipo==='bloqueo';
   const ok = await ummConfirm(bq ? '¿Quitar este bloqueo?' : agEsClase() ? '¿Quitar esta clase?' : '¿Cancelar este turno? Deja de verse en la agenda.', {si: bq || agEsClase() ? 'Quitar' : 'Cancelar turno', no:'Volver'});
@@ -1051,8 +1100,15 @@ async function agGuardarBloque(quitar){
   $('agtVolver').onclick = agCerrarTurno;
   $('agtGuardar').onclick = agGuardarTurno;
   $('agtCancelarTurno').onclick = agCancelarTurno;
-  $('agtFicha').onclick = ()=>{
+  $('agtFicha').onclick = async ()=>{
     const nombre = $('agtPac').value.trim();
+    if(agCfg() && !pacientesFullList.some(x=> mismoPaciente(x.nombreCompleto, nombre))){
+      try{
+        const variantes = [...new Set([nombre, mayus(nombre)])];
+        const sn = await Promise.all(variantes.map(v=> db.collection('pacientes').where('nombreCompleto','==', v).limit(1).get()));
+        sn.forEach(q=> q.docs.forEach(d=>{ if(!pacientesFullList.some(x=> x.id===d.id)) pacientesFullList.push({id:d.id, ...d.data()}); }));
+      }catch(e){ console.warn('ficha', e); }
+    }
     const p = pacientesFullList.find(x=> mismoPaciente(x.nombreCompleto, nombre));
     if(!p){ alert('Ese paciente no está en la lista de pacientes.'); return; }
     abrirFichaPaciente(p.id);

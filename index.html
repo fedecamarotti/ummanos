@@ -1679,7 +1679,7 @@ body.tipo-v2 .gl-lista .info-link{font-size:11px;}
  }
  function irInicio() { if (inicioNuevoU(usuarioActual)) { location.href = 'caja/'; return; } showScreen('home'); }
  // Inicio nuevo (prueba): Fede y Pedro entran directo a la caja (Agenda); el glosario se abre con ?glosario y vuelve a la Agenda
- function inicioNuevoU(u) { return !!u && u.rol === 'admin' && ['FEDE','FEDERICO','PEDRO'].includes(primerNombre(u)); }
+ function inicioNuevoU(u) { return !!u && ((u.rol === 'admin' && ['FEDE','FEDERICO','PEDRO'].includes(primerNombre(u))) || u.rol === 'profesional'); }
  window.irGlosario = irGlosario;
  window.irInicio = irInicio;
  async function handleLogout() {
