@@ -103,7 +103,7 @@ function marcarSeccion(){
   const tabs = document.getElementById('fedeTabs'); if(!tabs) return;
   let act = vistaActual;
   if(act==='movimientos' && typeof movSub!=='undefined' && movSub==='grande') act = 'grande';
-  if(act==='trat' || act==='pedidos') act = 'conta';
+  if(act==='trat' || act==='pedidos') act = esVictoria() ? (act==='trat' ? 'vtrat' : 'vpedidos') : 'conta';
   tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('active', b.dataset.ir===act));
   // en Caja grande no van los botones de Movimientos
   const ms = document.getElementById('movSubTabs');

@@ -583,9 +583,10 @@ function aplicarRolUI(){
     .forEach(id=> document.getElementById(id).classList.add('col-hidden'));
   // Fila de secciones arriba y los botones de cada sección debajo (cada uno ve solo lo que tiene acceso)
   const tabs = document.getElementById('fedeTabs');
-  const verTab = {agenda:esFedeOPedro() || conAgenda(), movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFedeOPedro(), informes:esAdmin && !esFedeOPedro(), conta:puedeVerVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
+  const verTab = {agenda:esFedeOPedro() || conAgenda(), movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFedeOPedro(), informes:esAdmin && !esFedeOPedro(), conta:puedeVerVictoria() && !esVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
   tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !verTab[b.dataset.ir]));
-  tabs.classList.toggle('una-sola', Object.values(verTab).filter(Boolean).length===1);
+  tabs.querySelectorAll('.vic-top').forEach(b=> b.classList.toggle('col-hidden', !esVictoria()));   // Victoria: Agenda · Ped. secretaría · Cobros · Ummanos en la misma línea
+  tabs.classList.toggle('una-sola', Object.values(verTab).filter(Boolean).length===1 && !esVictoria());
   tabs.classList.remove('col-hidden');
   document.getElementById('movSubTabs').classList.remove('col-hidden');
   // Fede y Pedro: orden propio de los botones de Movimientos (lo que no tienen, no se agrega)

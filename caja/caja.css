@@ -2814,3 +2814,4 @@ body.fede-nav-on .ag-tabs-hoy .s-tab, body.fede-nav-on .ag-tabs-ocup .s-tab{padd
 #overlayPacientes.pf-solo-ver .pf-areas{display:none !important;}
 #overlayPacientes.pf-solo-ver .pf-medio, #overlayPacientes.pf-solo-ver #pfMedio{pointer-events:none;}
 body.modo-prof .ag-ojo-pop .ag-ojo-acc{display:none;}
+body.modo-victoria .vic-tabs{display:none !important;}   /* Victoria: Ped. secretaría, Cobros y Ummanos van arriba, junto a Agenda */

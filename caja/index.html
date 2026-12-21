@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612211109">
+<link rel="manifest" href="/manifest.webmanifest?v=202612211122">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612211109">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612211122">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,7 +44,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612211109">
+<link rel="stylesheet" href="caja.css?v=202612211122">
 </head>
 <body class="tipo-v2 estilo-sub">
 <div id="ummLoader" aria-hidden="true"><div class="ul-hoja"><div class="ul-capa ul-base"></div><div class="ul-capa"><div class="ul-agua"><svg class="o2" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q12.5 14 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg><svg class="o1" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q12.5 0 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg><i></i></div></div></div></div>
@@ -749,7 +749,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
           <a class="btn menu-inicio" id="menuInicio" href="../"><span class="side-icon"><i data-ico="inicio"></i></span> INICIO</a>
           <button class="btn col-hidden" id="btnVistaMovimientos"><span class="side-icon"><i data-ico="lista"></i></span> Movimientos</button>
           <button class="btn col-hidden" id="btnCajas"><span class="side-icon"><i data-ico="cajas"></i></span> Cajas</button>
-          <button class="btn" id="btnPacientes"><span class="side-icon"><i data-ico="pacientes"></i></span> Pacientes</button>
+          <button class="btn" id="btnPacientes"><span class="side-icon"><i data-ico="pacientes"></i></span> Ummanos</button>
           <button class="btn col-hidden" id="btnProfesionalesPanel"><span class="side-icon"><i data-ico="profesionales"></i></span> Profesionales/Áreas</button>
           <button class="btn col-hidden" id="btnConceptosPanel"><span class="side-icon"><i data-ico="conceptos"></i></span> Lista de precios</button>
           <button class="btn col-hidden" id="btnDescuentosPanel"><span class="side-icon"><i data-ico="porcentaje"></i></span> Descuentos</button>
@@ -789,7 +789,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
         <button class="s-tab s-tab-badge" data-msub="prueba"><span class="t-largo">CDP</span><span class="t-corto">Prueba</span> <span class="badge-count col-hidden" id="mSubPruebaN" title="Contactos vencidos">0</span></button>
         <button class="s-tab s-tab-badge col-hidden" data-msub="deriv" title="Oculto por ahora (no se usa)"><span class="t-largo">Derivaciones</span><span class="t-corto">Deriv.</span> <span class="badge-count col-hidden" id="mSubDerivN" title="Contactos vencidos">0</span></button>
         <button class="s-tab s-tab-badge" data-msub="pedidos"><span class="t-largo">Ped. secretaría</span><span class="t-corto">Pedidos</span> <span class="badge-count col-hidden" id="mSubPedN" title="Pedidos pendientes">0</span></button>
-        <button class="s-tab" data-msub="pacientes"><span class="t-largo">Ummanos</span><span class="t-corto">Pacientes</span></button>
+        <button class="s-tab" data-msub="pacientes"><span class="t-largo">Ummanos</span><span class="t-corto">Ummanos</span></button>
         <button class="s-tab s-tab-badge" data-msub="presupuesto"><span class="t-largo">Presupuestos</span><span class="t-corto">Presup.</span> <span class="badge-count col-hidden" id="mSubPresN" title="Presupuestos sin enviar y turnos a confirmar">0</span></button>
         <button class="s-tab" data-msub="supl"><span class="t-largo">Sup. VIP</span><span class="t-corto">Sup. VIP</span></button>
         <button class="s-tab col-hidden" data-msub="pago" id="mSubPago"><span class="t-largo">Pago prof.</span><span class="t-corto">Pago prof.</span></button>
@@ -807,6 +807,9 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
       <button class="s-tab" data-ir="cremas" role="tab">Productos</button>
       <button class="s-tab" data-ir="informes" role="tab">Informes</button>
       <button class="s-tab" data-ir="conta" role="tab">Victoria</button>
+      <button class="s-tab s-tab-badge vic-top col-hidden" data-ir="vpedidos" role="tab"><span class="t-largo">Ped. secretaría</span><span class="t-corto">Pedidos</span> <span class="badge-count col-hidden" id="vicPedTop">0</span></button>
+      <button class="s-tab vic-top col-hidden" data-ir="vtrat" role="tab">Cobros</button>
+      <button class="s-tab vic-top col-hidden" data-ir="vpac" role="tab">Ummanos</button>
       <button class="s-tab" data-ir="grande" role="tab"><span class="t-largo">Caja grande</span><span class="t-corto">C. grande</span></button>
       <button class="s-tab" data-ir="cajas" role="tab">Cajas</button>
       <button class="s-tab" data-ir="liq" role="tab"><span class="t-largo">Liquidaciones</span><span class="t-corto">Liquid.</span></button>
@@ -1194,7 +1197,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
         <button class="s-tab s-tab-badge" data-vic="pedidos" role="tab"><span class="t-largo">Pedidos secretaría</span><span class="t-corto">Pedidos</span> <span class="badge-count col-hidden">0</span></button>
         <button class="s-tab active" data-vic="conta" role="tab">Contabilidad</button>
         <button class="s-tab" data-vic="trat" role="tab">Cobros</button>
-        <button class="s-tab vic-solo" data-vic="pacientes" role="tab">Pacientes/alumnos</button>
+        <button class="s-tab vic-solo" data-vic="pacientes" role="tab">Ummanos</button>
       </div>
       <div style="justify-self:end;display:flex;gap:8px;">
         <button class="btn btn-primary s-cfg-btn" id="vcBtnNuevo">+ Nuevo movimiento</button>
@@ -1249,7 +1252,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
         <button class="s-tab s-tab-badge active" data-vic="pedidos" role="tab"><span class="t-largo">Pedidos secretaría</span><span class="t-corto">Pedidos</span> <span class="badge-count col-hidden" id="vicPedN">0</span></button>
         <button class="s-tab" data-vic="conta" role="tab">Contabilidad</button>
         <button class="s-tab" data-vic="trat" role="tab">Cobros</button>
-        <button class="s-tab vic-solo" data-vic="pacientes" role="tab">Pacientes/alumnos</button>
+        <button class="s-tab vic-solo" data-vic="pacientes" role="tab">Ummanos</button>
       </div>
       <div></div>
     </div>
@@ -1318,7 +1321,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
         <button class="s-tab s-tab-badge" data-vic="pedidos" role="tab"><span class="t-largo">Pedidos secretaría</span><span class="t-corto">Pedidos</span> <span class="badge-count col-hidden">0</span></button>
         <button class="s-tab" data-vic="conta" role="tab">Contabilidad</button>
         <button class="s-tab active" data-vic="trat" role="tab">Cobros</button>
-        <button class="s-tab vic-solo" data-vic="pacientes" role="tab">Pacientes/alumnos</button>
+        <button class="s-tab vic-solo" data-vic="pacientes" role="tab">Ummanos</button>
       </div>
       <div></div>
     </div>
@@ -2090,7 +2093,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
     <button class="close-x" id="closePacientes">✕</button>
     <!-- Lista -->
     <div id="pacVistaLista">
-      <h2>Pacientes</h2>
+      <h2>Ummanos</h2>
       <div class="modal-sub">Orden alfabético — escribí para filtrar por apellido o nombre. Tocá un paciente para ver su ficha.</div>
       <div class="lista-toolbar">
         <input type="text" id="buscarPacienteInput" placeholder="Buscar por apellido o nombre…" autocomplete="off">
@@ -2101,7 +2104,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
     </div>
     <!-- Ficha -->
     <div id="pacVistaFicha" class="col-hidden">
-      <button class="btn hc-volver" id="pfVolver">← Pacientes</button>
+      <button class="btn hc-volver" id="pfVolver">← Ummanos</button>
       <button class="btn hc-volver col-hidden" id="pfVolverFicha">← Ficha</button>
       <div class="pf-cabeza">
         <div class="pf-nombre" id="pfNombre"></div>
@@ -2236,7 +2239,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
     <div class="modal-sub">Subí un CSV para cada base. Esto agrega registros nuevos — no borra ni reemplaza los que ya existen.</div>
 
     <div class="subcard">
-      <h3>Pacientes / alumnos</h3>
+      <h3>Ummanos</h3>
       <p style="font-size:11px;color:var(--muted);margin:0 0 10px;">
         Columnas: <code>Apellido, Nombre, Telefono, Email, FechaNacimiento, DNI, MedioLlegada</code><br>
         (Apellido y Nombre son obligatorios; Telefono es opcional)
@@ -2328,14 +2331,14 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612211109"></script>
-<script src="js/caja.js?v=202612211109"></script>
-<script src="js/sueros.js?v=202612211109"></script>
-<script src="js/cremas.js?v=202612211109"></script>
-<script src="js/paneles.js?v=202612211109"></script>
-<script src="js/pedidos.js?v=202612211109"></script>
-<script src="js/liquidaciones.js?v=202612211109"></script>
-<script src="js/agenda.js?v=202612211109"></script>
-<script src="js/extras.js?v=202612211109"></script>
+<script src="js/base.js?v=202612211122"></script>
+<script src="js/caja.js?v=202612211122"></script>
+<script src="js/sueros.js?v=202612211122"></script>
+<script src="js/cremas.js?v=202612211122"></script>
+<script src="js/paneles.js?v=202612211122"></script>
+<script src="js/pedidos.js?v=202612211122"></script>
+<script src="js/liquidaciones.js?v=202612211122"></script>
+<script src="js/agenda.js?v=202612211122"></script>
+<script src="js/extras.js?v=202612211122"></script>
 </body>
 </html>

@@ -68,7 +68,7 @@ function pdContadores(){
   document.getElementById('pdN-cancelado').textContent = n('cancelado');
   document.getElementById('pdN-todos').textContent = l.length;
   // globito en el botón de Movimientos y en el de Victoria: pedidos pendientes
-  ['mSubPedN','vicPedN','vicPedN2'].forEach(id=>{ const b = document.getElementById(id); if(b){ b.textContent = n('pendiente'); b.classList.toggle('col-hidden', !n('pendiente')); } });
+  ['mSubPedN','vicPedN','vicPedN2','vicPedTop'].forEach(id=>{ const b = document.getElementById(id); if(b){ b.textContent = n('pendiente'); b.classList.toggle('col-hidden', !n('pendiente')); } });
 }
 
 // El mismo panel se muestra en Movimientos (recepción y admins) y en Victoria
@@ -391,7 +391,7 @@ document.getElementById('pfmGuardar').onclick = async ()=>{
   const tipo = pfmTipo, f = PD_FORMS[tipo]; if(!f) return;
   const pacTxt = mayus(document.getElementById('pfmPaciente').value.trim());
   const pac = (pacientesFullList || []).find(p=> mayus(p.nombreCompleto || '') === pacTxt);
-  if(!pac){ err.textContent = 'Elegí el paciente de la lista. Si no aparece, pedile a recepción que lo dé de alta en Pacientes/alumnos.'; return; }
+  if(!pac){ err.textContent = 'Elegí el paciente de la lista. Si no aparece, pedile a recepción que lo dé de alta en Ummanos.'; return; }
   const fecha = document.getElementById('pfmFecha').value;
   if(!fecha){ err.textContent = 'Completá la fecha.'; return; }
   const val = id=>{ const e = document.getElementById(id); return e ? e.value.trim() : ''; };
@@ -521,7 +521,7 @@ document.getElementById('pdnGuardar').onclick = async ()=>{
   const tipo = document.getElementById('pdnTipo').value;
   const detalle = mayus(document.getElementById('pdnDetalle').value.trim()).slice(0, 50);
   const indicacion = document.getElementById('pdnIndicacion').value.trim();
-  if(!pac){ err.textContent = 'Elegí el paciente de la lista. Si no aparece, pedile a recepción que lo dé de alta en Pacientes/alumnos.'; return; }
+  if(!pac){ err.textContent = 'Elegí el paciente de la lista. Si no aparece, pedile a recepción que lo dé de alta en Ummanos.'; return; }
   if(!tipo){ err.textContent = 'Elegí el tipo de pedido.'; return; }
   if(!detalle){ err.textContent = 'Completá el detalle breve.'; return; }
   if(!indicacion){ err.textContent = 'Escribí la indicación.'; return; }
@@ -823,7 +823,7 @@ function dvRecolectar(){
   const v = id=> mayus(document.getElementById(id).value.trim());
   const pacTxt = v('pdvPaciente');
   const pac = (pacientesFullList || []).find(p=> mayus(p.nombreCompleto || '') === pacTxt);
-  if(!pac) return {error: 'Elegí el paciente de la lista. Si no aparece, pedile a recepción que lo dé de alta en Pacientes/alumnos.'};
+  if(!pac) return {error: 'Elegí el paciente de la lista. Si no aparece, pedile a recepción que lo dé de alta en Ummanos.'};
   const fecha = document.getElementById('pdvFecha').value;
   if(!fecha) return {error: 'Completá la fecha de consulta.'};
   const items = [];

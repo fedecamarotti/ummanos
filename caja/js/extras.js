@@ -427,6 +427,9 @@ document.querySelectorAll('#fedeTabs [data-ir]').forEach(b=> b.onclick = ()=>{
   if(ir==='backup'){ abrirBackup(); return; }
   if(ir==='grande'){ mostrarVista('movimientos'); mostrarSubMov('grande'); return; }
   if(ir==='movimientos'){ if(movSub==='grande') mostrarSubMov('diarios'); mostrarVista('movimientos'); return; }
+  if(ir==='vpedidos'){ mostrarVista('pedidos'); return; }   // Victoria: sus botones van en la fila de arriba
+  if(ir==='vtrat'){ mostrarVista('trat'); return; }
+  if(ir==='vpac'){ document.getElementById('btnPacientes').click(); return; }
   if(ir==='conta'){ mostrarVista('pedidos'); return; }   // Victoria arranca en Pedidos secretaría
   if(ir==='sueros' || ir==='cremas' || ir==='informes' || ir==='liq' || ir==='agenda') mostrarVista(ir);
 });
