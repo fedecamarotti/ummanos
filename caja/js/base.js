@@ -531,7 +531,7 @@ function esFedeOPedro(){ return puedeVerLiq(); }
 // Inicio nuevo (prueba con Fede y Pedro): entran directo a la Agenda y arriba ven campanita · GLOSARIO · Menú · Salir
 function inicioNuevo(){ return esFedeOPedro() || esProfAgenda(); }
 // Profesionales (21/12/2026): usuario con rol "profesional" → solo la Agenda que tiene habilitada (usuarios/{uid}.agenda), arriba Glosario y Salir
-function esProfAgenda(){ return !!currentUser && currentUser.rol === 'profesional'; }
+function esProfAgenda(){ return !!currentUser && currentUser.rol === 'profesional' && !!currentUser.agenda; }   // con agenda configurada (Victoria, Gabriela y Sabrina siguen como estaban)
 function puedeVerLiq(){ return esFede() || (!!currentUser && currentUser.rol==='admin' && /\bpedro\b/i.test((currentUser.nombre||'').trim())); }
 function puedeVerVictoria(){ return esFede() || esVictoria(); }
 /* Profesionales: solo la Agenda (los calendarios y agendas del ojito que tienen habilitados), sin caja ni menú.

@@ -1519,7 +1519,7 @@ function primerNombre(){ return mayus(((currentUser && currentUser.nombre) || ''
 function esUsuarioCaja(){
   if(!currentUser) return false;
   if(currentUser.rol === 'admin') return true;
-  if(currentUser.rol === 'profesional') return true;   // profesionales: solo la Agenda
+  if(esProfAgenda()) return true;   // profesionales con agenda: solo la Agenda
   if(esVictoria()) return true;
   return USUARIOS_CAJA.includes(primerNombre());
 }
