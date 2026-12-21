@@ -618,8 +618,8 @@ function abrirFichaPaciente(id){
   pfMarcarVacios();
   pacVistaPanel('ficha');
   overlayPacientes.classList.add('show');
-  pfSoloLectura(typeof esProfAgenda==='function' && esProfAgenda());
-  if(!(typeof esProfAgenda==='function' && esProfAgenda())) renderAreasPaciente(p);   // profesionales: sin movimientos
+  pfSoloLectura(typeof esSoloAgenda==='function' && esSoloAgenda());
+  if(!(typeof esSoloAgenda==='function' && esSoloAgenda())) renderAreasPaciente(p);   // profesionales: sin movimientos
   if(nuevo) document.getElementById('pfApellido').focus();
 }
 // Profesionales (agenda): ven los datos del paciente, sin poder cambiarlos; sin historial, presupuestos ni áreas

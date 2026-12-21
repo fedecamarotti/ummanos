@@ -103,6 +103,7 @@ function marcarSeccion(){
   const tabs = document.getElementById('fedeTabs'); if(!tabs) return;
   let act = vistaActual;
   if(act==='movimientos' && typeof movSub!=='undefined' && movSub==='grande') act = 'grande';
+  if(act==='portal') act = 'psueros';
   if(act==='trat' || act==='pedidos') act = esVictoria() ? (act==='trat' ? 'vtrat' : 'vpedidos') : 'conta';
   tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('active', b.dataset.ir===act));
   // en Caja grande no van los botones de Movimientos
@@ -110,7 +111,7 @@ function marcarSeccion(){
   if(ms && currentUser && currentUser.rol==='admin') ms.classList.toggle('col-hidden', act==='grande');
 }
 function mostrarVista(v){
-  if((v==='sueros' && !esAdminSueros()) || (v==='movimientos' && esVictoria()) || (v==="cremas" && !esFedeOPedro()) || (v==='conta' && !esFede()) || (v==='trat' && !puedeVerVictoria()) || (v==='pedidos' && !puedeVerVictoria()) || (v==='informes' && currentUser.rol!=='admin') || (v==='liq' && !puedeVerLiq()) || (v==='agenda' && !(esFedeOPedro() || conAgenda())) || (esProfAgenda() && v!=='agenda')) return;
+  if((v==='sueros' && !esAdminSueros()) || (v==='movimientos' && esVictoria()) || (v==="cremas" && !esFedeOPedro()) || (v==='conta' && !esFede()) || (v==='trat' && !puedeVerVictoria()) || (v==='pedidos' && !puedeVerVictoria()) || (v==='informes' && currentUser.rol!=='admin') || (v==='liq' && !puedeVerLiq()) || (v==='agenda' && !(esFedeOPedro() || conAgenda())) || (esProfAgenda() && !(v==='agenda' || (v==='portal' && portalEnApp)))) return;
   vistaActual = v;
   document.getElementById('vistaMovimientos').classList.toggle('col-hidden', v!=='movimientos');
   document.getElementById('vistaSueros').classList.toggle('col-hidden', v!=='sueros');
@@ -121,6 +122,7 @@ function mostrarVista(v){
   document.getElementById('vistaInformes').classList.toggle('col-hidden', v!=='informes');
   document.getElementById('vistaLiq').classList.toggle('col-hidden', v!=='liq');
   document.getElementById('vistaAgenda').classList.toggle('col-hidden', v!=='agenda');
+  document.getElementById('vistaPortal').classList.toggle('col-hidden', v!=='portal');
   document.getElementById('btnNuevo').classList.add('col-hidden');
   document.getElementById('btnVistaMovimientos').classList.toggle('activo', v==='movimientos');
   document.getElementById('btnSueros').classList.toggle('activo', v==='sueros');
@@ -129,7 +131,7 @@ function mostrarVista(v){
   // La fila de secciones queda siempre arriba; los botones de cada sección van debajo, más chicos
   if(esUsuarioCaja()){
     const tabs = document.getElementById('fedeTabs');
-    const destino = document.querySelector(`#${({movimientos:'vistaMovimientos', sueros:'vistaSueros', cremas:'vistaCremas', conta:'vistaConta', informes:'vistaInformes', trat:'vistaTrat', pedidos:'vistaPedidos', liq:'vistaLiq', agenda:'vistaAgenda'})[v]} > .fede-nav`);
+    const destino = document.querySelector(`#${({movimientos:'vistaMovimientos', sueros:'vistaSueros', cremas:'vistaCremas', conta:'vistaConta', informes:'vistaInformes', trat:'vistaTrat', pedidos:'vistaPedidos', liq:'vistaLiq', agenda:'vistaAgenda', portal:'vistaPortal'})[v]} > .fede-nav`);
     destino.classList.remove('col-hidden'); destino.appendChild(tabs);
     marcarSeccion();
     document.body.classList.add('fede-nav-on');
@@ -143,6 +145,7 @@ function mostrarVista(v){
   if(v==='informes') cargarAsistencias();
   if(v==='liq') lqMostrar();
   if(v==='agenda') agMostrar();
+  if(v==='portal') portalIr('sueros');
 }
 document.getElementById('btnVistaMovimientos').onclick = ()=> mostrarVista('movimientos');
 document.getElementById('btnSueros').onclick = ()=> mostrarVista('sueros');
@@ -1532,10 +1535,19 @@ function puedeCargarSueros(){
   return sec.includes('sueros') || sec.includes('sueros-informes') || primerNombre()==='SABRINA';
 }
 
-function mostrarPortal(){
+// enApp (Gabriela): las pantallas del portal se pasan a la vista "Sueros" de la app (fila Agenda · Sueros · Ummanos), sin cambiar de pantalla
+let portalEnApp = false;
+function mostrarPortal(enApp){
   document.body.classList.add('listo');
+  portalEnApp = !!enApp;
+  if(enApp){
+    const cont = document.getElementById('vpCont');
+    ['pPedidos','pSueros','pExtra'].forEach(id=> cont.appendChild(document.getElementById(id)));
+    document.getElementById('pVolver').classList.add('col-hidden');
+  } else {
   document.getElementById('app').classList.add('col-hidden');
   document.getElementById('portal').classList.remove('col-hidden');
+  }
   const nom = (currentUser.nombre||'').trim();
   document.getElementById('pUser').textContent = nom;
   document.getElementById('pHola').textContent = nom ? `Hola, ${nom}` : 'Hola';
@@ -1556,7 +1568,7 @@ function mostrarPortal(){
   }
   if(puedeCrearPacientes()) document.getElementById('pBtnNuevoPac').classList.remove('col-hidden');
   pdPortalPreparar();   // Pedidos secretaría (Gabriela)
-  portalIr('sueros');
+  if(!enApp) portalIr('sueros');
   if(puedeCargarSueros()){
     suscribirSueros();
     if(!unsubPortalPac){
@@ -1588,7 +1600,7 @@ function portalIr(v){
     vistaActual = 'sueros';
     document.getElementById('vistaSueros').classList.remove('col-hidden');
     renderSueros();
-  } else if(suerosLimitado()) vistaActual = 'movimientos';
+  } else if(suerosLimitado()) vistaActual = portalEnApp ? 'portal' : 'movimientos';
   if(v==='sueros'){
     if(!document.getElementById('pDesde').value) document.getElementById('pDesde').value = hoyISO();
     if(!document.getElementById('pHasta').value) document.getElementById('pHasta').value = hoyISO();

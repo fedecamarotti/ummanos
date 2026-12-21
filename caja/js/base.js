@@ -533,6 +533,8 @@ function inicioNuevo(){ return esFedeOPedro() || conAgenda(); }
 // Usuarios (no admin) con agenda configurada en usuarios/{uid}.agenda: profesionales, Victoria y Gabriela. Abren en la Agenda (solo ver)
 function conAgenda(){ return !!currentUser && currentUser.rol !== 'admin' && !!currentUser.agenda; }
 // Profesionales (21/12/2026): usuario con rol "profesional" → solo la Agenda que tiene habilitada (usuarios/{uid}.agenda), arriba Glosario y Salir
+// Profesional que solo ve la agenda (sin otras secciones): ficha de paciente solo lectura
+function esSoloAgenda(){ return esProfAgenda() && !seccionesUsuario().length; }
 function esProfAgenda(){ return conAgenda() && currentUser.rol === 'profesional' && !esVictoria(); }   // modo "solo agenda" (Victoria entra a la caja como siempre, con la Agenda sumada; Gabriela tiene además el botón SUEROS)
 function puedeVerLiq(){ return esFede() || (!!currentUser && currentUser.rol==='admin' && /\bpedro\b/i.test((currentUser.nombre||'').trim())); }
 function puedeVerVictoria(){ return esFede() || esVictoria(); }
@@ -544,11 +546,12 @@ function aplicarRolUIProf(){
   document.getElementById('bienvenida').textContent = nombreLindo ? `${NOMBRES_FEMENINOS.includes(pn) ? 'Bienvenida' : 'Bienvenido'} ${nombreLindo}!` : '';
   ['btnCierre','cajaStatus','cajaHint','alWrap','menuWrap','btnNuevo','btnInicioTop','btnVistaPrevia'].forEach(id=>{ const el = document.getElementById(id); if(el) el.classList.add('col-hidden'); });
   document.getElementById('btnGlosario').classList.remove('col-hidden');
-  // Gabriela: además de la agenda, su portal de Sueros (y Pedidos)
-  document.getElementById('btnIrSueros').classList.toggle('col-hidden', !(typeof puedeCargarSueros==='function' && puedeCargarSueros()));
+  // Gabriela: Agenda · Sueros (su portal, adentro de la app) · Ummanos
+  const conSueros = typeof puedeCargarSueros==='function' && puedeCargarSueros();
   const tabs = document.getElementById('fedeTabs');
-  tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', b.dataset.ir!=='agenda'));
-  tabs.classList.add('una-sola'); tabs.classList.remove('col-hidden');
+  tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !(b.dataset.ir==='agenda' || (conSueros && (b.dataset.ir==='psueros' || b.dataset.ir==='vpac')))));
+  tabs.classList.toggle('una-sola', !conSueros); tabs.classList.remove('col-hidden');
+  if(conSueros) mostrarPortal(true);   // prepara sueros, pedidos y la lista de pacientes (Ummanos) sin salir de la app
   // nombres de profesionales (para los colores y el ojito)
   unsubProfesionales = db.collection('profesionales').onSnapshot(snap=>{
     profesionalesFullList = snap.docs.map(d=> ({id:d.id, ...d.data()}));

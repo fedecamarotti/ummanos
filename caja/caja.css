@@ -2815,3 +2815,6 @@ body.fede-nav-on .ag-tabs-hoy .s-tab, body.fede-nav-on .ag-tabs-ocup .s-tab{padd
 #overlayPacientes.pf-solo-ver .pf-medio, #overlayPacientes.pf-solo-ver #pfMedio{pointer-events:none;}
 body.modo-prof .ag-ojo-pop .ag-ojo-acc{display:none;}
 body.modo-victoria .vic-tabs{display:none !important;}   /* Victoria: Ped. secretaría, Cobros y Ummanos van arriba, junto a Agenda */
+/* Sueros dentro de la app (Gabriela): botones de la barra como palabras subrayadas, como el resto */
+#vistaPortal .p-bar .btn{background:none !important;border:none !important;box-shadow:none !important;padding:2px 0 !important;min-height:0;height:auto;font-size:11px !important;text-decoration:underline;text-underline-offset:3px;color:var(--text,#3a3226) !important;}
+#vistaPortal .p-bar{gap:14px;}
