@@ -529,6 +529,12 @@ function esVictoria(){ return !!currentUser && currentUser.rol !== 'admin' && se
 // Agenda y Productos: Fede y Pedro (igual que Liquidaciones)
 function esFedeOPedro(){ return puedeVerLiq(); }
 // Inicio nuevo (prueba con Fede y Pedro): entran directo a la Agenda y arriba ven campanita · GLOSARIO · Menú · Salir
+// Secretarias (Oriana, Stephanie, Tiara) en la Agenda: turnos, bloqueos y bloques en todos los calendarios, sin Ocupación.
+// Preparado el 21/12/2026 pero APAGADO hasta que Fede avise (poner AG_RECEPCION_ACTIVA = true)
+const AG_RECEPCION_ACTIVA = false;
+function esRecepAgenda(){ return AG_RECEPCION_ACTIVA && !!currentUser && currentUser.rol !== 'admin' && /^(ORIANA|STEPHANIE|TIARA)\b/.test(primerNombre()); }
+// Quién edita la agenda completa (turnos y bloques): Fede, Pedro y (cuando se active) recepción
+function editaAgenda(){ return esFedeOPedro() || esRecepAgenda(); }
 function inicioNuevo(){ return esFedeOPedro() || conAgenda(); }
 // Usuarios (no admin) con agenda configurada en usuarios/{uid}.agenda: profesionales, Victoria y Gabriela. Abren en la Agenda (solo ver)
 function conAgenda(){ return !!currentUser && currentUser.rol !== 'admin' && !!currentUser.agenda; }
@@ -586,7 +592,7 @@ function aplicarRolUI(){
     .forEach(id=> document.getElementById(id).classList.add('col-hidden'));
   // Fila de secciones arriba y los botones de cada sección debajo (cada uno ve solo lo que tiene acceso)
   const tabs = document.getElementById('fedeTabs');
-  const verTab = {agenda:esFedeOPedro() || conAgenda(), movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFedeOPedro(), informes:esAdmin && !esFedeOPedro(), conta:puedeVerVictoria() && !esVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
+  const verTab = {agenda:esFedeOPedro() || conAgenda() || esRecepAgenda(), movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFedeOPedro(), informes:esAdmin && !esFedeOPedro(), conta:puedeVerVictoria() && !esVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
   tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !verTab[b.dataset.ir]));
   tabs.querySelectorAll('.vic-top').forEach(b=> b.classList.toggle('col-hidden', !esVictoria()));   // Victoria: Agenda · Ped. secretaría · Cobros · Ummanos en la misma línea
   tabs.classList.toggle('una-sola', Object.values(verTab).filter(Boolean).length===1 && !esVictoria());

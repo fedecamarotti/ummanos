@@ -233,7 +233,7 @@ function agMostrar(){
   agSuscribir();
   document.querySelectorAll('#vistaAgenda [data-agsub]').forEach(b=>{
     if(agCfg()) b.classList.toggle('col-hidden', !agCalPermitido(b.dataset.agsub==='agenda' ? 'principal' : b.dataset.agsub.slice(4)));   // profesionales: solo sus calendarios
-    else if(b.dataset.agsub.startsWith('esp-')) b.classList.toggle('col-hidden', !esFedeOPedro());   // C3 / CO / BL / SL: Fede y Pedro
+    else if(b.dataset.agsub.startsWith('esp-')) b.classList.toggle('col-hidden', !editaAgenda());   // C3 / CO / BL / SL: Fede, Pedro (y recepción cuando se active)
     b.classList.toggle('active', b.dataset.agsub===(agEsp ? 'esp-'+agEsp : agSub));
   });
   document.getElementById('agCal').classList.toggle('col-hidden', agSub!=='agenda');
@@ -241,6 +241,7 @@ function agMostrar(){
   // Ocupación queda siempre a la vista (a la izquierda de + Bloque); + Bloque solo en el calendario principal
   document.querySelector('#agAcciones .ag-tabs-bloque').classList.toggle('invisible', agSub!=='agenda' || !agConBloques());
   document.getElementById('agAcciones').classList.toggle('col-hidden', !!agCfg());   // profesionales: sin Ocupación ni + Bloque
+  document.querySelector('#agAcciones .ag-tabs-ocup').classList.toggle('col-hidden', !esFedeOPedro());   // Ocupación: solo Fede y Pedro (recepción no)
   document.getElementById('agHoy').textContent = agSub==='agenda' ? 'Hoy' : 'Este mes';
   document.getElementById('agVistas').classList.toggle('col-hidden', agSub!=='agenda');
   document.querySelectorAll('#agVistas [data-v]').forEach(b=> b.classList.toggle('active', b.dataset.v===agVista));
