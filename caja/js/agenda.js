@@ -149,7 +149,7 @@ const agVisible = p=> agPermitido(p) && (!p || !agOcultos.has(p));
 /* ---- Profesionales (21/12/2026): cada uno ve solo los calendarios y agendas habilitados en usuarios/{uid}.agenda:
    {prof:'CASTRO, CECILIA', cal:['principal','C3','CO','BL','SL'], ver:{principal:[nombres] | 'todos', C3:'todos', …}, agenda:['C3']}
    Nadie edita bloques; solo quien tiene 'C3' en agenda da y cambia SUS turnos en C3. Al tocar un turno se ve el detalle y la ficha (solo lectura). */
-const agCfg = ()=> (typeof esProfAgenda==='function' && esProfAgenda() && currentUser.agenda) || null;
+const agCfg = ()=> (typeof conAgenda==='function' && conAgenda() && currentUser.agenda) || null;
 function agPermisos(){
   const c = agCfg(); if(!c) return null;
   const v = (c.ver||{})[agEsp || 'principal'];

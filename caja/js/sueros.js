@@ -110,7 +110,7 @@ function marcarSeccion(){
   if(ms && currentUser && currentUser.rol==='admin') ms.classList.toggle('col-hidden', act==='grande');
 }
 function mostrarVista(v){
-  if((v==='sueros' && !esAdminSueros()) || (v==='movimientos' && esVictoria()) || (v==="cremas" && !esFedeOPedro()) || (v==='conta' && !esFede()) || (v==='trat' && !puedeVerVictoria()) || (v==='pedidos' && !puedeVerVictoria()) || (v==='informes' && currentUser.rol!=='admin') || (v==='liq' && !puedeVerLiq()) || (v==='agenda' && !(esFedeOPedro() || esProfAgenda())) || (esProfAgenda() && v!=='agenda')) return;
+  if((v==='sueros' && !esAdminSueros()) || (v==='movimientos' && esVictoria()) || (v==="cremas" && !esFedeOPedro()) || (v==='conta' && !esFede()) || (v==='trat' && !puedeVerVictoria()) || (v==='pedidos' && !puedeVerVictoria()) || (v==='informes' && currentUser.rol!=='admin') || (v==='liq' && !puedeVerLiq()) || (v==='agenda' && !(esFedeOPedro() || conAgenda())) || (esProfAgenda() && v!=='agenda')) return;
   vistaActual = v;
   document.getElementById('vistaMovimientos').classList.toggle('col-hidden', v!=='movimientos');
   document.getElementById('vistaSueros').classList.toggle('col-hidden', v!=='sueros');
@@ -1540,6 +1540,7 @@ function mostrarPortal(){
   document.getElementById('pUser').textContent = nom;
   document.getElementById('pHola').textContent = nom ? `Hola, ${nom}` : 'Hola';
   document.getElementById('pIrSueros').classList.toggle('col-hidden', !puedeCargarSueros());
+  if(conAgenda()){ const ini = document.querySelector('#portal .btn-inicio'); if(ini){ ini.textContent = 'AGENDA'; ini.href = './'; } }   // vuelve a la Agenda
   if(!puedeCargarSueros()){ location.replace('../'); return; }
   if(suerosLimitado()){
     // Stock e Informes: se usa la misma vista de sueros, sin lo que es solo de administración

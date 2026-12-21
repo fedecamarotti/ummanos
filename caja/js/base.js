@@ -529,9 +529,11 @@ function esVictoria(){ return !!currentUser && currentUser.rol !== 'admin' && se
 // Agenda y Productos: Fede y Pedro (igual que Liquidaciones)
 function esFedeOPedro(){ return puedeVerLiq(); }
 // Inicio nuevo (prueba con Fede y Pedro): entran directo a la Agenda y arriba ven campanita · GLOSARIO · Menú · Salir
-function inicioNuevo(){ return esFedeOPedro() || esProfAgenda(); }
+function inicioNuevo(){ return esFedeOPedro() || conAgenda(); }
+// Usuarios (no admin) con agenda configurada en usuarios/{uid}.agenda: profesionales, Victoria y Gabriela. Abren en la Agenda (solo ver)
+function conAgenda(){ return !!currentUser && currentUser.rol !== 'admin' && !!currentUser.agenda; }
 // Profesionales (21/12/2026): usuario con rol "profesional" → solo la Agenda que tiene habilitada (usuarios/{uid}.agenda), arriba Glosario y Salir
-function esProfAgenda(){ return !!currentUser && currentUser.rol === 'profesional' && !!currentUser.agenda; }   // con agenda configurada (Victoria, Gabriela y Sabrina siguen como estaban)
+function esProfAgenda(){ return conAgenda() && currentUser.rol === 'profesional' && !esVictoria(); }   // modo "solo agenda" (Victoria entra a la caja como siempre, con la Agenda sumada; Gabriela tiene además el botón SUEROS)
 function puedeVerLiq(){ return esFede() || (!!currentUser && currentUser.rol==='admin' && /\bpedro\b/i.test((currentUser.nombre||'').trim())); }
 function puedeVerVictoria(){ return esFede() || esVictoria(); }
 /* Profesionales: solo la Agenda (los calendarios y agendas del ojito que tienen habilitados), sin caja ni menú.
@@ -542,6 +544,8 @@ function aplicarRolUIProf(){
   document.getElementById('bienvenida').textContent = nombreLindo ? `${NOMBRES_FEMENINOS.includes(pn) ? 'Bienvenida' : 'Bienvenido'} ${nombreLindo}!` : '';
   ['btnCierre','cajaStatus','cajaHint','alWrap','menuWrap','btnNuevo','btnInicioTop','btnVistaPrevia'].forEach(id=>{ const el = document.getElementById(id); if(el) el.classList.add('col-hidden'); });
   document.getElementById('btnGlosario').classList.remove('col-hidden');
+  // Gabriela: además de la agenda, su portal de Sueros (y Pedidos)
+  document.getElementById('btnIrSueros').classList.toggle('col-hidden', !(typeof puedeCargarSueros==='function' && puedeCargarSueros()));
   const tabs = document.getElementById('fedeTabs');
   tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', b.dataset.ir!=='agenda'));
   tabs.classList.add('una-sola'); tabs.classList.remove('col-hidden');
@@ -579,7 +583,7 @@ function aplicarRolUI(){
     .forEach(id=> document.getElementById(id).classList.add('col-hidden'));
   // Fila de secciones arriba y los botones de cada sección debajo (cada uno ve solo lo que tiene acceso)
   const tabs = document.getElementById('fedeTabs');
-  const verTab = {agenda:esFedeOPedro(), movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFedeOPedro(), informes:esAdmin && !esFedeOPedro(), conta:puedeVerVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
+  const verTab = {agenda:esFedeOPedro() || conAgenda(), movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFedeOPedro(), informes:esAdmin && !esFedeOPedro(), conta:puedeVerVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
   tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !verTab[b.dataset.ir]));
   tabs.classList.toggle('una-sola', Object.values(verTab).filter(Boolean).length===1);
   tabs.classList.remove('col-hidden');
@@ -613,7 +617,8 @@ function aplicarRolUI(){
   // Pedidos secretaría: solo quien lo puede ver (por ahora las recepcionistas no)
   const bPd = document.querySelector('#movSubTabs [data-msub="pedidos"]');
   if(bPd) bPd.classList.toggle('col-hidden', typeof pdPuedeVer === 'function' && !pdPuedeVer());
-  mostrarVista(esVictoria() ? 'pedidos' : inicioNuevo() ? 'agenda' : 'movimientos');   // Fede y Pedro arrancan en la Agenda
+  if(conAgenda() && typeof agIniciarProf==='function') agIniciarProf();
+  mostrarVista(inicioNuevo() ? 'agenda' : esVictoria() ? 'pedidos' : 'movimientos');   // Fede y Pedro arrancan en la Agenda
 }
 
 /* =====================================================================
