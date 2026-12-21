@@ -670,7 +670,8 @@ body.sueros-limitado .s-solo-limitado{display:inline-flex;}
 body.sueros-limitado #vistaSueros [data-tab="movs"],
 body.sueros-limitado #sBtnNuevo, body.sueros-limitado #sBtnCfg,
 body.sueros-limitado #sBtnExcep, body.sueros-limitado #sBtnOrdenar{display:none !important;}
-body.sueros-limitado .tabla-stock .editcol{visibility:hidden;}
+body.sueros-limitado .tabla-stock .editcol{display:none;}
+body.sueros-limitado #sBtnCalcCompra{display:none !important;}
 body.sueros-limitado .s-solo-admin{display:none !important;}
 #pExtra{padding-top:16px;}
 #pExtra #vistaSueros .sheet-wrap{max-height:calc(100vh - 190px);}
@@ -2820,3 +2821,10 @@ body.modo-victoria .vic-tabs{display:none !important;}   /* Victoria: Ped. secre
 #vistaPortal .p-bar{gap:14px;}
 .agt-log{margin-top:10px;font-size:9px;font-style:italic;color:#9c9179;text-transform:none;line-height:1.5;}
 body.tipo-v2 .agt-log{text-transform:uppercase;}
+/* Sueros dentro de la app (Gabriela): la tabla ocupa el alto que queda y scrollea adentro hasta los totales */
+#vistaPortal{flex-direction:column;}
+#vistaPortal #vpCont{flex:1;min-height:0;display:flex;flex-direction:column;}
+#vistaPortal #vpCont > div:not(.col-hidden){flex:1;min-height:0;display:flex;flex-direction:column;}
+#vistaPortal #pExtra{padding-top:0;}
+#vistaPortal #pExtra > #vistaSueros{flex:1;min-height:0;display:flex;flex-direction:column;}
+#vistaPortal #pExtra #vistaSueros .sheet-wrap{max-height:none;}

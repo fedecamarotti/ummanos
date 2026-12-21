@@ -614,7 +614,7 @@ function renderStock(){
   // Columnas (la de "Faltan" solo con Calcular compra)
   const verCont = esFede();
   document.getElementById('sThCont').classList.toggle('col-hidden', !verCont);
-  document.getElementById('sStockCols').innerHTML = `<col><col style="width:130px"><col style="width:116px"><col style="width:124px"><col style="width:80px"><col style="width:84px">${verCont ? '<col style="width:104px">' : ''}${sCalcCompra ? '<col style="width:90px">' : ''}<col style="width:56px">`;
+  document.getElementById('sStockCols').innerHTML = `<col><col style="width:130px"><col style="width:116px"><col style="width:124px"><col style="width:80px"><col style="width:84px">${verCont ? '<col style="width:104px">' : ''}${sCalcCompra ? '<col style="width:90px">' : ''}${suerosLimitado() ? '' : '<col style="width:56px">'}`;   // sin la columna de editar en el portal (Gabriela): no queda una columna en blanco
   document.getElementById('sThFaltan').classList.toggle('col-hidden', !sCalcCompra);
   // Filtro por proveedor: los insumos que alguna vez se le compraron (el kit, si le compraste algún componente)
   const selProv = document.getElementById('sStockProv');
