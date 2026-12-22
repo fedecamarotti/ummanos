@@ -136,7 +136,8 @@ function agProfsEsp(esp=agEsp){
   const sis = (typeof todosLosNombresDeProfesionales==='function') ? todosLosNombresDeProfesionales() : [];
   return AG_ESPACIOS[esp].profs.map(n=> sis.find(x=> agSinAc(x)===agSinAc(n)) || n);
 }
-let agVista = 'dia';                   // calendario: 'semana' | 'dia' | 'mes' — arranca siempre en HOY (vista del día, pedido de Fede 15/12/2026)
+// calendario: 'semana' | 'dia' | 'mes' — al abrir el sistema arranca en SEMANA (pedido de Fede 22/12/2026); en el celular siempre se ve de a un día
+let agVista = window.matchMedia('(max-width: 760px)').matches ? 'dia' : 'semana';
 let agTurnos = [];
 let agSeries = [];                      // bloqueos que se repiten (recurrente:true)
 let agUnsubSeries = null;
