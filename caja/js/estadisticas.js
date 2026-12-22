@@ -9,7 +9,7 @@
    PENDIENTE: taller de Inmersión (Pedro y Eugenia Ferreti, primer domingo del mes) en el calendario.
    ===================================================================== */
 const EST_PROFES = ['ALMA VACAREZZA','ANA CRUPI','EUGENIA BARBIERI','EUGENIA FERRETI','LAURA MARELLI','MARIANA RAGGI','MARIELA HERRERO','MAXI LABOMBARDA','PAULA ORIGONE','PEDRO BARBIERI'];
-const EST_COLORES = ['#74b88c','#a07fcf','#ec9f6a','#e08fb0','#d6b84f','#8f9fd8','#b58f73','#9cb85e'];
+const EST_COLORES = ['#74b88c','#a07fcf','#ec9f6a','#e08fb0','#d6b84f','#8f9fd8','#b58f73','#9cb85e','#62b5b5','#a9a49a'];
 const EST_DIAS = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 const estId = n=> mayus(n||'').replace(/[^A-Z0-9Ñ]+/g,'_');
 const estHora = h=>{ const m = String(h||'').match(/(\d{1,2}):(\d{2})/); return m ? m[1].padStart(2,'0')+':'+m[2] : ''; };
