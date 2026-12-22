@@ -462,6 +462,7 @@ const alCambiarSesion = async (user)=>{
     return;
   }
   currentUser = { uid: user.uid, ...doc.data() };
+  if(conAgenda() && await limpiarCopiaLocal()) return;
   document.getElementById('loginScreen').classList.add('col-hidden');
   if(!esUsuarioCaja() && puedeCargarSueros()){ mostrarPortal(); return; }
   document.getElementById('portal').classList.add('col-hidden');
@@ -574,7 +575,11 @@ function aplicarRolUIProf(){
   tabs.classList.toggle('una-sola', !conSueros); tabs.classList.remove('col-hidden');
   if(conSueros) mostrarPortal(true);   // prepara sueros, pedidos y la lista de pacientes (Ummanos) sin salir de la app
   // lista de pacientes para dar turnos (en C1/C2 y BL el paciente tiene que estar en Ummanos)
-  if(!unsubPacientes) unsubPacientes = suscribirPacientes(lista=>{ pacientesFullList = lista; pacienteRegistry = lista.map(p=> p.nombreCompleto); });
+  // Médicos: solo los nombres. Licenciadas: nada (escriben el nombre a mano). Con sueros (Gabriela, Sabrina): la lista completa, la usan en su planilla
+  const alLlegar = lista=>{ pacientesFullList = lista; pacienteRegistry = lista.map(p=> p.nombreCompleto); };
+  try{ if(!conSueros) localStorage.removeItem(PAC_CACHE_KEY); }catch(_){}
+  if(conSueros){ if(!unsubPacientes) unsubPacientes = suscribirPacientes(alLlegar); }
+  else if((currentUser.agenda.cal||[]).includes('principal') && !unsubPacientes) unsubPacientes = suscribirNombresPacientes(alLlegar);
   // nombres de profesionales (para los colores y el ojito)
   unsubProfesionales = db.collection('profesionales').onSnapshot(snap=>{
     profesionalesFullList = snap.docs.map(d=> ({id:d.id, ...d.data()}));
@@ -757,9 +762,56 @@ function suscribirPacientes(alCambiar){
   return ()=>{ cortado = true; if(unsubDelta) unsubDelta(); if(unsubCompleto) unsubCompleto(); };
 }
 
+/* ---- Nombres de pacientes para los médicos (22/12/2026) ----
+   pacientesNombres/lista {l:{idPaciente: 'APELLIDO, NOMBRE'}}: lo único que reciben para elegir el paciente del turno. El teléfono y el resto
+   se piden de a uno, al abrir la ficha (las reglas no les dejan leer la lista de pacientes).
+   Se mantiene sola: cada vez que Fede, Pedro o recepción tienen el sistema abierto y cambia un paciente, se actualiza lo que difiera. */
+const pacNombresRef = ()=> db.collection('pacientesNombres').doc('lista');
+function suscribirNombresPacientes(alCambiar){
+  const completos = new Map();   // fichas ya abiertas en esta sesión
+  return pacNombresRef().onSnapshot(s=>{
+    pacientesFullList.forEach(p=>{ if(!p.soloNombre) completos.set(p.id, p); });
+    const l = (s.exists && s.data().l) || {};
+    alCambiar(Object.keys(l).map(id=> completos.get(id) || {id, nombreCompleto:l[id], soloNombre:true}).sort((a,b)=> a.nombreCompleto.localeCompare(b.nombreCompleto,'es')));
+  }, e=> console.error('nombres de pacientes', e));
+}
+async function pacCompletar(p){
+  try{
+    const d = await db.collection('pacientes').doc(p.id).get();
+    if(!d.exists){ alert('Ese paciente ya no está en la lista de pacientes.'); return false; }
+    Object.assign(p, d.data()); delete p.soloNombre; return true;
+  }catch(e){ console.error(e); alert('No se pudo abrir la ficha: ' + (e.message||e)); return false; }
+}
+let pacNombresT = null;
+function sincronizarNombresPacientes(lista){
+  clearTimeout(pacNombresT);
+  pacNombresT = setTimeout(async ()=>{
+    try{
+      if(!lista.length) return;
+      const s = await pacNombresRef().get({source:'server'}), hay = (s.exists && s.data().l) || {}, tiene = {}, cambios = {};
+      lista.forEach(p=>{ if(p.nombreCompleto) tiene[p.id] = p.nombreCompleto; });
+      Object.keys(tiene).forEach(id=>{ if(hay[id]!==tiene[id]) cambios['l.'+id] = tiene[id]; });
+      Object.keys(hay).forEach(id=>{ if(!tiene[id]) cambios['l.'+id] = firebase.firestore.FieldValue.delete(); });
+      if(!s.exists) await pacNombresRef().set({l: tiene});
+      else if(Object.keys(cambios).length) await pacNombresRef().update(cambios);
+    }catch(e){ console.warn('nombres de pacientes', e); }
+  }, 4000);
+}
+/* La copia local de Firestore de un profesional puede tener turnos o pacientes de otros, guardados antes de este cambio: se borra una sola vez */
+async function limpiarCopiaLocal(){
+  const k = 'ummCopiaLimpia_' + currentUser.uid;
+  try{
+    if(localStorage.getItem(k) || sessionStorage.getItem(k)) return false;
+    sessionStorage.setItem(k, '1');   // un solo intento por sesión, así nunca queda recargando
+    await db.terminate(); await db.clearPersistence(); localStorage.setItem(k, '1');
+  }catch(e){ console.warn('copia local', e); }
+  location.reload(); return true;
+}
+
 function iniciarListeners(){
   // Pacientes
   unsubPacientes = suscribirPacientes(lista=>{
+    if(currentUser.rol==='admin' || currentUser.rol==='recepcionista') sincronizarNombresPacientes(lista);
     pacientesFullList = lista;
     pacienteRegistry = pacientesFullList.map(p=> p.nombreCompleto);
     if(!pausaRenderPaneles && overlayPacientes.classList.contains('show')) renderPacientesBusqueda();

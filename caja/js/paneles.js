@@ -755,6 +755,7 @@ document.getElementById('pfGuardar').onclick = async ()=>{
     if(nuevo){
       const ref = await db.collection('pacientes').add({...datos, creadoEn: firebase.firestore.FieldValue.serverTimestamp(), ...marcaPac()});
       if(!pacientesFullList.some(x=> x.id===ref.id)) pacientesFullList.push({id: ref.id, ...datos});
+      if(esSoloAgenda()) pacNombresRef().update({['l.'+ref.id]: datos.nombreCompleto}).catch(e=> console.warn('nombres de pacientes', e));
       pacienteRegistry = pacientesFullList.map(x=> x.nombreCompleto);
       // creado desde el "+" de la agenda: vuelve al turno con el paciente puesto
       if(typeof window.pfAlCrear === 'function'){ const f = window.pfAlCrear; window.pfAlCrear = null; btn.disabled = false; btn.textContent = txt; overlayPacientes.classList.remove('show'); f(datos.nombreCompleto); return; }

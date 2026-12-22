@@ -229,16 +229,43 @@ function agTodasLasAgendas(){
   return [...s].filter(agPermitido).sort((a,b)=> a.localeCompare(b));
 }
 
+/* ---- Privacidad entre profesionales (22/12/2026) ----
+   agendaTurnos: el turno completo (paciente, tratamiento, nota). Cada profesional recibe SOLO los de los nombres de usuarios/{uid}.agenda.profs
+     (los suyos y los que tiene habilitados); lo exigen las reglas de Firestore, por eso se piden de a un profesional.
+   agendaLugares/{mismo id}: la ocupación, sin paciente (lugar, horario y profesional). La leen todos los que tienen agenda: con esto se
+     dibuja el gris y se controla que no se pisen. TODA escritura de un turno tiene que escribir también su lugar (agLugarDe): si no, las reglas la rechazan. */
+const agProfsVer = ()=>{ const c = agCfg() || {}; return c.profs || [...new Set(Object.values(c.ver||{}).filter(Array.isArray).flat())]; };
+const agLugares = ()=> db.collection('agendaLugares');
+function agLugarDe(t){
+  const o = {fechaISO:t.fechaISO||'', consul:t.consul||'', desde:t.desde||'', hasta:t.hasta||'', prof:t.prof||'', sala:t.sala||'', tipo:t.tipo||'turno', estado:t.estado||'',
+    recurrente:!!t.recurrente, repite:t.repite||'no', repiteHasta:t.repiteHasta||'', excepciones:t.excepciones||[]};
+  if(o.tipo==='bloqueo' && !o.prof) o.detalle = t.detalle||'';   // bloqueo general (ej. FERIADO): no es de nadie, se puede leer
+  return o;
+}
+let agLug = [], agLugSeries = [], agUnsubLug = null;
+const agDocs = s=> s.docs.map(d=> ({id:d.id, ...d.data()}));
+// escucha turnos: Fede, Pedro y recepción todos juntos; un profesional, una escucha por cada nombre que puede ver
+function agOirTurnos(filtrar, alLlegar, donde){
+  const col = db.collection('agendaTurnos'), mal = e=> console.error(donde, e);
+  if(!agCfg()) return filtrar(col).onSnapshot(s=> alLlegar(agDocs(s)), mal);
+  const partes = {};
+  const cortes = agProfsVer().map(p=> filtrar(col.where('prof','==',p)).onSnapshot(s=>{ partes[p] = agDocs(s); alLlegar(Object.values(partes).flat()); }, mal));
+  return ()=> cortes.forEach(f=> f());
+}
 function agSuscribir(){
   if(!agUnsubPlan){
     agUnsubPlan = db.collection('agendaBloques').doc('_plan').onSnapshot(s=>{
       if(s.exists && s.data().semanas) agPlan = s.data().semanas;
       if(vistaActual==='agenda') agRender();
     }, e=> console.error('agenda plan', e));
-    agUnsubSeries = db.collection('agendaTurnos').where('recurrente','==',true).onSnapshot(s=>{
-      agSeries = s.docs.map(d=> ({id:d.id, ...d.data()})).filter(t=> t.estado!=='cancelado');
+    agUnsubSeries = agOirTurnos(q=> q.where('recurrente','==',true), l=>{
+      agSeries = l.filter(t=> t.estado!=='cancelado');
       if(vistaActual==='agenda' && agSub==='agenda') agRenderCal();
-    }, e=> console.error('agenda series', e));
+    }, 'agenda series');
+    if(agCfg()) agLugares().where('recurrente','==',true).onSnapshot(s=>{
+      agLugSeries = agDocs(s).filter(t=> t.estado!=='cancelado');
+      if(vistaActual==='agenda' && agSub==='agenda') agRenderCal();
+    }, e=> console.error('agenda lugares series', e));
     agUnsubCal = db.collection('agendaBloques').doc('_calendario').onSnapshot(s=>{
       if(s.exists && s.data().semanas) agCal = agUnirSueros(s.data().semanas);
       if(vistaActual==='agenda') agRender();
@@ -251,12 +278,16 @@ function agSuscribir(){
   if(clave===agRango && agUnsub) return;
   if(agUnsub){ agUnsub(); agUnsub = null; }
   if(agUnsubB){ agUnsubB(); agUnsubB = null; }
+  if(agUnsubLug){ agUnsubLug(); agUnsubLug = null; }
   agRango = clave;
-  agUnsub = db.collection('agendaTurnos').where('fechaISO','>=',desde).where('fechaISO','<=',hasta)
-    .onSnapshot(s=>{
-      agTurnos = s.docs.map(d=> ({id:d.id, ...d.data()})).filter(t=> t.estado!=='cancelado' && !t.recurrente);
-      if(vistaActual==='agenda' && agSub==='agenda') agRenderCal();
-    }, e=> console.error('agenda', e));
+  agUnsub = agOirTurnos(q=> q.where('fechaISO','>=',desde).where('fechaISO','<=',hasta), l=>{
+    agTurnos = l.filter(t=> t.estado!=='cancelado' && !t.recurrente);
+    if(vistaActual==='agenda' && agSub==='agenda') agRenderCal();
+  }, 'agenda');
+  if(agCfg()) agUnsubLug = agLugares().where('fechaISO','>=',desde).where('fechaISO','<=',hasta).onSnapshot(s=>{
+    agLug = agDocs(s).filter(t=> t.estado!=='cancelado' && !t.recurrente);
+    if(vistaActual==='agenda' && agSub==='agenda') agRenderCal();
+  }, e=> console.error('agenda lugares', e));
   agUnsubB = db.collection('agendaBloques').where('fechaISO','>=',desde).where('fechaISO','<=',hasta)
     .onSnapshot(s=>{
       agCambios = s.docs.map(d=> ({id:d.id, ...d.data()}));
@@ -586,11 +617,12 @@ const AG_MSG_WA = {
   agendado: '',       // "Enviar turno agendado"
   confirmacion: '',   // "Enviar confirmación"
 };
-function agEnviarWA(tipo){
+async function agEnviarWA(tipo){
   const nombre = document.getElementById('agtPac').value.trim();
   if(!nombre){ alert('Elegí primero el paciente.'); return; }
   const p = pacientesFullList.find(x=> mismoPaciente(x.nombreCompleto, nombre));
   if(!p){ alert('Ese paciente no está en la lista de pacientes.'); return; }
+  if(p.soloNombre && !await pacCompletar(p)) return;   // profesionales: el teléfono se pide recién acá
   const num = telWhatsApp(p.telefono);
   if(!num){ alert(`${p.nombreCompleto} no tiene teléfono cargado. Cargalo en su ficha.`); return; }
   const plantilla = AG_MSG_WA[tipo];
@@ -640,7 +672,10 @@ function agEmpezarArrastre(e, col, filas){
     const otros = consuls.flatMap(c=> agDelDia(t.fechaISO, c)).filter(o=> o.id!==t.id && agMin(o.desde) < agMin(hasta) && agMin(desde) < agMin(o.hasta));
     if(esBq && otros.some(o=> agEsBloqueo(o))){ el.style.setProperty('--t', t0); await ummAviso('En este horario se sobrepone con otro bloqueo'); return; }
     try{
-      const ok = await agGuardarSeguro({...t, desde, hasta}, t.id, tx=> tx.update(db.collection('agendaTurnos').doc(t.id), {desde, hasta, modificadoPor: currentUser.nombre, modificadoEn: firebase.firestore.FieldValue.serverTimestamp()}));
+      const ok = await agGuardarSeguro({...t, desde, hasta}, t.id, tx=>{
+        tx.update(db.collection('agendaTurnos').doc(t.id), {desde, hasta, modificadoPor: currentUser.nombre, modificadoEn: firebase.firestore.FieldValue.serverTimestamp()});
+        tx.set(agLugares().doc(t.id), agLugarDe({...t, desde, hasta}));
+      });
       if(!ok){ el.style.setProperty('--t', t0); return; }
       const loc = agTurnos.find(x=> x.id===t.id); if(loc){ loc.desde = desde; loc.hasta = hasta; }
       agMostrar();
@@ -948,13 +983,16 @@ async function agGuardarTurno(){
   datos.modificadoPor = currentUser.nombre; datos.modificadoEn = firebase.firestore.FieldValue.serverTimestamp();
   const btn = document.getElementById('agtGuardar'); btn.disabled = true;
   try{
-    const previo = agEditId ? agTurnos.concat(agSeries).find(x=> x.id===agEditId) : null;
+    let previo = agEditId ? agTurnos.concat(agSeries).find(x=> x.id===agEditId) : null;
+    if(agEditId && !previo){ const d = await db.collection('agendaTurnos').doc(agEditId).get(); previo = d.exists ? {id:d.id, ...d.data()} : null; }
     // si al editar no se tocó ni el lugar ni el horario ni el profesional, no hace falta volver a controlar
     const movio = !previo || ['fechaISO','consul','desde','hasta','prof','sala','repite','repiteHasta'].some(k=> (previo[k]||'')!==(datos[k]||'') && !(k==='repite' && !previo[k] && datos[k]==='no'));
     const id = agEditId, col = db.collection('agendaTurnos');
     const ok = await agGuardarSeguro({...datos, excepciones: (previo && previo.excepciones) || []}, id, tx=>{
-      if(id) tx.update(col.doc(id), datos);
-      else tx.set(col.doc(), {...datos, creadoPor: currentUser.nombre, creadoEn: firebase.firestore.FieldValue.serverTimestamp()});
+      const ref = id ? col.doc(id) : col.doc();
+      tx.set(agLugares().doc(ref.id), agLugarDe({...datos, excepciones: (previo && previo.excepciones) || []}));
+      if(id) tx.update(ref, datos);
+      else tx.set(ref, {...datos, creadoPor: currentUser.nombre, creadoEn: firebase.firestore.FieldValue.serverTimestamp()});
     }, movio);
     if(!ok){ btn.disabled = false; return; }
     agFecha = agDeISO(agEditOcurr || fechaISO);
@@ -981,7 +1019,8 @@ const agSeCruzan = (a, b)=> a.some(x=> b.includes(x));
 async function agTraer(desde, hasta){
   const srv = {source:'server'};
   const rango = col=> db.collection(col).where('fechaISO','>=',desde).where('fechaISO','<=',hasta).get(srv);
-  const [t, s, b, c] = await Promise.all([rango('agendaTurnos'), db.collection('agendaTurnos').where('recurrente','==',true).get(srv), rango('agendaBloques'), db.collection('agendaBloques').doc('_calendario').get(srv)]);
+  const col = agCfg() ? 'agendaLugares' : 'agendaTurnos';   // los profesionales no pueden leer los turnos de otros: controlan contra la ocupación
+  const [t, s, b, c] = await Promise.all([rango(col), db.collection(col).where('recurrente','==',true).get(srv), rango('agendaBloques'), db.collection('agendaBloques').doc('_calendario').get(srv)]);
   const lista = q=> q.docs.map(d=> ({id:d.id, ...d.data()}));
   if(c.exists && c.data().semanas) agCal = agUnirSueros(c.data().semanas);
   return {turnos: lista(t).filter(x=> !x.recurrente && x.estado!=='cancelado'), series: lista(s).filter(x=> x.estado!=='cancelado'), cambios: lista(b)};
@@ -1078,11 +1117,11 @@ function agAjenos(iso, c, bDia){
   const cfg = agCfg();
   if(!cfg && !AG_ESP_COMPARTIDOS.includes(c)) return [];
   const tapan = agBloquesDe(agDeISO(iso)).filter(b=> agLugaresBloque(b).includes(c) && (b.p===AG_SUE || agBloqueAjeno(b)));
-  return [...agTurnos.filter(t=> t.fechaISO===iso), ...agSeries.filter(t=> agOcurre(t, iso))]
-    .filter(t=> agLugaresTurno(t).includes(c) && (cfg ? !agTurnoVisible(t) : (t.prof===AG_SUE && !agEsBloqueo(t))))
+  return [...(cfg ? agLug : agTurnos).filter(t=> t.fechaISO===iso), ...(cfg ? agLugSeries : agSeries).filter(t=> agOcurre(t, iso))]
+    .filter(t=> agLugaresTurno(t).includes(c) && (cfg ? !(t.prof && agPermitido(t.prof)) : (t.prof===AG_SUE && !agEsBloqueo(t))))
     .filter(t=> !(cfg && agEsp && t.prof===AG_SUE && agPermitido(t.prof)))
     .filter(t=> !tapan.some(b=> agMin(b.d) <= agMin(t.desde) && agMin(b.h) >= agMin(t.hasta)))
-    .map(t=> ({tipo:'bloqueo', _ajeno:true, consul:c, fechaISO:iso, desde:t.desde, hasta:t.hasta, detalle: t.prof===AG_SUE ? `SUEROTERAPIA EN ${c}` : (t.prof || 'OCUPADO'), estado:'activo'}));
+    .map(t=> ({tipo:'bloqueo', _ajeno:true, consul:c, fechaISO:iso, desde:t.desde, hasta:t.hasta, detalle: t.prof===AG_SUE ? `SUEROTERAPIA EN ${c}` : (t.prof || t.detalle || 'OCUPADO'), estado:'activo'}));
 }
 async function agCancelarTurno(){
   if(agCfg() && !agPuedeAgendar()){ ummAviso('No tenés permiso para cambiar este turno.'); return; }
@@ -1094,9 +1133,12 @@ async function agCancelarTurno(){
     const ref = db.collection('agendaTurnos').doc(agEditId);
     if(agEditOcurr){
       const toda = await ummConfirm(bq ? 'Este bloqueo se repite. ¿Lo quito solo de este día o toda la serie?' : agEsLibre() ? 'Este turno se repite. ¿Lo cancelo solo de este día o toda la serie?' : 'Esta clase se repite. ¿La quito solo de este día o toda la serie?', {si:'Toda la serie', no:'Solo este día'});
-      if(!toda){ await ref.update({excepciones: firebase.firestore.FieldValue.arrayUnion(agEditOcurr), modificadoPor: currentUser.nombre}); agCerrarTurno(); return; }
+      if(!toda){ const dia = firebase.firestore.FieldValue.arrayUnion(agEditOcurr), b = db.batch(); b.update(ref, {excepciones: dia, modificadoPor: currentUser.nombre}); b.update(agLugares().doc(agEditId), {excepciones: dia}); await b.commit(); agCerrarTurno(); return; }
     }
-    await ref.update({estado:'cancelado', canceladoPor: currentUser.nombre, canceladoEn: firebase.firestore.FieldValue.serverTimestamp()});
+    const b = db.batch();
+    b.update(ref, {estado:'cancelado', canceladoPor: currentUser.nombre, canceladoEn: firebase.firestore.FieldValue.serverTimestamp()});
+    b.update(agLugares().doc(agEditId), {estado:'cancelado'});
+    await b.commit();
     agCerrarTurno();
   }catch(e){ console.error(e); alert('No se pudo: ' + (e.message||e)); }
 }
@@ -1256,15 +1298,9 @@ async function agGuardarBloque(quitar){
   $('agtCancelarTurno').onclick = agCancelarTurno;
   $('agtFicha').onclick = async ()=>{
     const nombre = $('agtPac').value.trim();
-    if(agCfg() && !pacientesFullList.some(x=> mismoPaciente(x.nombreCompleto, nombre))){
-      try{
-        const variantes = [...new Set([nombre, mayus(nombre)])];
-        const sn = await Promise.all(variantes.map(v=> db.collection('pacientes').where('nombreCompleto','==', v).limit(1).get()));
-        sn.forEach(q=> q.docs.forEach(d=>{ if(!pacientesFullList.some(x=> x.id===d.id)) pacientesFullList.push({id:d.id, ...d.data()}); }));
-      }catch(e){ console.warn('ficha', e); }
-    }
     const p = pacientesFullList.find(x=> mismoPaciente(x.nombreCompleto, nombre));
     if(!p){ alert('Ese paciente no está en la lista de pacientes.'); return; }
+    if(p.soloNombre && !await pacCompletar(p)) return;   // profesionales: la ficha se pide recién al abrirla
     abrirFichaPaciente(p.id);
   };
   // BL: el formulario cambia si el turno es de una licenciada (nombre libre) o de otro profesional
