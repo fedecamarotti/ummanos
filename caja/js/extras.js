@@ -430,6 +430,7 @@ document.querySelectorAll('#fedeTabs [data-ir]').forEach(b=> b.onclick = ()=>{
   if(ir==='vpedidos'){ mostrarVista('pedidos'); return; }   // Victoria: sus botones van en la fila de arriba
   if(ir==='vtrat'){ mostrarVista('trat'); return; }
   if(ir==='psueros'){ mostrarVista('portal'); return; }
+  if(ir==='est'){ mostrarVista('estprof'); return; }
   if(ir==='vpac'){ document.getElementById('btnPacientes').click(); return; }
   if(ir==='conta'){ mostrarVista('pedidos'); return; }   // Victoria arranca en Pedidos secretaría
   if(ir==='sueros' || ir==='cremas' || ir==='informes' || ir==='liq' || ir==='agenda') mostrarVista(ir);
@@ -1453,8 +1454,10 @@ const ASIS_TIPOS = {
 document.querySelectorAll('#vistaInformes [data-inf]').forEach(b=> b.onclick = ()=>{
   if(asisTipo===b.dataset.inf) return;
   asisTipo = b.dataset.inf; asisSel = null; asisData = null; asisModo = 'p';
-  document.getElementById('asisPanel').classList.toggle('col-hidden', asisTipo==='aumentos');
+  document.getElementById('asisPanel').classList.toggle('col-hidden', asisTipo==='aumentos' || asisTipo==='estprofes');
+  document.getElementById('estPanel').classList.toggle('col-hidden', asisTipo!=='estprofes');
   document.getElementById('aumPanel').classList.toggle('col-hidden', asisTipo!=='aumentos');
+  if(asisTipo==='estprofes'){ document.querySelectorAll('#vistaInformes [data-inf]').forEach(x=> x.classList.toggle('active', x===b)); estMostrarInforme(); return; }
   if(asisTipo==='aumentos'){ document.querySelectorAll('#vistaInformes [data-inf]').forEach(x=> x.classList.toggle('active', x===b)); cargarAumentos(); return; }
   document.querySelectorAll('#asisModo button').forEach(x=> x.classList.toggle('on', x.dataset.modo==='p'));
   document.getElementById('asisModo').classList.toggle('col-hidden', !ASIS_CON_MODO[asisTipo]);
@@ -1464,6 +1467,7 @@ document.querySelectorAll('#vistaInformes [data-inf]').forEach(b=> b.onclick = (
 });
 async function cargarAsistencias(){
   if(asisTipo==='aumentos'){ cargarAumentos(); return; }
+  if(asisTipo==='estprofes'){ estMostrarInforme(); return; }
   if(asisData){ renderAsistencias(); return; }
   document.getElementById('asisBarras').innerHTML = '<div class="inf-proximamente">Cargando…</div>'; document.getElementById('asisEstilos').innerHTML = ''; document.getElementById('asisSub').textContent = ''; document.getElementById('asisNota').textContent = '';
   document.getElementById('asisTit').textContent = ASIS_TIPOS[asisTipo].tit;

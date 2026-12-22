@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612221220">
+<link rel="manifest" href="/manifest.webmanifest?v=202612221252">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612221220">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612221252">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,7 +44,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612221220">
+<link rel="stylesheet" href="caja.css?v=202612221252">
 </head>
 <body class="tipo-v2 estilo-sub">
 <div id="ummLoader" aria-hidden="true"><div class="ul-hoja"><div class="ul-capa ul-base"></div><div class="ul-capa"><div class="ul-agua"><svg class="o2" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q12.5 14 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg><svg class="o1" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q12.5 0 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg><i></i></div></div></div></div>
@@ -808,6 +808,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
       <button class="s-tab" data-ir="informes" role="tab">Informes</button>
       <button class="s-tab" data-ir="conta" role="tab">Victoria</button>
       <button class="s-tab col-hidden" data-ir="psueros" role="tab">Sueros</button>
+      <button class="s-tab col-hidden" data-ir="est" role="tab">Estadísticas</button>
       <button class="s-tab s-tab-badge vic-top col-hidden" data-ir="vpedidos" role="tab"><span class="t-largo">Ped. secretaría</span><span class="t-corto">Pedidos</span> <span class="badge-count col-hidden" id="vicPedTop">0</span></button>
       <button class="s-tab vic-top col-hidden" data-ir="vtrat" role="tab">Cobros</button>
       <button class="s-tab vic-top col-hidden" data-ir="vpac" role="tab">Ummanos</button>
@@ -1265,9 +1266,10 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
     <div class="fede-nav col-hidden"></div>
     <div id="vpCont"></div>
    </div>
-   <!-- Profesores de yoga y oficios: su panel de estadísticas (en preparación) -->
+   <!-- Profesores de yoga y oficios: Estadísticas (js/estadisticas.js) -->
    <div class="vista col-hidden" id="vistaPanelProf">
-    <div class="panel-prof">Estamos preparando tu panel de estadísticas.<br>Muy pronto lo vas a ver acá.</div>
+    <div class="fede-nav col-hidden"></div>
+    <div class="est-panel" id="estPropio"></div>
    </div>
    <div class="vista col-hidden" id="vistaAgenda">
     <div class="fede-nav col-hidden"></div>
@@ -1365,6 +1367,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
         <button class="s-tab" data-inf="packs">Bienestar - Packs</button>
         <button class="s-tab" data-inf="sueroterapia">Sueroterapia</button>
         <button class="s-tab" data-inf="aumentos">Aumentos</button>
+        <button class="s-tab" data-inf="estprofes">Est. profes</button>
         <button class="s-tab col-hidden" id="infPorFechas" type="button" title="Informe por rango de fechas y profesional">Por fechas</button>   <!-- oculto hasta que esté listo (Fede, 22/12/2026) -->
       </div>
       <div></div>
@@ -1380,6 +1383,10 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
       </div>
       <div class="asis-grid" id="asisEstilos"></div>
       <div class="asis-nota col-hidden" id="asisNota"></div>
+    </div>
+    <div class="est-panel col-hidden" id="estPanel">
+      <div class="est-sel"><select id="estProf" aria-label="Profesor"></select></div>
+      <div id="estInforme"></div>
     </div>
     <div class="asis-panel col-hidden" id="aumPanel">
       <div class="asis-card">
@@ -2340,14 +2347,15 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612221220"></script>
-<script src="js/caja.js?v=202612221220"></script>
-<script src="js/sueros.js?v=202612221220"></script>
-<script src="js/cremas.js?v=202612221220"></script>
-<script src="js/paneles.js?v=202612221220"></script>
-<script src="js/pedidos.js?v=202612221220"></script>
-<script src="js/liquidaciones.js?v=202612221220"></script>
-<script src="js/agenda.js?v=202612221220"></script>
-<script src="js/extras.js?v=202612221220"></script>
+<script src="js/base.js?v=202612221252"></script>
+<script src="js/caja.js?v=202612221252"></script>
+<script src="js/sueros.js?v=202612221252"></script>
+<script src="js/cremas.js?v=202612221252"></script>
+<script src="js/paneles.js?v=202612221252"></script>
+<script src="js/pedidos.js?v=202612221252"></script>
+<script src="js/liquidaciones.js?v=202612221252"></script>
+<script src="js/agenda.js?v=202612221252"></script>
+<script src="js/estadisticas.js?v=202612221252"></script>
+<script src="js/extras.js?v=202612221252"></script>
 </body>
 </html>

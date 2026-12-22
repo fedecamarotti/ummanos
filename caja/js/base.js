@@ -556,9 +556,10 @@ function saludarProf(){
 }
 function aplicarRolUIPanel(){
   saludarProf();
-  document.querySelectorAll('.vista').forEach(v=> v.classList.add('col-hidden'));
-  document.getElementById('fedeTabs').classList.add('col-hidden');
-  document.getElementById('vistaPanelProf').classList.remove('col-hidden');
+  const tabs = document.getElementById('fedeTabs');
+  tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', b.dataset.ir!=='est'));
+  tabs.classList.remove('una-sola', 'col-hidden');
+  mostrarVista('estprof');
 }
 function puedeVerLiq(){ return esFede() || (!!currentUser && currentUser.rol==='admin' && /\bpedro\b/i.test((currentUser.nombre||'').trim())); }
 function puedeVerVictoria(){ return esFede() || esVictoria(); }
@@ -570,9 +571,9 @@ function aplicarRolUIProf(){
   const esSabrina = esSabrinaU();
   const conSueros = typeof puedeCargarSueros==='function' && puedeCargarSueros();
   const tabs = document.getElementById('fedeTabs');
-  tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !(b.dataset.ir==='agenda' || (conSueros && (b.dataset.ir==='psueros' || (b.dataset.ir==='vpac' && !esSabrina))))));
+  tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !(b.dataset.ir==='agenda' || (b.dataset.ir==='est' && currentUser.est) || (conSueros && (b.dataset.ir==='psueros' || (b.dataset.ir==='vpac' && !esSabrina))))));
   if(esSabrina) tabs.querySelector('[data-ir="psueros"]').textContent = 'Aplicaciones';
-  tabs.classList.toggle('una-sola', !conSueros); tabs.classList.remove('col-hidden');
+  tabs.classList.toggle('una-sola', !conSueros && !currentUser.est); tabs.classList.remove('col-hidden');
   if(conSueros) mostrarPortal(true);   // prepara sueros, pedidos y la lista de pacientes (Ummanos) sin salir de la app
   // lista de pacientes para dar turnos (en C1/C2 y BL el paciente tiene que estar en Ummanos)
   // Médicos: solo los nombres. Licenciadas: nada (escriben el nombre a mano). Con sueros (Gabriela, Sabrina): la lista completa, la usan en su planilla

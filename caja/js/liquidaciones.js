@@ -264,6 +264,7 @@ function lqSuscribir(){
     lqSyncAutoGuardadas();
     if(vistaActual==='liq' && !lqEd) lqRenderResumen();
     lqHsSincronizar();
+    if(typeof estSincronizar==='function') estSincronizar();   // panel de los profesores: solo lee las saldadas
   }, err=>{ document.getElementById('lqLista').innerHTML = `<div class="inf-proximamente">No se pudieron leer las liquidaciones: ${escHtml(err.message)}</div>`; });
 }
 function lqMostrar(){ lqSuscribir(); lqHsSuscribir(); if(lqEd) lqRenderEditor(); else lqRenderResumen(); }
