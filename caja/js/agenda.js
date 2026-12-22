@@ -190,7 +190,7 @@ function agDentroDeBloque(fechaISO, consul, desde, hasta){
     return true;
   });
 }
-const AG_MSG_FUERA = 'Este turno se encuentra fuera del bloque de horas, para poder continuar hablar con recepción.';
+const AG_MSG_FUERA = 'Este turno se encuentra fuera de su bloque de horas, para poder continuar por favor comunicarse con recepción.';
 function agIniciarProf(){
   const c = agCfg() || {};
   const cals = c.cal || [];
