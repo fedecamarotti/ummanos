@@ -804,7 +804,7 @@ function agSetTipo(tp){
   document.getElementById('agtPacLabel').textContent = bq ? 'Detalle del bloqueo' : 'Paciente';
   document.getElementById('agtPac').placeholder = bq ? 'Ej. congreso' : 'Apellido, nombre';
   document.getElementById('agtEstadoWrap').classList.toggle('col-hidden', bq);
-  document.getElementById('agtWaWrap').classList.toggle('col-hidden', bq);
+  document.getElementById('agtWaWrap').classList.toggle('col-hidden', bq || !!agCfg());   // WhatsApp: solo recepción, Fede y Pedro
   document.getElementById('agtTratWrap').classList.toggle('col-hidden', bq);
   document.getElementById('agtVisitaWrap').classList.toggle('col-hidden', bq);
   document.getElementById('agtConsWrap').classList.toggle('col-hidden', !bq && !agConsLibre);

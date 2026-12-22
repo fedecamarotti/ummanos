@@ -585,6 +585,12 @@ function aplicarRolUIProf(){
     profesionalesFullList = snap.docs.map(d=> ({id:d.id, ...d.data()}));
     if(vistaActual==='agenda' && typeof agRender==='function') agRender();
   }, e=> console.warn('profesionales', e));
+  // Tratamientos para agendar: solo su propia lista de precios (las reglas no le dejan leer la de otros)
+  const miProf = currentUser.agenda.prof;
+  if((currentUser.agenda.cal||[]).includes('principal') && !currentUser.agenda.soloVer && !unsubConceptos)
+    unsubConceptos = db.collection('conceptos').where('profesional','==', miProf).onSnapshot(snap=>{
+      CONCEPTOS = {[miProf]: snap.docs.map(d=>{ const c = d.data(); return {id:d.id, concepto:c.concepto||'', tipo:c.tipo||'ingreso', oculto:!!c.oculto, orden:c.orden!=null ? c.orden : null}; }).sort(ordenListaPrecios)};
+    }, e=> console.error('tratamientos', e));
   if(typeof agIniciarProf==='function') agIniciarProf();
   mostrarVista('agenda');
 }
