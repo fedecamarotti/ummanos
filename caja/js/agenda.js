@@ -117,7 +117,7 @@ let agSub = 'agenda';
 const AG_ESPACIOS = {
   C3: {libre:true, bloques:true, profs:['BARBIERI, EUGENIA','BOTTO, LAURA','CALABRÓ, VIRNA','CASTRO, CECILIA','HERRERO, MARIELA']},
   CO: {clase:true, profs:['ALFARERÍA (EUGENIA)','ENCUADERNACIÓN (MARIANA)','PUNTILLISMO (ALMA)']},
-  BL: {profs:['CALABRÓ, VIRNA','VINUESA, FLORENCIA']},
+  BL: {bloques:true, profs:['CALABRÓ, VIRNA','VINUESA, FLORENCIA']},   // BL también tiene bloques (21/12/2026): los profesionales agendan solo dentro de su bloque
   SL: {clase:true, profs:['ASHTANGA MYSORE (EUGE)','ASHTANGA VINYASA (EUGE)','ASHTANGA VINYASA (PEDRO)','HATHA YOGA (ANA)','HATHA YOGA (PEDRO)','MEDITACIÓN (MARIE)','TAI CHI (MAXI)','YOGA SUAVE (LALA)','YOGA SUAVE (PAU)']},
 };
 let agEsp = '';                          // '' = calendario principal (C1/C2); si no, el espacio que se ve
@@ -158,12 +158,39 @@ function agPermisos(){
 }
 function agPermitido(p){ const s = agPermisos(); return !s || !p || s.has(agSinAc(p)); }
 function agCalPermitido(k){ const c = agCfg(); return !c || (c.cal||[]).includes(k); }
-function agPuedeAgendar(){ const c = agCfg(); return !c || (!!agEsp && (c.agenda||[]).includes(agEsp)); }
+/* Desde el 21/12/2026 TODOS los profesionales dan y cambian SUS turnos (y bloqueos) en C1/C2, C3 y BL, pero solo dentro de sus bloques
+   (Florencia Torres también en las jornadas: agenda.jornadas). Bloques no tocan. CO y SL: solo ver. Fuera del bloque → hablar con recepción */
+const AG_ESP_AGENDAN = ['principal','C3','BL'];
+function agPuedeAgendar(){ const c = agCfg(); if(!c) return true; const k = agEsp || 'principal'; return AG_ESP_AGENDAN.includes(k) && agCalPermitido(k); }
 function agPuedeEditarTurno(t){
   const c = agCfg(); if(!c) return true;
   if(!agPuedeAgendar()) return false;
-  return !t || (!agEsBloqueo(t) && !t._auto && agSinAc(t.prof)===agSinAc(c.prof));
+  return !t || (!t._auto && agSinAc(t.prof)===agSinAc(c.prof));
 }
+// nombre del profesional como está en la lista del calendario que se ve (o en el sistema)
+function agProfPropio(){
+  const c = agCfg(); if(!c) return '';
+  const lista = agEsp ? agProfsEsp() : (typeof todosLosNombresDeProfesionales==='function' ? todosLosNombresDeProfesionales() : []);
+  return lista.find(n=> agSinAc(n)===agSinAc(c.prof)) || c.prof;
+}
+// bloques donde el profesional puede agendar ese día y consultorio: los suyos (y las jornadas si tiene agenda.jornadas)
+function agBloquesPropios(fechaISO, consul){
+  const c = agCfg(); if(!c) return [];
+  const yo = agSinAc(c.prof);
+  return agBloquesDe(agDeISO(fechaISO)).filter(b=> (AG_ESPACIOS[consul] ? b.c===consul : (!agEsBloqueDeEsp(b) && agEnCons(b, consul)))
+    && (agSinAc(b.p)===yo || (c.jornadas && (b.col==='JORNADA' || /jornada/i.test(b.e||'')))));
+}
+// ¿el horario entero cae dentro de sus bloques? (pueden ser dos bloques seguidos suyos)
+function agDentroDeBloque(fechaISO, consul, desde, hasta){
+  if(!agCfg()) return true;
+  const cs = consul==='ambos' ? ['C1','C2'] : [consul];
+  return cs.every(cc=>{
+    const bs = agBloquesPropios(fechaISO, cc);
+    for(let m = agMin(desde); m < agMin(hasta); m += 5) if(!bs.some(b=> m >= agMin(b.d) && m < agMin(b.h))) return false;
+    return true;
+  });
+}
+const AG_MSG_FUERA = 'Este turno se encuentra fuera del bloque de horas, para poder continuar hablar con recepción.';
 function agIniciarProf(){
   const c = agCfg() || {};
   const cals = c.cal || [];
@@ -603,6 +630,7 @@ function agEmpezarArrastre(e, col, filas){
     if(choca){ el.style.setProperty('--t', t0); await ummAviso(esBq ? 'En este horario se sobrepone con otro bloqueo' : 'En este horario se sobrepone con otro turno'); return; }
     const bloqs = esBq ? [] : otros.filter(o=> agEsBloqueo(o));
     if(bloqs.length && !await ummConfirm(`Ese horario está bloqueado (${bloqs.map(o=> o.detalle||'bloqueo').join(', ')}). ¿Mover igual?`, {si:'Mover igual', no:'Volver'})){ el.style.setProperty('--t', t0); return; }
+    if(agCfg() && !agDentroDeBloque(t.fechaISO, t.consul, desde, hasta)){ el.style.setProperty('--t', t0); await ummAviso(AG_MSG_FUERA); return; }
     if(!esBq && !await agControlEspacio(t.fechaISO, desde, hasta, t.consul, t.prof===AG_SUE ? t.sala : '', t.id)){ el.style.setProperty('--t', t0); return; }
     try{
       await db.collection('agendaTurnos').doc(t.id).update({desde, hasta, modificadoPor: currentUser.nombre, modificadoEn: firebase.firestore.FieldValue.serverTimestamp()});
@@ -855,17 +883,16 @@ function agSoloVer(si, t){
   });
   const c = agCfg();
   if(c){
-    document.getElementById('agtTipoWrap').classList.add('col-hidden');   // los profesionales no cargan bloqueos
-    document.getElementById('agtPacNuevo').classList.add('col-hidden');
+    if(si){ document.getElementById('agtTipoWrap').classList.add('col-hidden'); document.getElementById('agtPacNuevo').classList.add('col-hidden'); }   // solo ver
     if(si && t) document.getElementById('agtTitulo').textContent = agEsBloqueo(t) ? 'Bloqueo' : (agEsClase() ? 'Clase' : 'Turno') + (agEsp ? ' · ' + agEsp : '');
     // C3: el turno nuevo es de la profesional que está agendando (no se puede cambiar)
     const prof = document.getElementById('agtProf');
-    if(!si && agPuedeAgendar()){ if(!t) prof.value = agProfsEsp().find(n=> agSinAc(n)===agSinAc(c.prof)) || c.prof; prof.disabled = true; prof.dataset.agRo = '1'; }
+    if(!si && agPuedeAgendar()){ if(!t) prof.value = agProfPropio(); prof.disabled = true; prof.dataset.agRo = '1'; }
   }
 }
 
 async function agGuardarTurno(){
-  if(agCfg() && !agPuedeEditarTurno(agEditId ? {prof: document.getElementById('agtProf').value} : null)){ ummAviso('No tenés permiso para cambiar este turno.'); return; }
+  if(agCfg() && !agPuedeEditarTurno(agEditId ? agTurnos.concat(agSeries).find(x=> x.id===agEditId) || {prof: document.getElementById('agtProf').value} : null)){ ummAviso('No tenés permiso para cambiar este turno.'); return; }
   const bq = agTipo==='bloqueo';
   const fechaISO = document.getElementById('agtFecha').value;
   const consul = agEsp || (document.querySelector('#agtCons .on')||{}).dataset?.c || 'C1';
@@ -877,6 +904,7 @@ async function agGuardarTurno(){
   let prof = document.getElementById('agtProf').value.trim();
   // otros espacios: se acepta con o sin tilde y se guarda como está en la lista (ej. MEDITACION → MEDITACIÓN (MARIE))
   if(agEsp && prof){ const ok = agProfsEsp().find(x=> agSinAc(x)===agSinAc(prof)); if(ok) prof = ok; }
+  if(agCfg()) prof = agProfPropio();   // profesionales: el turno / bloqueo siempre es suyo
   const nota = document.getElementById('agtNota').value.trim();
   const trat = document.getElementById('agtTrat').value.trim();
   const visitas = [...document.querySelectorAll('#agtVisita .on')].map(b=> b.dataset.v);
@@ -902,6 +930,7 @@ async function agGuardarTurno(){
   if(agMin(hasta) <= agMin(desde)){ alert('El "hasta" tiene que ser después del "desde".'); return; }
   if(agEsp ? (prof && !agProfsEsp().includes(prof)) || (!bq && !prof) : !agProfValido(prof)){ alert(agEsp ? `Elegí ${clase?'la clase':'el profesional'} de la lista de ${agEsp}.` : 'Elegí el profesional / área de la lista (como está cargado en el sistema).'); return; }
   if(repiteHasta && repiteHasta < fechaISO){ alert('El "repetir hasta" tiene que ser después de la fecha de inicio.'); return; }
+  if(agCfg() && !agDentroDeBloque(fechaISO, consul, desde, hasta)){ await ummAviso(AG_MSG_FUERA); return; }
   if(!bq){
     // ¿cae sobre un bloqueo?
     const bloq = agDelDia(fechaISO, consul).filter(t=> agEsBloqueo(t) && t.id!==agEditId && agMin(t.desde) < agMin(hasta) && agMin(desde) < agMin(t.hasta));

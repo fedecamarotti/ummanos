@@ -558,6 +558,8 @@ function aplicarRolUIProf(){
   tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !(b.dataset.ir==='agenda' || (conSueros && (b.dataset.ir==='psueros' || b.dataset.ir==='vpac')))));
   tabs.classList.toggle('una-sola', !conSueros); tabs.classList.remove('col-hidden');
   if(conSueros) mostrarPortal(true);   // prepara sueros, pedidos y la lista de pacientes (Ummanos) sin salir de la app
+  // lista de pacientes para dar turnos (en C1/C2 y BL el paciente tiene que estar en Ummanos)
+  if(!unsubPacientes) unsubPacientes = suscribirPacientes(lista=>{ pacientesFullList = lista; pacienteRegistry = lista.map(p=> p.nombreCompleto); });
   // nombres de profesionales (para los colores y el ojito)
   unsubProfesionales = db.collection('profesionales').onSnapshot(snap=>{
     profesionalesFullList = snap.docs.map(d=> ({id:d.id, ...d.data()}));
