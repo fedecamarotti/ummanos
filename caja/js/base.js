@@ -463,10 +463,11 @@ const alCambiarSesion = async (user)=>{
   }
   currentUser = { uid: user.uid, ...doc.data() };
   document.getElementById('loginScreen').classList.add('col-hidden');
-  if(!esUsuarioCaja()){ mostrarPortal(); return; }
+  if(!esUsuarioCaja() && puedeCargarSueros()){ mostrarPortal(); return; }
   document.getElementById('portal').classList.add('col-hidden');
   document.getElementById('app').classList.remove('col-hidden');
   document.body.classList.add('listo');   // se va la pantalla de carga
+  if(esSoloPanel() || !esUsuarioCaja()){ aplicarRolUIPanel(); return; }   // yoga y oficios: su panel (todavía en preparación)
   if(esProfAgenda()){ aplicarRolUIProf(); return; }   // profesionales: solo la agenda (no se leen movimientos, cajas, etc.)
   aplicarRolUI();
   iniciarListeners();
@@ -541,21 +542,35 @@ function conAgenda(){ return !!currentUser && currentUser.rol !== 'admin' && !!c
 // Profesionales (21/12/2026): usuario con rol "profesional" → solo la Agenda que tiene habilitada (usuarios/{uid}.agenda), arriba Glosario y Salir
 // Profesional que solo ve la agenda (sin otras secciones): ficha de paciente solo lectura
 function esSoloAgenda(){ return esProfAgenda() && !seccionesUsuario().length; }
+const esSabrinaU = ()=> primerNombre()==='SABRINA';
 function esProfAgenda(){ return conAgenda() && currentUser.rol === 'profesional' && !esVictoria(); }   // modo "solo agenda" (Victoria entra a la caja como siempre, con la Agenda sumada; Gabriela tiene además el botón SUEROS)
-function puedeVerLiq(){ return esFede() || (!!currentUser && currentUser.rol==='admin' && /\bpedro\b/i.test((currentUser.nombre||'').trim())); }
-function puedeVerVictoria(){ return esFede() || esVictoria(); }
-/* Profesionales: solo la Agenda (los calendarios y agendas del ojito que tienen habilitados), sin caja ni menú.
-   Arriba a la derecha: Glosario y Salir. No se leen movimientos, cajas ni la lista entera de pacientes. */
-function aplicarRolUIProf(){
+// Profesores de yoga y oficios (22/12/2026): no van a la agenda, entran a su panel de estadísticas (usuarios/{uid}.agenda.cal vacío)
+function esSoloPanel(){ return esProfAgenda() && !(currentUser.agenda.cal||[]).length && !seccionesUsuario().length; }
+function saludarProf(){
   document.body.classList.add('tipo-v2', 'estilo-sub', 'modo-prof');
   const pn = primerNombre(), nombreLindo = pn ? pn.charAt(0) + pn.slice(1).toLowerCase() : '';
   document.getElementById('bienvenida').textContent = nombreLindo ? `${NOMBRES_FEMENINOS.includes(pn) ? 'Bienvenida' : 'Bienvenido'} ${nombreLindo}!` : '';
   ['btnCierre','cajaStatus','cajaHint','alWrap','menuWrap','btnNuevo','btnInicioTop','btnVistaPrevia'].forEach(id=>{ const el = document.getElementById(id); if(el) el.classList.add('col-hidden'); });
   document.getElementById('btnGlosario').classList.remove('col-hidden');
-  // Gabriela: Agenda · Sueros (su portal, adentro de la app) · Ummanos
+}
+function aplicarRolUIPanel(){
+  saludarProf();
+  document.querySelectorAll('.vista').forEach(v=> v.classList.add('col-hidden'));
+  document.getElementById('fedeTabs').classList.add('col-hidden');
+  document.getElementById('vistaPanelProf').classList.remove('col-hidden');
+}
+function puedeVerLiq(){ return esFede() || (!!currentUser && currentUser.rol==='admin' && /\bpedro\b/i.test((currentUser.nombre||'').trim())); }
+function puedeVerVictoria(){ return esFede() || esVictoria(); }
+/* Profesionales: solo la Agenda (los calendarios y agendas del ojito que tienen habilitados), sin caja ni menú.
+   Arriba a la derecha: Glosario y Salir. No se leen movimientos, cajas ni la lista entera de pacientes. */
+function aplicarRolUIProf(){
+  saludarProf();
+  // Gabriela: Agenda · Sueros (su portal, adentro de la app) · Ummanos. Sabrina: Agenda · Aplicaciones
+  const esSabrina = esSabrinaU();
   const conSueros = typeof puedeCargarSueros==='function' && puedeCargarSueros();
   const tabs = document.getElementById('fedeTabs');
-  tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !(b.dataset.ir==='agenda' || (conSueros && (b.dataset.ir==='psueros' || b.dataset.ir==='vpac')))));
+  tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !(b.dataset.ir==='agenda' || (conSueros && (b.dataset.ir==='psueros' || (b.dataset.ir==='vpac' && !esSabrina))))));
+  if(esSabrina) tabs.querySelector('[data-ir="psueros"]').textContent = 'Aplicaciones';
   tabs.classList.toggle('una-sola', !conSueros); tabs.classList.remove('col-hidden');
   if(conSueros) mostrarPortal(true);   // prepara sueros, pedidos y la lista de pacientes (Ummanos) sin salir de la app
   // lista de pacientes para dar turnos (en C1/C2 y BL el paciente tiene que estar en Ummanos)
@@ -616,10 +631,10 @@ function aplicarRolUI(){
   // Horas secretaría: botón para las chicas (Fede y Pedro lo tienen en Liquidaciones)
   document.getElementById('mSubHoras').classList.toggle('col-hidden', !(typeof lqHsEsChica==='function' && lqHsEsChica()));
   document.getElementById('menuWrap').classList.toggle('col-hidden', !esAdmin);
-  // Inicio nuevo: GLOSARIO en lugar de INICIO (Pedro también tiene Menú desde 15/12/2026)
-  document.getElementById('btnGlosario').classList.toggle('col-hidden', !inicioNuevo());
-  document.getElementById('btnInicioTop').classList.toggle('col-hidden', inicioNuevo());
-  document.getElementById('menuInicio').classList.toggle('col-hidden', inicioNuevo());
+  // Todos entran directo (22/12/2026, ya no existe la pantalla de botones): GLOSARIO en lugar de INICIO
+  document.getElementById('btnGlosario').classList.remove('col-hidden');
+  document.getElementById('btnInicioTop').classList.add('col-hidden');
+  document.getElementById('menuInicio').classList.add('col-hidden');
   document.getElementById('movBar').classList.add('con-tabs');
   document.getElementById('btnNuevo').classList.add('col-hidden');   // "+ Nuevo mov." ahora está debajo de Movimientos
   document.body.classList.toggle('modo-victoria', esVictoria());

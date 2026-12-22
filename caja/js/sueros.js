@@ -1516,7 +1516,7 @@ function pacientesSueros(){
     .map(p=> p.nombreCompleto)
     .sort((a,b)=> a.localeCompare(b,'es'));
 }
-const NOMBRES_FEMENINOS = ['ORIANA','TIARA','STEPHANIE','GABRIELA','SABRINA','VICTORIA','LUCIANA','EUGENIA','CECILIA'];
+const NOMBRES_FEMENINOS = ['ORIANA','TIARA','STEPHANIE','GABRIELA','SABRINA','VICTORIA','LUCIANA','EUGENIA','CECILIA','FLORENCIA','LUCIA','BELEN','VIRNA','MARIELA','LAURA','ALMA','MARIANA','ANA','PAULA'];
 const USUARIOS_CAJA = ['FEDE','FEDERICO','PEDRO','ORIANA','TIARA','STEPHANIE'];
 function primerNombre(){ return mayus(((currentUser && currentUser.nombre) || '').trim()).split(/[\s,]+/)[0]; }
 function esUsuarioCaja(){
@@ -1553,7 +1553,6 @@ function mostrarPortal(enApp){
   document.getElementById('pHola').textContent = nom ? `Hola, ${nom}` : 'Hola';
   document.getElementById('pIrSueros').classList.toggle('col-hidden', !puedeCargarSueros());
   if(conAgenda()){ const ini = document.querySelector('#portal .btn-inicio'); if(ini){ ini.textContent = 'AGENDA'; ini.href = './'; } }   // vuelve a la Agenda
-  if(!puedeCargarSueros()){ location.replace('../'); return; }
   if(suerosLimitado()){
     // Stock e Informes: se usa la misma vista de sueros, sin lo que es solo de administración
     document.body.classList.add('sueros-limitado');

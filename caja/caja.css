@@ -2828,3 +2828,8 @@ body.tipo-v2 .agt-log{text-transform:uppercase;}
 #vistaPortal #pExtra{padding-top:0;}
 #vistaPortal #pExtra > #vistaSueros{flex:1;min-height:0;display:flex;flex-direction:column;}
 #vistaPortal #pExtra #vistaSueros .sheet-wrap{max-height:none;}
+
+/* Bloques de otros profesionales (22/12/2026): en gris, como los bloqueos, solo con el nombre en la barra */
+.ag-bloque.ajeno{background:#e3e4e2;box-shadow:inset 0 0 0 1px #d1d3d0;}
+.ag-bloque.ajeno .ag-b-nom, .ag-bloque.ajeno .ag-b-nom:hover{background:#d1d3d0;color:#63655f;cursor:default;}
+.panel-prof{max-width:420px;margin:18vh auto 0;padding:28px 24px;text-align:center;font-size:13px;line-height:1.7;color:#7a705c;background:#fffdf8;border:1px solid #e6dcc4;border-radius:14px;}
