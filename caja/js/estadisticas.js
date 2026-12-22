@@ -42,6 +42,9 @@ function estRender(cont, id, propio){
   // referencias: un color por horario; el nombre de la clase va si da más de una distinta
   const nombres = [...new Set(clases.map(c=> normBusqueda(c.t)))], refs = [];
   dadas.forEach(c=>{ const k = estClave(c); if(!refs.some(r=> r.k===k)) refs.push({k, d:(estFecha(c.f).getDay()+6)%7, h:c.h, t:c.t}); });
+  // dentro del mes nunca se repite un color: si dos horarios comparten, el menos frecuente toma uno libre
+  const orden = Object.keys(color), usados = new Set();
+  refs.slice().sort((a,b)=> orden.indexOf(a.k)-orden.indexOf(b.k)).forEach(r=>{ if(usados.has(color[r.k])) color[r.k] = EST_COLORES.find(c=> !usados.has(c)) || color[r.k]; usados.add(color[r.k]); });
   refs.sort((a,b)=> a.d-b.d || a.h.localeCompare(b.h));
   const ley = refs.map(r=> `<span><i style="background:${color[r.k]}"></i>${nombres.length>1 ? escHtml(r.t)+' · ' : ''}${EST_DIAS[(r.d+1)%7]} ${estHoraTxt(r.h)}</span>`).join('');
   const conDom = clases.some(c=> estFecha(c.f).getDay()===0), cols = conDom ? 7 : 6;
