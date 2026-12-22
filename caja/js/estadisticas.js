@@ -28,7 +28,15 @@ function estColores(doc){
   const o = {}; Object.keys(n).sort((a,b)=> n[b]-n[a] || a.localeCompare(b)).forEach((k,i)=> o[k] = EST_COLORES[i % EST_COLORES.length]);
   return o;
 }
+// el selector de profesor va en la misma línea del mes, a su derecha (pedido de Fede): se saca antes de redibujar y se vuelve a poner
 function estRender(cont, id, propio){
+  const sel = propio ? null : document.getElementById('estProf'), foco = sel && document.activeElement===sel;
+  if(sel) document.getElementById('estSelCasa').appendChild(sel);
+  estDibujar(cont, id, propio);
+  const linea = sel && cont.querySelector('.est-mes');
+  if(linea){ linea.appendChild(sel); if(foco) sel.focus(); }
+}
+function estDibujar(cont, id, propio){
   const doc = estDocs[id];
   if(doc===undefined){ cont.innerHTML = '<div class="est-vacio">Cargando…</div>'; return; }
   const meses = Object.keys((doc && doc.meses) || {}).sort();
