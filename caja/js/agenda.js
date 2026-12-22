@@ -272,11 +272,15 @@ function agSuscribir(){
       if(vistaActual==='agenda') agRender();
     }, e=> console.error('agenda calendario', e));
   }
-  // semana o día: la semana; mes: las 6 semanas de la grilla
+  // (22/12/2026) para que moverse de semana sea instantáneo se escucha una ventana más amplia:
+  // hace falta tener la semana (o las 6 del mes) más una semana antes y una después; si ya está, no se vuelve a pedir nada.
+  // Cuando hay que pedir, se trae desde 4 semanas antes hasta 4 semanas después.
   const l = agVista==='mes' ? agLunes(new Date(agFecha.getFullYear(), agFecha.getMonth(), 1)) : agLunes(agFecha);
-  const desde = agISO(l), hasta = agISO(agSumar(l, agVista==='mes' ? 41 : 6));
+  const largo = agVista==='mes' ? 41 : 6;
+  const necDesde = agISO(agSumar(l, -7)), necHasta = agISO(agSumar(l, largo + 7));
+  if(agUnsub && agRango){ const [rd, rh] = agRango.split('|'); if(rd <= necDesde && rh >= necHasta) return; }
+  const desde = agISO(agSumar(l, -28)), hasta = agISO(agSumar(l, largo + 28));
   const clave = desde+'|'+hasta;
-  if(clave===agRango && agUnsub) return;
   if(agUnsub){ agUnsub(); agUnsub = null; }
   if(agUnsubB){ agUnsubB(); agUnsubB = null; }
   if(agUnsubLug){ agUnsubLug(); agUnsubLug = null; }
