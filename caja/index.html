@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612212124">
+<link rel="manifest" href="/manifest.webmanifest?v=202612220945">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612212124">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612220945">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,7 +44,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612212124">
+<link rel="stylesheet" href="caja.css?v=202612220945">
 </head>
 <body class="tipo-v2 estilo-sub">
 <div id="ummLoader" aria-hidden="true"><div class="ul-hoja"><div class="ul-capa ul-base"></div><div class="ul-capa"><div class="ul-agua"><svg class="o2" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q12.5 14 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg><svg class="o1" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q12.5 0 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg><i></i></div></div></div></div>
@@ -1361,8 +1361,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
         <button class="s-tab" data-inf="packs">Bienestar - Packs</button>
         <button class="s-tab" data-inf="sueroterapia">Sueroterapia</button>
         <button class="s-tab" data-inf="aumentos">Aumentos</button>
-        <button class="s-tab" id="infPorFechas" type="button" title="Informe por rango de fechas y profesional">Por fechas</button>
-        <button class="s-tab s-tab-inactivo" title="Próximamente">Informe mensual</button>
+        <button class="s-tab col-hidden" id="infPorFechas" type="button" title="Informe por rango de fechas y profesional">Por fechas</button>   <!-- oculto hasta que esté listo (Fede, 22/12/2026) -->
       </div>
       <div></div>
     </div>
@@ -2337,14 +2336,14 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612212124"></script>
-<script src="js/caja.js?v=202612212124"></script>
-<script src="js/sueros.js?v=202612212124"></script>
-<script src="js/cremas.js?v=202612212124"></script>
-<script src="js/paneles.js?v=202612212124"></script>
-<script src="js/pedidos.js?v=202612212124"></script>
-<script src="js/liquidaciones.js?v=202612212124"></script>
-<script src="js/agenda.js?v=202612212124"></script>
-<script src="js/extras.js?v=202612212124"></script>
+<script src="js/base.js?v=202612220945"></script>
+<script src="js/caja.js?v=202612220945"></script>
+<script src="js/sueros.js?v=202612220945"></script>
+<script src="js/cremas.js?v=202612220945"></script>
+<script src="js/paneles.js?v=202612220945"></script>
+<script src="js/pedidos.js?v=202612220945"></script>
+<script src="js/liquidaciones.js?v=202612220945"></script>
+<script src="js/agenda.js?v=202612220945"></script>
+<script src="js/extras.js?v=202612220945"></script>
 </body>
 </html>
