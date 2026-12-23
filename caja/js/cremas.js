@@ -619,12 +619,14 @@ const overlayCPago = document.getElementById('overlayCPago');
 let cpgFilas = [];   // [{m, incl, bon, costo, editado}]
 const cpgTipo = ()=> TIPO_DE_PROV[document.getElementById('cpgProv').value] || 'crema';
 function cpgCostoSugerido(m, cot){
-  const c = calcularCrema(m);
+  const c = calcularCrema(m), q = cantMov(m);   // una venta puede llevar varias unidades: se deben todas
   const ex = cremasExtra[m.id] || {};
-  if(ex.costoArs!=null && ex.costoArs!=='' && c.costoEditado) return Number(ex.costoArs);   // lo que ya se había corregido a mano
-  if(c.colageno) return c.costo!=null ? Math.round(c.costo) : null;
-  return cot && c.costo!=null ? Math.round(c.costo * cot) : null;
+  if(ex.costoArs!=null && ex.costoArs!=='' && c.costoEditado) return Number(ex.costoArs);   // lo que ya se había corregido a mano (es el total de la venta)
+  if(c.colageno) return c.costo!=null ? Math.round(c.costo) * q : null;
+  return cot && c.costo!=null ? Math.round(c.costo * cot) * q : null;
 }
+const cpgUnidades = filas=> filas.reduce((a,r)=> a + cantMov(r.m), 0);
+const nProductos = n=> `${n} ${n===1?'producto':'productos'}`;
 function cpgArmarLista(){
   const tipo = cpgTipo();
   const todas = ventasCremasTodas();
@@ -643,20 +645,20 @@ function cpgArmarLista(){
 function cpgRender(){
   const tipo = cpgTipo(), usd = tipo==='crema';
   document.getElementById('cpgLista').innerHTML = cpgFilas.map((r,i)=>{
-    const c = calcularCrema(r.m);
+    const c = calcularCrema(r.m), q = cantMov(r.m);
     return `<div class="cpg-fila${usd ? '' : ' sin-usd'}${r.incl ? '' : ' fuera'}">
       <input type="checkbox" class="cpg-incl" data-i="${i}" ${r.incl?'checked':''} title="Incluir en este pago">
       <span class="cpg-f">${isoToDisplay(r.m.fechaISO)}</span>
-      <span class="cpg-n">${escHtml(r.m.pac||'')} <small>· ${escHtml(r.m.concepto||'')}</small></span>
-      ${usd ? `<span class="cpg-usd">${c.costo!=null ? fmtUsd(c.costo) : '<span class="pend">sin costo</span>'}</span>` : ''}
+      <span class="cpg-n">${escHtml(r.m.pac||'')} <small>· ${escHtml(r.m.concepto||'')}</small>${q>1 ? ` <b class="cpg-q" title="${q} unidades">× ${q}</b>` : ''}</span>
+      ${usd ? `<span class="cpg-usd">${c.costo!=null ? fmtUsd(c.costo * q) : '<span class="pend">sin costo</span>'}</span>` : ''}
       <input class="cpg-costo${r.editado ? ' editado' : ''}" data-i="${i}" inputmode="numeric" value="${r.bon ? '$0' : (r.costo!=null ? fmtPesos(r.costo) : '')}" placeholder="${usd ? 'poné la cot.' : '—'}" ${r.bon || !r.incl ? 'disabled' : ''}>
       <label class="cpg-bon"><input type="checkbox" class="cpg-bonchk" data-i="${i}" ${r.bon?'checked':''} ${r.incl?'':'disabled'}> Bonif.</label>
     </div>`;
   }).join('') || '';
   const total = cpgFilas.filter(r=> r.incl && !r.bon).reduce((a,r)=> a + (r.costo||0), 0);
-  const n = cpgFilas.filter(r=> r.incl).length;
+  const n = cpgUnidades(cpgFilas.filter(r=> r.incl));
   document.getElementById('cpgTotal').textContent = fmtPesos(total);
-  document.getElementById('cpgCant').textContent = `${n} ${n===1?'venta':'ventas'}`;
+  document.getElementById('cpgCant').textContent = nProductos(n);
   const lista = document.getElementById('cpgLista');
   lista.querySelectorAll('.cpg-incl').forEach(ch=> ch.onchange = ()=>{ cpgFilas[ch.dataset.i].incl = ch.checked; cpgRender(); });
   lista.querySelectorAll('.cpg-bonchk').forEach(ch=> ch.onchange = ()=>{ cpgFilas[ch.dataset.i].bon = ch.checked; cpgRender(); });
@@ -705,7 +707,7 @@ document.getElementById('cpgGuardar').onclick = async ()=>{
   const sinCosto = incl.filter(r=> !r.bon && (r.costo==null || isNaN(r.costo)));
   if(sinCosto.length){ alert(tipo==='crema' && !cot ? "Poné la cotización del dólar (o el costo de cada venta)." : `Falta el costo de ${sinCosto[0].m.pac || 'una venta'}.`); return; }
   const total = incl.filter(r=> !r.bon).reduce((a,r)=> a + r.costo, 0);
-  if(!await ummConfirm(`¿Guardar el pago a ${proveedor} del ${isoToDisplay(fechaPago)}?\n\n${incl.length} ${incl.length===1?'venta':'ventas'} · Total ${fmtPesos(total)}`, {si:'Guardar pago'})) return;
+  if(!await ummConfirm(`¿Guardar el pago a ${proveedor} del ${isoToDisplay(fechaPago)}?\n\n${nProductos(cpgUnidades(incl))} · Total ${fmtPesos(total)}`, {si:'Guardar pago'})) return;
   const items = {};
   incl.forEach(r=> items[r.m.id] = {costo: r.bon ? 0 : r.costo, bon: !!r.bon});
   const linea = {id: 'p' + Date.now().toString(36), tipo, proveedor, fechaPago, ids: incl.map(r=> r.m.id), items, total, creadoMs: Date.now(), ...(tipo==='crema' ? {cot} : {})};
@@ -738,7 +740,7 @@ function abrirDetallePago(id, ancla){
   const filas = vs.map(m=>{
     const c = calcularCrema(m);
     tPago += c.pago; tCosto += c.aPagar||0; tProf += c.prof||0; tUmm += c.ummana||0;
-    return `<tr><td>${isoToDisplay(m.fechaISO)}</td><td class="l">${escHtml(m.concepto||'')}<small>${escHtml(m.pac||'')}</small></td><td>${c.bon ? 'BON' : celdaMonto(c.aPagar)}</td></tr>`;
+    return `<tr><td>${isoToDisplay(m.fechaISO)}</td><td class="l">${escHtml(m.concepto||'')}${cantMov(m)>1 ? ` × ${cantMov(m)}` : ''}<small>${escHtml(m.pac||'')}</small></td><td>${c.bon ? 'BON' : celdaMonto(c.aPagar)}</td></tr>`;
   }).join('');
   const prov = l.proveedor || PROV_CREMAS[l.tipo] || '';
   const d = document.createElement('div');
@@ -746,7 +748,7 @@ function abrirDetallePago(id, ancla){
   d.innerHTML = `
     <div class="cpd-hd"><div><b>Pago del ${fechaLarga ? fechaLarga(l.fechaPago) : isoToDisplay(l.fechaPago)}</b><small>${prov}${l.cot ? ' · cotización ' + Number(l.cot).toLocaleString('es-AR') : ''}</small></div><button type="button" class="cpd-x" aria-label="Cerrar">✕</button></div>
     <table class="cpd-tabla"><thead><tr><th>Compra</th><th class="l">Producto</th><th>Costo</th></tr></thead><tbody>${filas || '<tr><td colspan="3">Sin ventas</td></tr>'}</tbody></table>
-    <div class="cpd-tot"><span>Total del pago <small>${vs.length} ${vs.length===1?'producto':'productos'}</small></span><b>${fmtPesos(lineaNueva(l) && l.total!=null ? Number(l.total) : tCosto)}</b></div>
+    <div class="cpd-tot"><span>Total del pago <small>${nProductos(vs.reduce((a,m)=> a + cantMov(m), 0))}</small></span><b>${fmtPesos(lineaNueva(l) && l.total!=null ? Number(l.total) : tCosto)}</b></div>
     <div class="cpd-rend">
       <div><span>Vendido</span><b>${fmtPesos(tPago)}</b></div>
       <div><span>% profesional</span><b>${fmtPesos(tProf)}</b></div>
