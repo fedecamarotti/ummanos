@@ -1941,9 +1941,12 @@ async function pdfFormatoUmmana(opts){
   if(opts.observaciones && opts.observaciones.length){
     etiqueta('OBSERVACIONES');
     opts.observaciones.forEach(o=>{
-      nuevaPagSi(16); y += 6;
+      doc.setFont(F, o.b ? 'bold' : 'normal'); doc.setFontSize(8.5);
+      const lineas = doc.splitTextToSize(T(o.t), W - 2*M - 12);   // las largas siguen en el renglón de abajo
+      nuevaPagSi(16 + (lineas.length - 1) * 11); y += 6;
       doc.setFillColor(...UMM_TXT); doc.circle(M + 4, y - 3, 1.3, 'F');
-      doc.setFont(F, o.b ? 'bold' : 'normal'); doc.setFontSize(8.5); doc.setTextColor(...UMM_TXT); doc.text(T(o.t), M + 12, y); y += 8;
+      doc.setFont(F, o.b ? 'bold' : 'normal'); doc.setFontSize(8.5); doc.setTextColor(...UMM_TXT);
+      lineas.forEach((l, i)=> doc.text(l, M + 12, y + i * 11)); y += 8 + (lineas.length - 1) * 11;
     });
   }
   // pie de contacto en todas las páginas
@@ -2221,7 +2224,7 @@ function abrirPresupuestoEditar(pr){
 // Textos que quedan "congelados" en cada presupuesto guardado: si mañana cambian, los viejos se siguen viendo como se enviaron
 const PR_OBSERVACIONES = [{t:'Presupuesto válido por 15 días desde el envío del mismo.', b:true}, {t:'Los valores de las cotizaciones se ajustarán por IPC.'},
   {t:'Abonando en efectivo, se aplica un 10% de descuento sobre el valor total.'},
-  {t:'Los protocolos completos deben abonarse en su totalidad antes de iniciar el tratamiento.'},
+  {t:'Los protocolos completos deben abonarse en su totalidad antes de iniciar el tratamiento. De no realizarse el pago completo del protocolo, cada sesión se abonará al valor vigente al momento de realizarla.'},
   {t:'Los descuentos y promociones no son acumulables entre sí.'}];
 const UMM_CONTACTO = [['ic-mail','info@ummana.ar'],['ic-wa','11 3920-8108'],['ic-pin','M. Castro 1125, Banfield'],['ic-ig','somos.ummana'],['ic-web','ummana.ar']];
 // Arma el PDF de un presupuesto a partir de sus datos (se usa al crearlo y al volver a abrirlo desde la ficha)
