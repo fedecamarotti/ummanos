@@ -1324,7 +1324,7 @@ function lqSaldar(l){
     f.querySelector('.lq-x').onclick = ()=>{ f.remove(); ov.querySelectorAll('.lqs-monto').forEach(i=> i.classList.add('col-hidden')); $('#lqsAddMedio').classList.remove('col-hidden'); };
     $('#lqsAddMedio').classList.add('col-hidden');
   };
-  setTimeout(()=>{ const i = $('#lqsTotal'); if(i){ i.focus(); i.select(); } }, 30);   // el total ya viene puesto (pedido de Fede); al escribir se reemplaza
+  setTimeout(()=>{ const i = $('#lqsTotal'); if(i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 30);   // el total ya viene puesto, sin seleccionar (pedido de Fede)
   $('[data-v="si"]').onclick = sinDobleClic(async ()=>{
     const caja = $('#lqsCaja').value, totalTxt = $('#lqsTotal').value.trim(), total = num(totalTxt), nota = mayus($('#lqsNota').value.trim());
     if(!totalTxt){ err.textContent = 'Completá el total.'; $('#lqsTotal').focus(); return; }
