@@ -112,14 +112,45 @@ function lqJornadaFila(f, pct){
 }
 // Mantenimiento (Agustina): se cargan solo los días; horas por día, valor hora y viático son fijos del anexo
 const LQ_MANT = {horasDia:5, valor:7370, viatico:1300};
-function lqMantAnexo(persona){
-  const ant = lqTodas.filter(l=> l.persona===persona).sort((a,b)=> b.mes.localeCompare(a.mes))
-    .map(l=> (l.anexos||[]).find(a=> a.tipo==='horas' && a.porDia)).find(Boolean);
-  const v = ant || LQ_MANT;
-  return {tipo:'horas', porDia:true, titulo:'SUELDO', horasDia: Number(v.horasDia)||LQ_MANT.horasDia, valor: Number(v.valor)||0, viatico: Number(v.viatico)||0, filas:[]};
+// Trabaja todos los martes, jueves y sábados del mes; se paga a mes vencido (período = mes anterior a la liquidación)
+const LQ_MANT_DIAS = [2,4,6];
+const LQ_MANT_VIATICO = {desde:'2027-01', valor:2000};   // viático nuevo desde la liquidación de enero 2027
+// Feriados nacionales (Ley 27.399): inamovibles + carnaval, Viernes Santo y los trasladables pasados al lunes
+const lqFeriadosCache = {};
+function lqFeriados(y){
+  if(lqFeriadosCache[y]) return lqFeriadosCache[y];
+  const f = new Set(['01/01','24/03','02/04','01/05','25/05','20/06','09/07','08/12','25/12']);
+  const pon = d=> f.add(String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0'));
+  const a = y%19, b = Math.floor(y/100), c = y%100, d = Math.floor(b/4), e = b%4, g = Math.floor((8*b+13)/25), h = (19*a+b-d-g+15)%30, i = Math.floor(c/4), k = c%4, l = (32+2*e+2*i-h-k)%7, m = Math.floor((a+11*h+22*l)/451);
+  const pm = Math.floor((h+l-7*m+114)/31), pd = (h+l-7*m+114)%31 + 1;   // domingo de Pascua
+  [-48,-47,-2].forEach(n=> pon(new Date(y, pm-1, pd+n)));
+  // Martes y miércoles pasan al lunes anterior; jueves y viernes, al lunes siguiente. Sábado o domingo: quedan (si el Gobierno los mueve, se destilda a mano)
+  [[17,6],[17,8],[12,10],[20,11]].forEach(([dd,mm])=>{ const w = new Date(y, mm-1, dd).getDay(); pon(new Date(y, mm-1, dd + ({2:-1, 3:-2, 4:4, 5:3}[w] || 0))); });
+  return lqFeriadosCache[y] = f;
+}
+// dia "D/M" o "DD/MM" del mes AAAA-MM (el año sale del período)
+function lqEsFeriado(dia, mes){
+  const m = String(dia||'').trim().match(/^(\d{1,2})\/(\d{1,2})$/); if(!m || !mes) return false;
+  return lqFeriados(+mes.slice(0,4)).has(m[1].padStart(2,'0') + '/' + m[2].padStart(2,'0'));
+}
+function lqMantFilas(mes){
+  const [y, m] = String(mes||'').split('-').map(Number), filas = []; if(!y || !m) return filas;
+  for(let d=1; d<=new Date(y, m, 0).getDate(); d++){
+    if(!LQ_MANT_DIAS.includes(new Date(y, m-1, d).getDay())) continue;
+    const dia = String(d).padStart(2,'0') + '/' + String(m).padStart(2,'0');
+    filas.push({dia, ...(lqEsFeriado(dia, mes) ? {feriado:true} : {})});
+  }
+  return filas;
+}
+function lqMantAnexo(persona, mesLiq, periodo){
+  const conAx = lqTodas.filter(l=> l.persona===persona && l.mes < mesLiq).sort((a,b)=> b.mes.localeCompare(a.mes))
+    .map(l=> ({mes: l.mes, a: (l.anexos||[]).find(a=> a.tipo==='horas' && a.porDia)})).find(x=> x.a);
+  const v = {...(conAx ? conAx.a : LQ_MANT)};
+  if(mesLiq >= LQ_MANT_VIATICO.desde && (!conAx || conAx.mes < LQ_MANT_VIATICO.desde)) v.viatico = LQ_MANT_VIATICO.valor;
+  return {tipo:'horas', porDia:true, titulo:'SUELDO', horasDia: Number(v.horasDia)||LQ_MANT.horasDia, valor: Number(v.valor)||0, viatico: Number(v.viatico)||0, filas: lqMantFilas(periodo)};
 }
 function lqHorasFila(f, a){
-  if(a.porDia){ const ok = !!String(f.dia||'').trim(); const h = ok ? Number(a.horasDia)||0 : 0; return {horas: h, total: ok ? Math.round(h * (Number(a.valor)||0) + (Number(a.viatico)||0)) : 0}; }
+  if(a.porDia){ const ok = !!String(f.dia||'').trim(); const h = ok ? Number(a.horasDia)||0 : 0; return {horas: h, total: ok ? Math.round(h * (Number(a.valor)||0) * (f.feriado ? 2 : 1) + (Number(a.viatico)||0)) : 0}; }
   const hh = s=>{ const t = String(s||'').trim().replace(',','.'); if(t.includes(':')){ const [h,m] = t.split(':'); return (+h||0) + (+m||0)/60; } return Number(t)||0; };
   const horas = f.horas!=null && f.horas!=='' ? Number(String(f.horas).replace(',','.'))||0 : Math.max(0, hh(f.egreso) - hh(f.ingreso));
   // Feriado / domingo: la hora vale doble
@@ -470,7 +501,7 @@ function lqNueva(nombre, mes){
   }
   // Mantenimiento: anexo por días con horas, valor hora y viático fijos
   if(p && /MANTEN/.test(p.area) && !liq.anexos.some(a=> a.tipo==='horas')){
-    liq.anexos.push(lqMantAnexo(nombre));
+    liq.anexos.push(lqMantAnexo(nombre, mes, liq.periodo));
     liq.prof = liq.prof.filter(it=> !/^HORAS /.test(it.c||''));
     liq.prof.unshift({c:'SUELDO MANTENIMIENTO · VER ANEXO', anexo: liq.anexos.length-1, cat:'sueldo'});
   }
@@ -595,13 +626,13 @@ function lqAnexoHTML(a, ai){
   }
   if(a.tipo==='horas' && a.porDia){
     const ni = (k, w)=> `<input type="text" inputmode="numeric" data-ax="${k}" value="${Number(a[k]||0).toLocaleString('es-AR')}" style="width:${w}px">`;
-    cuerpo = `<div class="lq-tw"><table class="lq-at"><thead><tr><th style="width:110px">Día</th><th>Horas</th><th>Valor</th><th>Viáticos</th><th>Total</th><th style="width:30px"></th></tr></thead><tbody>
+    cuerpo = `<div class="lq-tw"><table class="lq-at"><thead><tr><th style="width:110px">Día</th><th>Horas</th><th>Valor</th><th>Viáticos</th><th>Feriado</th><th>Total</th><th style="width:30px"></th></tr></thead><tbody>
       ${a.filas.map((f,fi)=>{ const r = lqHorasFila(f, a), ok = r.total > 0; return `<tr>
         <td><input type="text" class="c" data-fi="${fi}" data-k="dia" value="${escHtml(f.dia||'')}" placeholder="DD/MM"></td>
-        <td class="c">${ok ? String(a.horasDia).replace('.',',') : '—'}</td><td class="c">${ok ? lq$(a.valor) : '—'}</td><td class="c">${ok ? lq$(a.viatico) : '—'}</td><td class="c"><b>${ok ? lq$(r.total) : '—'}</b></td>
+        <td class="c">${ok ? String(a.horasDia).replace('.',',') : '—'}</td><td class="c">${ok ? lq$(a.valor) : '—'}</td><td class="c">${ok ? lq$(a.viatico) : '—'}</td><td class="c"><input type="checkbox" data-fi="${fi}" data-k="feriado" ${f.feriado?'checked':''} title="Feriado: la hora vale doble"></td><td class="c"><b>${ok ? lq$(r.total) : '—'}</b></td>
         <td><button type="button" class="lq-x" data-fi-quitar="${fi}">✕</button></td></tr>`; }).join('')}
       </tbody></table></div><button type="button" class="lq-addb" data-ax-fila>+ Día</button>
-      <div class="lq-atot"><label class="lq-pct">Horas por día ${ni('horasDia',50)}</label><label class="lq-pct">Valor hora ${ni('valor',80)}</label><label class="lq-pct">Viático por día ${ni('viatico',70)}</label><span>${a.filas.filter(f=> String(f.dia||'').trim()).length} días · Subtotal <b>${lq$(tot.prof)}</b></span></div>`;
+      <div class="lq-atot"><label class="lq-pct">Horas por día ${ni('horasDia',50)}</label><label class="lq-pct">Valor hora ${ni('valor',80)}</label><label class="lq-pct">Viático por día ${ni('viatico',70)}</label><span>${a.filas.filter(f=> String(f.dia||'').trim()).length} días${a.filas.some(f=> f.feriado) ? ` (${a.filas.filter(f=> f.feriado && String(f.dia||'').trim()).length} feriado, doble)` : ''} · Subtotal <b>${lq$(tot.prof)}</b></span></div>`;
   }
   else if(a.tipo==='horas'){
     const sec = lqEsSecretaria(lqEd.persona);
@@ -706,7 +737,7 @@ lqEditorEl.addEventListener('input', e=>{
       const fila = a.filas[+el.dataset.fi], k = el.dataset.k;
       if(el.type==='checkbox') fila[k] = el.checked;
       else if(['valor','pago','pagado','costo','extra','asist','fijo'].includes(k)){ const v = lqNum(el.value); fila[k] = v; el.value = v ? v.toLocaleString('es-AR') : (k==='valor' ? '0' : ''); }
-      else fila[k] = el.value;
+      else { fila[k] = el.value; if(k==='dia' && a.porDia) fila.feriado = lqEsFeriado(el.value, lqEd.periodo); }
       lqActualizarAnexo(+ax.dataset.ai, el); lqRecalc();
     }
   }
@@ -731,8 +762,8 @@ lqEditorEl.addEventListener('change', e=>{
     lqEd.persona = nombre; if(p){ lqEd.area = p.area; lqEd.periodo = lqPeriodo(p, lqEd.mes); }
     lqRenderEditor(); return;
   }
-  if(el.id==='lqMesSel'){ const p = lqPersona(lqEd.persona); lqEd.mes = el.value; lqEd.periodo = lqPeriodo(p, el.value); lqRenderEditor(); return; }
-  if(el.id==='lqPeriodo'){ lqEd.periodo = el.value; return; }
+  if(el.id==='lqMesSel'){ const p = lqPersona(lqEd.persona); lqEd.mes = el.value; lqEd.periodo = lqPeriodo(p, el.value); lqMantRefrescar(); lqRenderEditor(); return; }
+  if(el.id==='lqPeriodo'){ lqEd.periodo = el.value; if(lqMantRefrescar()) lqRenderEditor(); return; }
   if(el.id==='lqLista'){ lqEd.lista = el.checked; return; }
   if(el.classList.contains('lq-consul')){
     const fila = el.closest('.lq-fila'); const it = lqEd[fila.dataset.lado][+fila.dataset.i];
@@ -769,6 +800,12 @@ lqEditorEl.addEventListener('click', async e=>{
     if(b.hasAttribute('data-ax-inm')){ a.filas.forEach(f=>{ if(f.inmersion) f.valor = 0; }); lqActualizarAnexo(ai); lqRecalc(); return; }
   }
 });
+// Mantenimiento, liquidación nueva: al cambiar el mes se vuelven a poner los martes, jueves y sábados de ese período
+function lqMantRefrescar(){
+  const p = lqPersona(lqEd.persona), a = lqEd.anexos.find(x=> x.tipo==='horas' && x.porDia);
+  if(lqEd.id || !a || !p || !/MANTEN/.test(p.area)) return false;
+  a.filas = lqMantFilas(lqEd.periodo); return true;
+}
 function lqQuitarAnexo(ai){
   lqEd.anexos.splice(ai,1);
   ['ummana','prof'].forEach(lado=>{
@@ -810,7 +847,7 @@ function lqAgregar(tipo){
   if(tipo==='jornada') return nuevoAnexo({tipo:'jornada', titulo:'DETALLE JORNADA DE TRATAMIENTOS', pct:30, filas:[]}, '% JORNADA DE TRATAMIENTOS (70%) · VER ANEXO');
   if(tipo==='pctPx'){ l.anexos.push({tipo:'pacientes', titulo:'DETALLE PACIENTES', pct:40, filas:[{}]}); l.ummana.push({c:'UMMANA PACIENTES · VER ANEXO', anexo: l.anexos.length-1, cat:'otro'}); lqRenderEditor(); return; }
   if(tipo==='asist')   return nuevoAnexo({tipo:'asist', titulo:'DETALLE ASISTENCIA JORNADA DE TRATAMIENTOS', fijo:35000, filas:[{}]}, 'ASISTENCIA JORNADA DE TRATAMIENTOS · VER ANEXO');
-  if(tipo==='horas' && lqPersona(l.persona) && /MANTEN/.test(lqPersona(l.persona).area)) return nuevoAnexo(lqMantAnexo(l.persona), 'SUELDO MANTENIMIENTO · VER ANEXO');
+  if(tipo==='horas' && lqPersona(l.persona) && /MANTEN/.test(lqPersona(l.persona).area)) return nuevoAnexo(lqMantAnexo(l.persona, l.mes, l.periodo), 'SUELDO MANTENIMIENTO · VER ANEXO');
   if(tipo==='horas'){ const p = lqPersona(l.persona); const mant = p && /MANTEN/.test(p.area);
     return nuevoAnexo({tipo:'horas', titulo:'DETALLE HORAS ' + (p ? p.area : 'TRABAJADAS'), valor: mant ? 7370 : 8800, viatico: mant ? 1300 : 0, filas:[{}]}, `HORAS ${p ? p.area : ''} · VER ANEXO`.replace('  ',' ')); }
   lqRenderEditor();
@@ -1026,8 +1063,9 @@ async function pdfLiquidacion(liq){
         totales = [['Pacientes', String(t.n)], ['Total asistencia', lq$(t.prof), true]];
       }
       if(a.tipo==='horas' && a.porDia){
-        head = ['Día','Horas','Valor','Viáticos','Total'];
-        body = a.filas.filter(f=> String(f.dia||'').trim()).map(f=> [f.dia, String(a.horasDia).replace('.',','), lq$(a.valor), lq$(a.viatico), lq$(lqHorasFila(f, a).total)]);
+        const conFer = a.filas.some(f=> f.feriado);
+        head = ['Día','Horas','Valor','Viáticos', ...(conFer ? ['Feriado'] : []), 'Total'];
+        body = a.filas.filter(f=> String(f.dia||'').trim()).map(f=> [f.dia, String(a.horasDia).replace('.',','), lq$(a.valor), lq$(a.viatico), ...(conFer ? [f.feriado ? 'DOBLE' : ''] : []), lq$(lqHorasFila(f, a).total)]);
         cs = {}; head.forEach((_,j)=> cs[j] = {halign:'center'});
         totales = [['Días', String(body.length)], ['Subtotal', lq$(t.prof), true]];
       }
