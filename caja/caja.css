@@ -2934,3 +2934,4 @@ body.tipo-v2 .agt-log{text-transform:uppercase;}
 #sPanelStock .tabla-stock thead #sfInsumoStock::placeholder{text-align:center;}
 .tabla-stock td.s-cont-td{padding-left:0;padding-right:0;}
 .tabla-stock td.s-cont-td::before{content:'';display:inline-block;width:25px;}
+#vistaSueros .sueros-bar .s-cfg-btn{white-space:nowrap;}

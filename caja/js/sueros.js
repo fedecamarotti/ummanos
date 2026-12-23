@@ -233,7 +233,7 @@ function renderSueros(){
   const vv = vencimientosProximos();
   const bVenc = document.getElementById('sBtnVenc');
   bVenc.classList.toggle('col-hidden', !vv.length);
-  bVenc.innerHTML = ico('alerta') + ' ' + (vv.some(v=> v.dias<0) ? `Vencidos / por vencer (${vv.length})` : `Por vencer (${vv.length})`);
+  bVenc.innerHTML = ico('alerta') + ` Vencimientos (${vv.length})`;
   bVenc.title = vencTxt(vv);
   puntosVencimiento();
   if(sTabActual==='movs') renderSuerosTabla();
