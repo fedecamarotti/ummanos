@@ -2928,3 +2928,9 @@ body.tipo-v2 .agt-log{text-transform:uppercase;}
 .s-tab.s-punto-venc{position:relative;}
 .s-tab.s-punto-venc::before{content:'';position:absolute;top:1px;right:-5px;width:7px;height:7px;border-radius:50%;background:#e53935;box-shadow:0 0 0 1.5px #fffcf5;}
 @media (max-width:700px){ .s-tab.s-punto-venc::before{right:0;} #sPanelStock .tabla-stock{min-width:910px;} }
+/* Stock: títulos centrados sobre su columna; en Contado la marca (✓ / ✗) no corre los cuadritos del centro */
+#sPanelStock .tabla-stock thead th, #sPanelStock .tabla-stock thead .th-search{text-align:center !important;}
+#sPanelStock .tabla-stock thead #sfInsumoStock{padding-left:0 !important;padding-right:0 !important;}
+#sPanelStock .tabla-stock thead #sfInsumoStock::placeholder{text-align:center;}
+.tabla-stock td.s-cont-td{padding-left:0;padding-right:0;}
+.tabla-stock td.s-cont-td::before{content:'';display:inline-block;width:25px;}

@@ -679,7 +679,7 @@ function renderStock(){
   // Columnas (la de "Faltan" solo con Calcular compra)
   const verCont = esFede();
   document.getElementById('sThCont').classList.toggle('col-hidden', !verCont);
-  document.getElementById('sStockCols').innerHTML = `<col><col style="width:112px"><col style="width:104px"><col style="width:104px"><col style="width:70px"><col style="width:84px"><col style="width:142px">${verCont ? '<col style="width:128px">' : ''}${sCalcCompra ? '<col style="width:90px">' : ''}${suerosLimitado() ? '' : '<col style="width:56px">'}`;   // sin la columna de editar en el portal (Gabriela): no queda una columna en blanco
+  document.getElementById('sStockCols').innerHTML = `<col><col style="width:112px"><col style="width:104px"><col style="width:104px"><col style="width:70px"><col style="width:142px">${verCont ? '<col style="width:150px">' : ''}${sCalcCompra ? '<col style="width:90px">' : ''}<col style="width:84px">${suerosLimitado() ? '' : '<col style="width:56px">'}`;   // sin la columna de editar en el portal (Gabriela): no queda una columna en blanco
   document.getElementById('sThFaltan').classList.toggle('col-hidden', !sCalcCompra);
   // Filtro por proveedor: los insumos que alguna vez se le compraron (el kit, si le compraste algún componente)
   const selProv = document.getElementById('sStockProv');
@@ -768,8 +768,9 @@ function renderStock(){
       <td>${i.valorUnit ? fmtPesos(i.valorUnit) : guion}</td>
       <td class="${i.total<0?'neg':''}">${fmtPesos(i.total)}</td>
       <td class="${i.cant<0?'neg':''}" style="font-weight:700;">${i.cant.toLocaleString('es-AR')}</td>
-      ${celdaCrit(i,'min')}${celdaVto(i)}${celdaCont(i)}
+      ${celdaVto(i)}${celdaCont(i)}
       ${sCalcCompra ? `<td class="s-faltan">${f==null ? guion : (f>0 ? `<b>Faltan ${f.toLocaleString('es-AR')}</b>` : '<span class="ok">0</span>')}</td>` : ''}
+      ${celdaCrit(i,'min')}
       <td class="editcol">${ordCell(i) || `<button class="editbtn" title="Editar insumo" data-insumo="${escAttr(i.insumo)}">&#9998;</button>`}</td>
     </tr>`;
   }).join('');
@@ -828,15 +829,15 @@ function renderStock(){
       <td>${fmtPesos(totVal)}</td>
       <td>${totCant.toLocaleString('es-AR')}</td>
       <td></td>
-      <td></td>
-      ${esFede() ? '<td><button type="button" class="btn s-cont-limpiar" id="sContLimpiar" title="Borra toda la columna Cont">Limpiar</button></td>' : ''}
+      ${esFede() ? '<td><button type="button" class="btn s-cont-limpiar" id="sContLimpiar" title="Borra toda la columna Contado">Limpiar</button></td>' : ''}
       ${sCalcCompra ? `<td title="Costo estimado al último precio: ${fmtPesos(costoCompra)}">${totFaltan.toLocaleString('es-AR')}</td>` : ''}
+      <td></td>
       <td></td>
     </tr>`;
   const bl = document.getElementById('sContLimpiar');
   if(bl) bl.onclick = async ()=>{
     if(!Object.keys(suerosConteo).length && !Object.keys(suerosConteo2).length) return;
-    if(!await ummConfirm('¿Limpiar toda la columna Cont?')) return;
+    if(!await ummConfirm('¿Limpiar toda la columna Contado?')) return;
     suerosConteo = {}; suerosConteo2 = {}; renderStock();
     try{ await db.collection('sueros').doc('_conteo').set({lista: {}, lista2: {}}); }catch(e){ alert('No se pudo limpiar: ' + e.message); }
   };
