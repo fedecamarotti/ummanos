@@ -581,17 +581,21 @@ function calcularStock(hastaISO){
    Mientras no las toque, salen de las compras de lo que queda en stock; una compra posterior con vencimiento
    completa sola la tanda que esté vacía. */
 let suerosVto = {};
+// Los vencimientos van por mes y año: se guarda (y se cuenta) el último día de ese mes
+const isoMes = (a, m)=>{ const d = new Date(a, m, 0); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const finMes = iso=> iso ? isoMes(Number(iso.slice(0,4)), Number(iso.slice(5,7))) : '';
+// Avisa lo que vence este mes o el que viene
 function limiteVencimiento(){
-  const lim = new Date(hoyISO() + 'T12:00:00'); lim.setDate(lim.getDate()+30);
-  return lim.getFullYear()+'-'+String(lim.getMonth()+1).padStart(2,'0')+'-'+String(lim.getDate()).padStart(2,'0');
+  const h = hoyISO();
+  return isoMes(Number(h.slice(0,4)), Number(h.slice(5,7)) + 1);
 }
 function tandasVto(insumo, lotes){
-  const man = suerosVto[insumo], t = man ? [man.v1||'', man.v2||''] : ['',''], desde = man ? (man.en||0) : 0;
-  const nuevas = [...new Set((lotes||[]).filter(l=> l.cant > 0 && l.vence && (!man || (l.creadoMs||0) > desde)).map(l=> l.vence))].sort();
+  const man = suerosVto[insumo], t = man ? [finMes(man.v1), finMes(man.v2)] : ['',''], desde = man ? (man.en||0) : 0;
+  const nuevas = [...new Set((lotes||[]).filter(l=> l.cant > 0 && l.vence && (!man || (l.creadoMs||0) > desde)).map(l=> finMes(l.vence)))].sort();
   nuevas.forEach(v=>{ if(t.includes(v)) return; const lugar = t.indexOf(''); if(lugar>=0) t[lugar] = v; });
   return t;
 }
-// Lo que hay en stock y vence dentro de 30 días (o ya venció)
+// Lo que hay en stock y vence este mes o el que viene (o ya venció)
 function vencimientosProximos(){
   const hoy = hoyISO(), limISO = limiteVencimiento(), out = [];
   Object.entries(simularLotes('9999-12-31').inv).forEach(([k, s])=>{
@@ -603,7 +607,7 @@ function vencimientosProximos(){
   });
   return out.sort((a,b)=> a.vence < b.vence ? -1 : 1);
 }
-const vencTxt = vv=> vv.map(v=> `${v.insumo}: ${v.dias<0 ? 'venció el' : 'vence el'} ${fechaLarga(v.vence)}`).join('\n');
+const vencTxt = vv=> vv.map(v=> `${v.insumo}: ${v.dias<0 ? 'venció en' : 'vence en'} ${fechaVto(v.vence)}`).join('\n');
 // Bolita roja en Sueros y en Sueros › Stock
 function puntosVencimiento(){
   const vv = esAdminSueros() ? vencimientosProximos() : [];
@@ -612,25 +616,29 @@ function puntosVencimiento(){
     b.title = vencTxt(vv);
   });
 }
-const fechaVto = iso=> iso ? iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(2,4) : '';
-// "21/07/27", "21/7/2027" o "07/27" (mes y año: último día de ese mes) → ISO; '' si está vacío; null si no es una fecha
+const fechaVto = iso=> iso ? iso.slice(5,7)+'/'+iso.slice(2,4) : '';
+const VTO_MAL = 'Esa fecha no es válida. Va mes y año: 07/27.';
+// "07/27", "7/27" o "07/2027" → último día de ese mes (ISO); '' si está vacío; null si no es una fecha
 function leerVto(txt){
   const p = String(txt||'').split(/\D+/).filter(Boolean).map(Number);
   if(!p.length) return '';
-  const anio = a=> a < 100 ? 2000 + a : a, dos = n=> String(n).padStart(2,'0');
-  let d, m, a;
-  if(p.length===2){ [m, a] = p; a = anio(a); if(m<1 || m>12) return null; d = new Date(a, m, 0).getDate(); }
-  else if(p.length===3){ [d, m, a] = p; a = anio(a); }
-  else return null;
-  const f = new Date(a, m-1, d);
-  if(a<2020 || a>2099 || f.getFullYear()!==a || f.getMonth()!==m-1 || f.getDate()!==d) return null;
-  return `${a}-${dos(m)}-${dos(d)}`;
+  if(p.length!==2) return null;
+  const m = p[0], a = p[1] < 100 ? 2000 + p[1] : p[1];
+  return m<1 || m>12 || a<2020 || a>2099 ? null : isoMes(a, m);
+}
+// La barra se pone sola al escribir el mes
+function formatoVto(inp){
+  inp.addEventListener('input', e=>{
+    let v = inp.value.replace(/[^\d/]/g,'');
+    if(!/^delete/.test(e.inputType||'') && /^\d{2}$/.test(v)) v += '/';
+    inp.value = v;
+  });
 }
 async function guardarVto(inp){
   if(!esAdminSueros()) return;
   const k = inp.dataset.k, n = Number(inp.dataset.t) - 1, st = simularLotes('9999-12-31').inv[k];
   const t = tandasVto(k, st ? st.lotes : []), iso = leerVto(inp.value);
-  if(iso===null){ inp.value = fechaVto(t[n]); ummAviso('Esa fecha no es válida. Va día, mes y año: 21/07/27 (o solo mes y año: 07/27).'); return; }
+  if(iso===null){ inp.value = fechaVto(t[n]); ummAviso(VTO_MAL); return; }
   inp.value = fechaVto(iso);
   if(iso===t[n]) return;
   t[n] = iso;
@@ -731,7 +739,7 @@ function renderStock(){
   const celdaVto = i=>{
     const t = tandasVto(i.insumo, i.lotes);
     if(!puedeEditar) return `<td class="s-vto-td">${t.filter(Boolean).map(v=> `<span class="s-vto-txt${v<=limVto && i.cant>0 ? ' pronto' : ''}">${fechaVto(v)}</span>`).join(' · ') || guion}</td>`;
-    return `<td class="s-vto-td">${t.map((v, n)=> `<input class="s-vto${v && v<=limVto && i.cant>0 ? ' pronto' : ''}" data-k="${escAttr(i.insumo)}" data-t="${n+1}" inputmode="numeric" maxlength="10" value="${fechaVto(v)}" placeholder="—" autocomplete="off" title="${n+1}ª tanda">`).join('')}</td>`;
+    return `<td class="s-vto-td">${t.map((v, n)=> `<input class="s-vto${v && v<=limVto && i.cant>0 ? ' pronto' : ''}" data-k="${escAttr(i.insumo)}" data-t="${n+1}" inputmode="numeric" maxlength="7" value="${fechaVto(v)}" placeholder="—" autocomplete="off" title="${n+1}ª tanda">`).join('')}</td>`;
   };
   // Conteo manual (solo Fede): al lado muestra ✓ si coincide con el stock o ✗ si no
   const celdaCont = i=>{
@@ -788,11 +796,7 @@ function renderStock(){
   });
   body.querySelectorAll('.s-vto').forEach(inp=>{
     inp.addEventListener('focus', ()=> inp.select());
-    inp.addEventListener('input', e=>{   // las barras se ponen solas
-      let v = inp.value.replace(/[^\d/]/g,'');
-      if(!/^delete/.test(e.inputType||'') && /^(\d{2}|\d{1,2}\/\d{2})$/.test(v)) v += '/';
-      inp.value = v;
-    });
+    formatoVto(inp);
     inp.addEventListener('keydown', e=>{
       if(e.key!=='Enter') return;
       e.preventDefault();
@@ -1375,7 +1379,7 @@ function sAgregarItem(it, contId){
   row.innerHTML = `
     <div class="ac-wrap"><input type="text" class="si-insumo" placeholder="Insumo…" autocomplete="off"></div>
     <input type="text" class="si-cant" inputmode="numeric" placeholder="0">
-    ${esCompra ? '<input type="text" class="si-sc" inputmode="numeric" placeholder="0" title="Unidades sin cargo"><input type="date" class="si-vence" title="Vencimiento (opcional)">' : ''}
+    ${esCompra ? '<input type="text" class="si-sc" inputmode="numeric" placeholder="0" title="Unidades sin cargo"><input type="text" class="si-vence" inputmode="numeric" maxlength="7" placeholder="mm/aa" autocomplete="off" title="Vencimiento: mes y año (opcional)">' : ''}
     <input type="text" class="si-vu" inputmode="numeric" placeholder="$0">
     <div class="s-sub">$0</div>
     <button type="button" class="btn-quitar" title="Quitar">✕</button>`;
@@ -1386,8 +1390,13 @@ function sAgregarItem(it, contId){
     inIns.value = it.insumo||'';
     inCant.value = it.cant ? Number(it.cant).toLocaleString('es-AR') : '';
     inVu.value = it.valorUnit ? Number(it.valorUnit).toLocaleString('es-AR') : '';
-    if(esCompra && it.vence) row.querySelector('.si-vence').value = it.vence;
+    if(esCompra && it.vence) row.querySelector('.si-vence').value = fechaVto(it.vence);
     if(esCompra && it.sinCargo) row.querySelector('.si-sc').value = Number(it.sinCargo).toLocaleString('es-AR');
+  }
+  const inVe = row.querySelector('.si-vence');
+  if(inVe){
+    formatoVto(inVe);
+    inVe.addEventListener('blur', ()=>{ const v = leerVto(inVe.value); if(v===null){ inVe.value = ''; ummAviso(VTO_MAL); } else inVe.value = fechaVto(v); });
   }
   attachAutocomplete(inIns, insumosConocidos, (nombre)=>{
     const p = precioStock(nombre);
@@ -1411,7 +1420,7 @@ function sLeerItems(contId){
     const valorUnit = parseMonto(r.querySelector('.si-vu').value);
     const it = { insumo: mayus(r.querySelector('.si-insumo').value.trim()), cant, valorUnit, subtotal: cant*valorUnit };
     const ve = r.querySelector('.si-vence');
-    if(ve) it.vence = ve.value || '';
+    if(ve) it.vence = leerVto(ve.value) || '';
     const sc = r.querySelector('.si-sc');
     if(sc) it.sinCargo = parseMonto(sc.value);
     return it;
