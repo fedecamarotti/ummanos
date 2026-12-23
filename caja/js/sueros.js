@@ -184,6 +184,7 @@ function suscribirSueros(){
   }, ()=>{});
   const unsubCont = esFede() ? db.collection('sueros').doc('_conteo').onSnapshot(d=>{
     suerosConteo = (d.exists && d.data().lista) || {};
+    suerosConteo2 = (d.exists && d.data().lista2) || {};
     if(sTabActual==='stock' && !document.activeElement.classList.contains('s-cont')) renderSueros();
   }, ()=>{}) : ()=>{};
   const unsubCrit = db.collection('sueros').doc('_criticos').onSnapshot(d=>{
@@ -607,6 +608,8 @@ function renderStock(){
     : `Stock al ${ultimoDia}/${m}/${y}`)
     + (previo ? ' <span class="s-stock-aviso">Stock contabilizado a partir del 1/10/2026</span>' : '');
   const q = document.getElementById('sfInsumoStock').value;
+  const act = document.activeElement;
+  const foco = act && act.classList.contains('s-cont') ? {k: act.dataset.k, lugar: act.dataset.lugar, v: act.value, todo: act.value!=='' && act.selectionStart===0 && act.selectionEnd===act.value.length} : null;
   const todos = (previo ? insumosStock() : calcularStock(sMesFin())).filter(i=> !deBaja(i) || sMesFin() <= KIT_VIAS_NUEVO_DESDE);
   const btnOrd = document.getElementById('sBtnOrdenar');
   btnOrd.textContent = sOrdenando ? '✓ Listo' : '↕ Ordenar';
@@ -617,7 +620,7 @@ function renderStock(){
   // Columnas (la de "Faltan" solo con Calcular compra)
   const verCont = esFede();
   document.getElementById('sThCont').classList.toggle('col-hidden', !verCont);
-  document.getElementById('sStockCols').innerHTML = `<col><col style="width:130px"><col style="width:116px"><col style="width:124px"><col style="width:80px"><col style="width:84px">${verCont ? '<col style="width:104px">' : ''}${sCalcCompra ? '<col style="width:90px">' : ''}${suerosLimitado() ? '' : '<col style="width:56px">'}`;   // sin la columna de editar en el portal (Gabriela): no queda una columna en blanco
+  document.getElementById('sStockCols').innerHTML = `<col><col style="width:130px"><col style="width:116px"><col style="width:124px"><col style="width:80px"><col style="width:84px">${verCont ? '<col style="width:128px">' : ''}${sCalcCompra ? '<col style="width:90px">' : ''}${suerosLimitado() ? '' : '<col style="width:56px">'}`;   // sin la columna de editar en el portal (Gabriela): no queda una columna en blanco
   document.getElementById('sThFaltan').classList.toggle('col-hidden', !sCalcCompra);
   // Filtro por proveedor: los insumos que alguna vez se le compraron (el kit, si le compraste algún componente)
   const selProv = document.getElementById('sStockProv');
@@ -669,10 +672,10 @@ function renderStock(){
   // Conteo manual (solo Fede): al lado muestra ✓ si coincide con el stock o ✗ si no
   const celdaCont = i=>{
     if(!esFede()) return '';
-    const v = suerosConteo[i.insumo];
-    const hay = v!=null && v!=='';
-    const marca = !hay ? '' : (Number(v)===i.cant ? '<span class="s-cont-ok" title="Coincide">✓</span>' : `<span class="s-cont-mal" title="No coincide: el stock es ${i.cant.toLocaleString('es-AR')}">✗</span>`);
-    return `<td class="s-cont-td"><input class="s-cont" data-k="${escAttr(i.insumo)}" inputmode="numeric" value="${hay ? v : ''}" placeholder="—">${marca || '<span class="s-cont-esp"></span>'}</td>`;
+    // Dos lugares: se cuenta primero en uno (izquierda) y después en el otro (derecha); la suma se compara con el stock
+    const a = suerosConteo[i.insumo], b = suerosConteo2[i.insumo];
+    const caja = (n, v)=> `<input class="s-cont" data-k="${escAttr(i.insumo)}" data-lugar="${n}" inputmode="numeric" value="${v!=null ? v : ''}" placeholder="—" title="${n===1 ? 'Primer lugar' : 'Segundo lugar'}">`;
+    return `<td class="s-cont-td" data-cant="${i.cant}">${caja(1, a)}${caja(2, b)}${marcaConteo(i.insumo, i.cant)}</td>`;
   };
   const faltanDe = i=>{
     const min = (suerosCriticos[i.insumo]||{}).min;   // Calcular compra: cuánto falta para llegar al mínimo crítico
@@ -722,16 +725,18 @@ function renderStock(){
   body.querySelectorAll('.s-cont').forEach(inp=>{
     inp.addEventListener('input', ()=> inp.value = inp.value.replace(/[^\d-]/g,''));
     inp.addEventListener('keydown', e=>{
-      if(e.key==='Enter'){   // Enter pasa al siguiente para contar rápido
+      if(e.key==='Enter'){   // Enter baja al siguiente de la misma columna, para contar rápido
         e.preventDefault();
-        const todos = [...body.querySelectorAll('.s-cont')], j = todos.indexOf(inp);
-        sContSiguiente = todos[j+1] ? todos[j+1].dataset.k : null;
-        inp.blur();
+        const col = [...body.querySelectorAll(`.s-cont[data-lugar="${inp.dataset.lugar}"]`)], sig = col[col.indexOf(inp)+1];
+        if(sig){ sig.focus(); sig.select(); } else inp.blur();
       }
     });
-    inp.addEventListener('blur', ()=> guardarConteo(inp.dataset.k, inp.value));
+    inp.addEventListener('blur', ()=> guardarConteo(inp));
   });
-  if(sContSiguiente){ const sig = body.querySelector(`.s-cont[data-k="${CSS.escape(sContSiguiente)}"]`); sContSiguiente = null; if(sig){ sig.focus(); sig.select(); } }
+  if(foco){   // si entró un cambio de otro mientras Fede cuenta, sigue en el mismo cuadrito y con lo que venía escribiendo
+    const c = body.querySelector(`.s-cont[data-k="${CSS.escape(foco.k)}"][data-lugar="${foco.lugar}"]`);
+    if(c){ c.value = foco.v; c.focus(); if(foco.todo) c.select(); }
+  }
   const sinKit = lista.filter(i=> !i.kit);
   const totVal = sinKit.reduce((a,i)=> a+i.total, 0);
   const totCant = sinKit.reduce((a,i)=> a+i.cant, 0);
@@ -751,28 +756,38 @@ function renderStock(){
     </tr>`;
   const bl = document.getElementById('sContLimpiar');
   if(bl) bl.onclick = async ()=>{
-    if(!Object.keys(suerosConteo).length) return;
+    if(!Object.keys(suerosConteo).length && !Object.keys(suerosConteo2).length) return;
     if(!await ummConfirm('¿Limpiar toda la columna Cont?')) return;
-    suerosConteo = {}; renderStock();
-    try{ await db.collection('sueros').doc('_conteo').set({lista: {}}); }catch(e){ alert('No se pudo limpiar: ' + e.message); }
+    suerosConteo = {}; suerosConteo2 = {}; renderStock();
+    try{ await db.collection('sueros').doc('_conteo').set({lista: {}, lista2: {}}); }catch(e){ alert('No se pudo limpiar: ' + e.message); }
   };
   document.getElementById('sCalcInfo').classList.toggle('col-hidden', !sCalcCompra);
   document.getElementById('sCalcInfo').innerHTML = sCalcCompra
     ? `Para llegar al mín. crítico faltan <b>${totFaltan.toLocaleString('es-AR')}</b> unidades · costo estimado (al último precio de compra): <b>${fmtPesos(costoCompra)}</b>` : '';
 }
-let suerosConteo = {};       // sueros/_conteo → { "INSUMO": n } (conteo manual de Fede)
-let sContSiguiente = null;
-async function guardarConteo(insumo, valor){
+let suerosConteo = {};       // sueros/_conteo → { "INSUMO": n } (conteo manual de Fede, primer lugar)
+let suerosConteo2 = {};      // sueros/_conteo.lista2 → lo mismo, segundo lugar
+// ✓ si lo contado en los dos lugares da el stock; −n mientras falta contar el segundo lugar; ✗ si no coincide
+function marcaConteo(insumo, cant){
+  const a = suerosConteo[insumo], b = suerosConteo2[insumo];
+  if(a==null && b==null) return '<span class="s-cont-esp"></span>';
+  const suma = (Number(a)||0) + (Number(b)||0), dif = suma - cant, f = n=> n.toLocaleString('es-AR');
+  if(dif===0) return `<span class="s-cont-ok" title="Coincide: ${f(suma)}">✓</span>`;
+  if(b==null && dif<0) return `<span class="s-cont-falta" title="Para llegar al stock faltan ${f(-dif)}">${f(dif)}</span>`;
+  return `<span class="s-cont-mal" title="No coincide: contaste ${f(suma)} y el stock es ${f(cant)}">✗</span>`;
+}
+async function guardarConteo(inp){
   if(!esFede()) return;
-  const v = valor==='' || valor==='-' ? null : Number(valor);
-  const actual = suerosConteo[insumo];
-  if((actual==null) && v==null){ if(sContSiguiente) renderStock(); return; }
-  if(actual===v){ if(sContSiguiente) renderStock(); return; }
-  const nuevo = {...suerosConteo};
+  const insumo = inp.dataset.k, es2 = inp.dataset.lugar==='2', lista = es2 ? suerosConteo2 : suerosConteo;
+  const v = inp.value==='' || inp.value==='-' ? null : Number(inp.value);
+  if((lista[insumo]==null ? null : lista[insumo]) === v) return;
+  const nuevo = {...lista};
   if(v==null) delete nuevo[insumo]; else nuevo[insumo] = v;
-  suerosConteo = nuevo;
-  renderStock();
-  try{ await db.collection('sueros').doc('_conteo').set({lista: nuevo}); }
+  if(es2) suerosConteo2 = nuevo; else suerosConteo = nuevo;
+  // Solo se actualiza la marca de esa fila: no se redibuja la tabla para no perder el cuadrito en el que se está
+  const td = inp.closest('td');
+  if(td){ td.querySelector('span').outerHTML = marcaConteo(insumo, Number(td.dataset.cant)); }
+  try{ await db.collection('sueros').doc('_conteo').set({lista: suerosConteo, lista2: suerosConteo2}); }
   catch(e){ alert("No se pudo guardar el conteo: " + e.message); }
 }
 async function guardarProvInsumo(insumo, valor){

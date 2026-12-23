@@ -2887,3 +2887,33 @@ body.tipo-v2 .agt-log{text-transform:uppercase;}
   font-size:8.5px;line-height:1.25;font-weight:600;text-transform:uppercase;letter-spacing:.02em;}
 .est-c.off .est-cl{opacity:.8;}
 .est-cl{color:color-mix(in srgb, var(--k, #8d8570) 82%, #2d2a24);}
+/* Sueros (23/12/2026, pedido de Fede): todos los botones como palabras subrayadas y la letra en los tamaños del resto (11 / 10,5 / 9,5) */
+#vistaSueros :is(.s-cfg-btn, .s-cont-limpiar){
+  background:none !important;border:none !important;box-shadow:none !important;border-radius:0;padding:2px 0 !important;min-height:0;height:auto;
+  font-size:11px !important;font-weight:600;text-decoration:underline;text-underline-offset:3px;color:var(--text,#3a3226);}
+#vistaSueros :is(.s-cfg-btn, .s-cont-limpiar):hover{color:var(--accent-dk);}
+#vistaSueros .s-cfg-btn svg{width:13px;height:13px;}
+#vistaSueros .s-cfg-btn.btn-primary{color:var(--accent-dk) !important;font-weight:700;}
+#vistaSueros .s-cfg-btn.venc-alerta{color:#9a5b00 !important;}
+#vistaSueros .s-cont-limpiar{font-size:10.5px !important;}
+#vistaSueros .sueros-bar > div:last-child, #vistaSueros .s-caption-row > div{gap:16px !important;}
+#sBtnStockIni, #sBtnCalcCompra{display:none !important;}   /* las compras se calculan con Claude; el stock inicial ya quedó cargado */
+#vistaSueros .s-caption{font-size:11px;}
+#vistaSueros .s-stock-prov, #vistaSueros .inf-bar select, #vistaSueros .inf-bar input{font-size:11px;padding:5px 9px;}
+#vistaSueros .s-res-rango{gap:14px;}
+#vistaSueros .s-res-rango label{font-size:9.5px;}
+#vistaSueros tfoot td{font-size:10.5px !important;}
+#vistaSueros :is(.s-prov, .s-crit, .s-cont){font-size:10.5px !important;}
+#vistaSueros .s-resumen h3{font-size:12px;}
+#vistaSueros .s-resumen .sub{font-size:10.5px;}
+#vistaSueros .s-kpi .lbl{font-size:9.5px;}
+#vistaSueros .s-kpi .val{font-size:15px;}
+#vistaSueros .s-kpis-sec .s-kpi .val{font-size:12px;}
+#vistaSueros .inf-tabla, #vistaSueros .inf-tabla td{font-size:10.5px;}
+#vistaSueros .inf-tabla th{font-size:9.5px;}
+#overlayPPacientes .hc-item{font-size:11px;} #overlayPPacientes .hc-item .cant{font-size:10.5px;} #overlayPPacientes .hc-item .ult{font-size:9.5px;}
+/* Conteo de Fede: dos cuadritos (un lugar y el otro) */
+.tabla-stock input.s-cont{width:40px;padding:4px 3px;border-radius:6px;}
+.tabla-stock input.s-cont + input.s-cont{margin-left:4px;}
+.s-cont-ok,.s-cont-mal,.s-cont-esp,.s-cont-falta{width:22px;margin-left:3px;}
+.s-cont-falta{display:inline-block;font-size:9.5px;font-weight:600;color:var(--muted);text-align:center;}
