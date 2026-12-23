@@ -992,10 +992,10 @@ async function pdfLiquidacion(liq){
   /* hoja 1 */
   let y = cabecera();
   const bloque = (titulo, items, lblTot)=>{
+    if(!items.length) return 0;   // bloque vacío: no sale ni el título
     y = etiqueta(titulo, y);
     const imps = items.map(it=> lqItemImporte(liq, it));
     const conCant = items.some(it=> lqCantTxt(it) || Number(it.val) > 0);
-    if(!items.length) return 0;   // bloque vacío: no se muestra
     if(conCant) y = tabla(y, ['Concepto','Cant.','Valor','Importe'], items.map((it,i)=> [it.c, lqCantTxt(it), Number(it.val) > 0 ? lq$(it.val) : '', lq$(imps[i])]), {0:{cellWidth:'auto'}, 1:{halign:'center', cellWidth:78}, 2:{halign:'right', cellWidth:70}, 3:{halign:'right', cellWidth:82}});
     else y = tabla(y, ['Concepto','Importe'], items.map((it,i)=> [it.c, lq$(imps[i])]), {0:{cellWidth:'auto'}, 1:{halign:'right', cellWidth:82}});
     y += 16;
