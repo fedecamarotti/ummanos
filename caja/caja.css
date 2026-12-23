@@ -2917,3 +2917,14 @@ body.tipo-v2 .agt-log{text-transform:uppercase;}
 .tabla-stock input.s-cont + input.s-cont{margin-left:4px;}
 .s-cont-ok,.s-cont-mal,.s-cont-esp,.s-cont-falta{width:22px;margin-left:3px;}
 .s-cont-falta{display:inline-block;font-size:9.5px;font-weight:600;color:var(--muted);text-align:center;}
+/* Vencimientos en Sueros › Stock (1ª y 2ª tanda) y bolita roja */
+.tabla-stock td.s-vto-td{white-space:nowrap;}
+.tabla-stock input.s-vto{width:58px;padding:4px 2px;text-align:center;border:1px solid var(--border);border-radius:6px;background:#fff;font:inherit;font-size:10.5px;}
+.tabla-stock input.s-vto + input.s-vto{margin-left:4px;}
+.tabla-stock input.s-vto:focus{outline:none;border-color:var(--accent);background:#fffcf5;}
+.tabla-stock .s-vto.pronto, .tabla-stock .s-vto-txt.pronto{color:#c62828;font-weight:700;border-color:#e8a9a2;}
+.s-th-vto{line-height:1.15;} .s-th-vto span{display:flex;justify-content:center;gap:4px;margin-top:1px;}
+.s-th-vto i{width:58px;font-style:normal;font-weight:500;font-size:8px;letter-spacing:0;}
+.s-tab.s-punto-venc{position:relative;}
+.s-tab.s-punto-venc::before{content:'';position:absolute;top:1px;right:-5px;width:7px;height:7px;border-radius:50%;background:#e53935;box-shadow:0 0 0 1.5px #fffcf5;}
+@media (max-width:700px){ .s-tab.s-punto-venc::before{right:0;} #sPanelStock .tabla-stock{min-width:910px;} }

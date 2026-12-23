@@ -623,6 +623,7 @@ function aplicarRolUI(){
   const tabs = document.getElementById('fedeTabs');
   const verTab = {agenda:esFedeOPedro() || conAgenda() || esRecepAgenda(), movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFedeOPedro(), informes:esAdmin && !esFedeOPedro(), conta:puedeVerVictoria() && !esVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
   tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !verTab[b.dataset.ir]));
+  if(esAdminSueros()) setTimeout(()=>{ if(currentUser) suscribirSueros(); }, 1500);   // para la bolita roja de vencimientos sin tener que abrir Sueros
   tabs.querySelectorAll('.vic-top').forEach(b=> b.classList.toggle('col-hidden', !esVictoria()));   // Victoria: Agenda · Ped. secretaría · Cobros · Ummanos en la misma línea
   tabs.classList.toggle('una-sola', Object.values(verTab).filter(Boolean).length===1 && !esVictoria());
   tabs.classList.remove('col-hidden');

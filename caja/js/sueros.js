@@ -162,7 +162,9 @@ function suscribirSueros(){
     const ms = ts => ts && ts.toMillis ? ts.toMillis() : Date.now();
     sueros = snap.docs.filter(d=> d.id!=='_config').map(d=> ({id:d.id, ...d.data()}))
       .sort((a,b)=> a.fechaISO===b.fechaISO ? ms(a.creadoEn)-ms(b.creadoEn) : (a.fechaISO<b.fechaISO?-1:1));
-    renderSueros(); renderPortalSueros();
+    puntosVencimiento();
+    if(vistaActual==='sueros' || !esAdminSueros()) renderSueros();
+    renderPortalSueros();
   }, err=>{
     document.getElementById('sTbody').innerHTML = `<tr><td colspan="9" style="padding:20px;text-align:left;color:#a13a3a;">
       No se pudieron cargar los movimientos de sueros: ${err.message}</td></tr>`;
@@ -185,13 +187,18 @@ function suscribirSueros(){
   const unsubCont = esFede() ? db.collection('sueros').doc('_conteo').onSnapshot(d=>{
     suerosConteo = (d.exists && d.data().lista) || {};
     suerosConteo2 = (d.exists && d.data().lista2) || {};
-    if(sTabActual==='stock' && !document.activeElement.classList.contains('s-cont')) renderSueros();
+    if(sTabActual==='stock') renderSueros();
   }, ()=>{}) : ()=>{};
+  const unsubVto = db.collection('sueros').doc('_vencimientos').onSnapshot(d=>{
+    suerosVto = (d.exists && d.data().lista) || {};
+    puntosVencimiento();
+    if(sTabActual==='stock' && (vistaActual==='sueros' || !esAdminSueros())) renderSueros();
+  }, ()=>{});
   const unsubCrit = db.collection('sueros').doc('_criticos').onSnapshot(d=>{
     suerosCriticos = (d.exists && d.data().lista) || {};
     if(sTabActual==='stock') renderSueros();
   }, ()=>{});
-  unsubSueros = ()=>{ unsubMovs(); unsubCfg(); unsubEx(); unsubOrden(); unsubCrit(); unsubIni(); unsubCont(); };
+  unsubSueros = ()=>{ unsubMovs(); unsubCfg(); unsubEx(); unsubOrden(); unsubCrit(); unsubVto(); unsubIni(); unsubCont(); };
 }
 
 /* ---- Mes y pestañas ---- */
@@ -227,7 +234,8 @@ function renderSueros(){
   const bVenc = document.getElementById('sBtnVenc');
   bVenc.classList.toggle('col-hidden', !vv.length);
   bVenc.innerHTML = ico('alerta') + ' ' + (vv.some(v=> v.dias<0) ? `Vencidos / por vencer (${vv.length})` : `Por vencer (${vv.length})`);
-  bVenc.title = vv.map(v=> `${v.insumo}: ${v.cant} u. ${v.dias<0 ? 'vencido el' : 'vence el'} ${fechaLarga(v.vence)}`).join('\n');
+  bVenc.title = vencTxt(vv);
+  puntosVencimiento();
   if(sTabActual==='movs') renderSuerosTabla();
   if(sTabActual==='stock') renderStock();
   if(sTabActual==='resumen') renderResumenSueros();
@@ -508,7 +516,7 @@ function simularLotes(hastaISO, opts){
         if(!it.insumo) return;
         const vu = Number(it.valorUnit)||0, n = Number(it.cant)||0, sc = Number(it.sinCargo)||0;
         const s = get(it.insumo); if(vu) s.ultimo = vu;
-        agregarLote(it.insumo, n + sc, vu, {fechaISO:m.fechaISO, compraId:m.id, proveedor:m.tercero||'', vence:it.vence||'', cantOriginal:n + sc, sinCargo:sc, inversion:n*vu*factor, esCompra:true});
+        agregarLote(it.insumo, n + sc, vu, {fechaISO:m.fechaISO, compraId:m.id, proveedor:m.tercero||'', vence:it.vence||'', creadoMs:m.creadoEn && m.creadoEn.toMillis ? m.creadoEn.toMillis() : m.creadoEn===null ? Date.now() : 0, cantOriginal:n + sc, sinCargo:sc, inversion:n*vu*factor, esCompra:true});
       });
     } else if(m.tipo==='ajuste'){
       (m.items||[]).forEach(it=>{
@@ -568,21 +576,70 @@ function calcularStock(hastaISO){
   }
   return ordenarPorInsumo(Object.values(filas));
 }
-// Vencimientos: unidades que quedan de lotes que vencen dentro de 30 días (o ya vencidos)
+/* ---- Vencimientos: dos fechas por insumo (1ª y 2ª tanda) ----
+   Las maneja Fede en Stock (sueros/_vencimientos → lista: { "INSUMO": {v1, v2, en} }).
+   Mientras no las toque, salen de las compras de lo que queda en stock; una compra posterior con vencimiento
+   completa sola la tanda que esté vacía. */
+let suerosVto = {};
+function limiteVencimiento(){
+  const lim = new Date(hoyISO() + 'T12:00:00'); lim.setDate(lim.getDate()+30);
+  return lim.getFullYear()+'-'+String(lim.getMonth()+1).padStart(2,'0')+'-'+String(lim.getDate()).padStart(2,'0');
+}
+function tandasVto(insumo, lotes){
+  const man = suerosVto[insumo], t = man ? [man.v1||'', man.v2||''] : ['',''], desde = man ? (man.en||0) : 0;
+  const nuevas = [...new Set((lotes||[]).filter(l=> l.cant > 0 && l.vence && (!man || (l.creadoMs||0) > desde)).map(l=> l.vence))].sort();
+  nuevas.forEach(v=>{ if(t.includes(v)) return; const lugar = t.indexOf(''); if(lugar>=0) t[lugar] = v; });
+  return t;
+}
+// Lo que hay en stock y vence dentro de 30 días (o ya venció)
 function vencimientosProximos(){
-  const hoy = hoyISO();
-  const lim = new Date(hoy + 'T12:00:00'); lim.setDate(lim.getDate()+30);
-  const limISO = lim.getFullYear()+'-'+String(lim.getMonth()+1).padStart(2,'0')+'-'+String(lim.getDate()).padStart(2,'0');
-  const out = [];
+  const hoy = hoyISO(), limISO = limiteVencimiento(), out = [];
   Object.entries(simularLotes('9999-12-31').inv).forEach(([k, s])=>{
-    s.lotes.forEach(l=>{
-      if(l.vence && l.cant > 0 && l.vence <= limISO){
-        const dias = Math.round((new Date(l.vence+'T12:00:00') - new Date(hoy+'T12:00:00'))/86400000);
-        out.push({insumo:k, vence:l.vence, cant:l.cant, dias});
-      }
+    if(!(s.lotes.reduce((a,l)=> a+l.cant, 0) - s.deficit > 0)) return;
+    tandasVto(k, s.lotes).forEach(v=>{
+      if(!v || v > limISO) return;
+      out.push({insumo:k, vence:v, dias:Math.round((new Date(v+'T12:00:00') - new Date(hoy+'T12:00:00'))/86400000)});
     });
   });
   return out.sort((a,b)=> a.vence < b.vence ? -1 : 1);
+}
+const vencTxt = vv=> vv.map(v=> `${v.insumo}: ${v.dias<0 ? 'venció el' : 'vence el'} ${fechaLarga(v.vence)}`).join('\n');
+// Bolita roja en Sueros y en Sueros › Stock
+function puntosVencimiento(){
+  const vv = esAdminSueros() ? vencimientosProximos() : [];
+  document.querySelectorAll('#fedeTabs [data-ir="sueros"], #vistaSueros .s-tab[data-tab="stock"]').forEach(b=>{
+    b.classList.toggle('s-punto-venc', !!vv.length);
+    b.title = vencTxt(vv);
+  });
+}
+const fechaVto = iso=> iso ? iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(2,4) : '';
+// "21/07/27", "21/7/2027" o "07/27" (mes y año: último día de ese mes) → ISO; '' si está vacío; null si no es una fecha
+function leerVto(txt){
+  const p = String(txt||'').split(/\D+/).filter(Boolean).map(Number);
+  if(!p.length) return '';
+  const anio = a=> a < 100 ? 2000 + a : a, dos = n=> String(n).padStart(2,'0');
+  let d, m, a;
+  if(p.length===2){ [m, a] = p; a = anio(a); if(m<1 || m>12) return null; d = new Date(a, m, 0).getDate(); }
+  else if(p.length===3){ [d, m, a] = p; a = anio(a); }
+  else return null;
+  const f = new Date(a, m-1, d);
+  if(a<2020 || a>2099 || f.getFullYear()!==a || f.getMonth()!==m-1 || f.getDate()!==d) return null;
+  return `${a}-${dos(m)}-${dos(d)}`;
+}
+async function guardarVto(inp){
+  if(!esAdminSueros()) return;
+  const k = inp.dataset.k, n = Number(inp.dataset.t) - 1, st = simularLotes('9999-12-31').inv[k];
+  const t = tandasVto(k, st ? st.lotes : []), iso = leerVto(inp.value);
+  if(iso===null){ inp.value = fechaVto(t[n]); ummAviso('Esa fecha no es válida. Va día, mes y año: 21/07/27 (o solo mes y año: 07/27).'); return; }
+  inp.value = fechaVto(iso);
+  if(iso===t[n]) return;
+  t[n] = iso;
+  const antes = suerosVto;
+  suerosVto = {...suerosVto, [k]: {v1:t[0], v2:t[1], en:Date.now()}};
+  inp.classList.toggle('pronto', !!iso && iso <= limiteVencimiento());
+  puntosVencimiento();
+  try{ await db.collection('sueros').doc('_vencimientos').set({lista: suerosVto}); }
+  catch(e){ suerosVto = antes; puntosVencimiento(); renderStock(); alert('No se pudo guardar el vencimiento: ' + e.message); }
 }
 
 // Orden personalizado (Stock → Ordenar); los que no están en la lista van al final, alfabéticos
@@ -609,7 +666,9 @@ function renderStock(){
     + (previo ? ' <span class="s-stock-aviso">Stock contabilizado a partir del 1/10/2026</span>' : '');
   const q = document.getElementById('sfInsumoStock').value;
   const act = document.activeElement;
-  const foco = act && act.classList.contains('s-cont') ? {k: act.dataset.k, lugar: act.dataset.lugar, v: act.value, todo: act.value!=='' && act.selectionStart===0 && act.selectionEnd===act.value.length} : null;
+  const foco = act && (act.classList.contains('s-cont') || act.classList.contains('s-vto'))
+    ? {sel: act.classList.contains('s-vto') ? `.s-vto[data-k="${CSS.escape(act.dataset.k)}"][data-t="${act.dataset.t}"]` : `.s-cont[data-k="${CSS.escape(act.dataset.k)}"][data-lugar="${act.dataset.lugar}"]`,
+       v: act.value, todo: act.value!=='' && act.selectionStart===0 && act.selectionEnd===act.value.length} : null;
   const todos = (previo ? insumosStock() : calcularStock(sMesFin())).filter(i=> !deBaja(i) || sMesFin() <= KIT_VIAS_NUEVO_DESDE);
   const btnOrd = document.getElementById('sBtnOrdenar');
   btnOrd.textContent = sOrdenando ? '✓ Listo' : '↕ Ordenar';
@@ -620,7 +679,7 @@ function renderStock(){
   // Columnas (la de "Faltan" solo con Calcular compra)
   const verCont = esFede();
   document.getElementById('sThCont').classList.toggle('col-hidden', !verCont);
-  document.getElementById('sStockCols').innerHTML = `<col><col style="width:130px"><col style="width:116px"><col style="width:124px"><col style="width:80px"><col style="width:84px">${verCont ? '<col style="width:128px">' : ''}${sCalcCompra ? '<col style="width:90px">' : ''}${suerosLimitado() ? '' : '<col style="width:56px">'}`;   // sin la columna de editar en el portal (Gabriela): no queda una columna en blanco
+  document.getElementById('sStockCols').innerHTML = `<col><col style="width:112px"><col style="width:104px"><col style="width:104px"><col style="width:70px"><col style="width:84px"><col style="width:142px">${verCont ? '<col style="width:128px">' : ''}${sCalcCompra ? '<col style="width:90px">' : ''}${suerosLimitado() ? '' : '<col style="width:56px">'}`;   // sin la columna de editar en el portal (Gabriela): no queda una columna en blanco
   document.getElementById('sThFaltan').classList.toggle('col-hidden', !sCalcCompra);
   // Filtro por proveedor: los insumos que alguna vez se le compraron (el kit, si le compraste algún componente)
   const selProv = document.getElementById('sStockProv');
@@ -637,7 +696,7 @@ function renderStock(){
   const lista = todos.filter(i=> (!q || contiene(i.insumo, q)) && (!delProv || delProv.has(i.insumo)));
   const body = document.getElementById('sStockBody');
   const foot = document.getElementById('sStockFoot');
-  const nCols = 7 + (sCalcCompra ? 1 : 0) + (esFede() ? 1 : 0);   // insumo, proveedor, valor, total, stock, mín., lápiz (+ cont, comprar)
+  const nCols = 8 + (sCalcCompra ? 1 : 0) + (esFede() ? 1 : 0);   // insumo, proveedor, valor, total, stock, mín., vence, lápiz (+ cont, comprar)
   const guion = '<span class="pend">—</span>';
   if(!lista.length){
     body.innerHTML = `<tr><td colspan="${nCols}" class="empty-state">${todos.length ? 'No hay insumos con ese nombre.' : 'Todavía no hay insumos. Cargá una compra (egreso) para empezar el stock.'}</td></tr>`;
@@ -655,8 +714,7 @@ function renderStock(){
     foot.innerHTML = '';
     return;
   }
-  const venc = {};
-  vencimientosProximos().forEach(v=> (venc[v.insumo] = venc[v.insumo] || []).push(v));
+  const limVto = limiteVencimiento();
   const puedeEditar = esAdminSueros();
   // Proveedor de cada insumo (para recordarlo); se guarda en sueros/_criticos junto al mínimo crítico
   const celdaProv = i=>{
@@ -668,6 +726,12 @@ function renderStock(){
     const v = (suerosCriticos[i.insumo]||{})[campo];
     if(puedeEditar) return `<td><input class="s-crit" data-k="${escAttr(i.insumo)}" data-campo="${campo}" inputmode="numeric" value="${v!=null && v!=='' ? v : ''}" placeholder="—"></td>`;
     return `<td>${v!=null && v!=='' ? Number(v).toLocaleString('es-AR') : guion}</td>`;
+  };
+  // Vencimiento: 1ª y 2ª tanda
+  const celdaVto = i=>{
+    const t = tandasVto(i.insumo, i.lotes);
+    if(!puedeEditar) return `<td class="s-vto-td">${t.filter(Boolean).map(v=> `<span class="s-vto-txt${v<=limVto && i.cant>0 ? ' pronto' : ''}">${fechaVto(v)}</span>`).join(' · ') || guion}</td>`;
+    return `<td class="s-vto-td">${t.map((v, n)=> `<input class="s-vto${v && v<=limVto && i.cant>0 ? ' pronto' : ''}" data-k="${escAttr(i.insumo)}" data-t="${n+1}" inputmode="numeric" maxlength="10" value="${fechaVto(v)}" placeholder="—" autocomplete="off" title="${n+1}ª tanda">`).join('')}</td>`;
   };
   // Conteo manual (solo Fede): al lado muestra ✓ si coincide con el stock o ✗ si no
   const celdaCont = i=>{
@@ -691,21 +755,20 @@ function renderStock(){
       <td class="left" title="Suma de ${componentesVias().join(', ')}, redondeada para arriba a $1.000">${i.insumo}</td>
       <td></td>
       <td>${i.valorUnit ? fmtPesos(i.valorUnit) : guion}</td>
-      <td>${guion}</td><td>${guion}</td><td>${guion}</td>${esFede() ? `<td>${guion}</td>` : ''}${sCalcCompra ? `<td>${guion}</td>` : ''}
+      <td>${guion}</td><td>${guion}</td><td>${guion}</td><td>${guion}</td>${esFede() ? `<td>${guion}</td>` : ''}${sCalcCompra ? `<td>${guion}</td>` : ''}
       <td class="editcol">${ordCell(i) || '<button class="editbtn" style="visibility:hidden" tabindex="-1">&#9998;</button>'}</td>
     </tr>`;
     const min = (suerosCriticos[i.insumo]||{}).min;
     const critico = min!=null && min!=='' && i.cant <= Number(min);
-    const chips = (venc[i.insumo]||[]).map(v=> `<span class="venc-chip ${v.dias<0?'vencido':''}" title="${v.cant} u. de ese lote">${v.dias<0 ? 'Vencido' : 'Vence'} ${fechaLarga(v.vence)}</span>`).join('');
     const f = sCalcCompra ? faltanDe(i) : null;
     return `
     <tr class="${critico ? 's-critico' : ''}">
-      ${esFede() ? `<td class="left k-link" data-k="${escAttr(i.insumo)}" title="Ver movimientos desde el 1/10">${i.insumo}${chips}</td>` : `<td class="left">${i.insumo}${chips}</td>`}
+      ${esFede() ? `<td class="left k-link" data-k="${escAttr(i.insumo)}" title="Ver movimientos desde el 1/10">${i.insumo}</td>` : `<td class="left">${i.insumo}</td>`}
       ${celdaProv(i)}
       <td>${i.valorUnit ? fmtPesos(i.valorUnit) : guion}</td>
       <td class="${i.total<0?'neg':''}">${fmtPesos(i.total)}</td>
       <td class="${i.cant<0?'neg':''}" style="font-weight:700;">${i.cant.toLocaleString('es-AR')}</td>
-      ${celdaCrit(i,'min')}${celdaCont(i)}
+      ${celdaCrit(i,'min')}${celdaVto(i)}${celdaCont(i)}
       ${sCalcCompra ? `<td class="s-faltan">${f==null ? guion : (f>0 ? `<b>Faltan ${f.toLocaleString('es-AR')}</b>` : '<span class="ok">0</span>')}</td>` : ''}
       <td class="editcol">${ordCell(i) || `<button class="editbtn" title="Editar insumo" data-insumo="${escAttr(i.insumo)}">&#9998;</button>`}</td>
     </tr>`;
@@ -722,6 +785,21 @@ function renderStock(){
     inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.blur(); } });
     inp.addEventListener('blur', ()=> guardarCritico(inp.dataset.k, inp.dataset.campo, inp.value));
   });
+  body.querySelectorAll('.s-vto').forEach(inp=>{
+    inp.addEventListener('focus', ()=> inp.select());
+    inp.addEventListener('input', e=>{   // las barras se ponen solas
+      let v = inp.value.replace(/[^\d/]/g,'');
+      if(!/^delete/.test(e.inputType||'') && /^(\d{2}|\d{1,2}\/\d{2})$/.test(v)) v += '/';
+      inp.value = v;
+    });
+    inp.addEventListener('keydown', e=>{
+      if(e.key!=='Enter') return;
+      e.preventDefault();
+      const col = [...body.querySelectorAll(`.s-vto[data-t="${inp.dataset.t}"]`)], sig = col[col.indexOf(inp)+1];
+      if(sig) sig.focus(); else inp.blur();
+    });
+    inp.addEventListener('blur', ()=> guardarVto(inp));
+  });
   body.querySelectorAll('.s-cont').forEach(inp=>{
     inp.addEventListener('input', ()=> inp.value = inp.value.replace(/[^\d-]/g,''));
     inp.addEventListener('keydown', e=>{
@@ -734,7 +812,7 @@ function renderStock(){
     inp.addEventListener('blur', ()=> guardarConteo(inp));
   });
   if(foco){   // si entró un cambio de otro mientras Fede cuenta, sigue en el mismo cuadrito y con lo que venía escribiendo
-    const c = body.querySelector(`.s-cont[data-k="${CSS.escape(foco.k)}"][data-lugar="${foco.lugar}"]`);
+    const c = body.querySelector(foco.sel);
     if(c){ c.value = foco.v; c.focus(); if(foco.todo) c.select(); }
   }
   const sinKit = lista.filter(i=> !i.kit);
@@ -749,6 +827,7 @@ function renderStock(){
       <td></td>
       <td>${fmtPesos(totVal)}</td>
       <td>${totCant.toLocaleString('es-AR')}</td>
+      <td></td>
       <td></td>
       ${esFede() ? '<td><button type="button" class="btn s-cont-limpiar" id="sContLimpiar" title="Borra toda la columna Cont">Limpiar</button></td>' : ''}
       ${sCalcCompra ? `<td title="Costo estimado al último precio: ${fmtPesos(costoCompra)}">${totFaltan.toLocaleString('es-AR')}</td>` : ''}
