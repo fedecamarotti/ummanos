@@ -7,9 +7,9 @@
 if(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)){
   var vp=document.querySelector('meta[name=viewport]'); if(vp) vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0');
 }</script>
-<link rel="manifest" href="/manifest.webmanifest?v=202612231120">
+<link rel="manifest" href="/manifest.webmanifest?v=202612231150">
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612231120">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=202612231150">
 <meta name="theme-color" content="#fffcf5">
 <title>CAJA UMMANA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,7 +44,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-<link rel="stylesheet" href="caja.css?v=202612231120">
+<link rel="stylesheet" href="caja.css?v=202612231150">
 </head>
 <body class="tipo-v2 estilo-sub">
 <div id="ummLoader" aria-hidden="true"><div class="ul-hoja"><div class="ul-capa ul-base"></div><div class="ul-capa"><div class="ul-agua"><svg class="o2" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q12.5 14 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg><svg class="o1" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q12.5 0 25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V14 H0Z"/></svg><i></i></div></div></div></div>
@@ -1843,6 +1843,7 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
       <div class="field"><label>Valor unitario</label><input type="text" id="eiValor" inputmode="numeric"></div>
       <div class="field"><label>Stock actual</label><input type="text" id="eiStock" inputmode="numeric"></div>
     </div>
+    <div class="field"><label>Nota (opcional)</label><input type="text" id="eiNota" placeholder="Por qué se cambia. Ej.: conteo al 23/12" maxlength="160" autocomplete="off"></div>
     <div class="modal-actions">
       <button class="btn" id="cancelInsumo">Cancelar</button>
       <button class="btn btn-primary" id="guardarInsumo">Guardar</button>
@@ -2348,15 +2349,15 @@ body.listo #ummLoader{opacity:0;visibility:hidden;pointer-events:none;}
 
 </div><!-- /#app -->
 
-<script src="js/base.js?v=202612231120"></script>
-<script src="js/caja.js?v=202612231120"></script>
-<script src="js/sueros.js?v=202612231120"></script>
-<script src="js/cremas.js?v=202612231120"></script>
-<script src="js/paneles.js?v=202612231120"></script>
-<script src="js/pedidos.js?v=202612231120"></script>
-<script src="js/liquidaciones.js?v=202612231120"></script>
-<script src="js/agenda.js?v=202612231120"></script>
-<script src="js/estadisticas.js?v=202612231120"></script>
-<script src="js/extras.js?v=202612231120"></script>
+<script src="js/base.js?v=202612231150"></script>
+<script src="js/caja.js?v=202612231150"></script>
+<script src="js/sueros.js?v=202612231150"></script>
+<script src="js/cremas.js?v=202612231150"></script>
+<script src="js/paneles.js?v=202612231150"></script>
+<script src="js/pedidos.js?v=202612231150"></script>
+<script src="js/liquidaciones.js?v=202612231150"></script>
+<script src="js/agenda.js?v=202612231150"></script>
+<script src="js/estadisticas.js?v=202612231150"></script>
+<script src="js/extras.js?v=202612231150"></script>
 </body>
 </html>

@@ -2017,7 +2017,7 @@ function abrirKardex(insumo){
           return;
         }
         saldo += n;
-        filas.push({fecha:m.fechaISO, tipo: m.tipo==='egreso' ? 'Compra' : 'Ajuste (editar insumo)', det: m.tipo==='egreso' ? (m.tercero||'') + (sc ? ` (incluye ${sc} sin cargo)` : '') : (m.detalle||''), entra: n>0?n:0, sale: n<0?-n:0, saldo, id:m.id});
+        filas.push({fecha:m.fechaISO, tipo: m.tipo==='egreso' ? 'Compra' : 'Ajuste', det: m.tipo==='egreso' ? (m.tercero||'') + (sc ? ` (incluye ${sc} sin cargo)` : '') : escHtml(m.notas || m.detalle || ''), entra: n>0?n:0, sale: n<0?-n:0, saldo, id:m.id});
       });
     } else if(m.tipo==='ingreso'){
       let cant = 0, viaKit = 0;
@@ -2039,7 +2039,7 @@ function abrirKardex(insumo){
   renderKardex();
   document.querySelector('#overlayKardex .inf-wrap').scrollTop = 0;
   document.getElementById('kardexFoot').innerHTML = `<tr><td colspan="3" class="left">Stock actual</td><td>${tE ? '+' + tE.toLocaleString('es-AR') : ''}</td><td>${tS ? '−' + tS.toLocaleString('es-AR') : ''}</td><td><b>${(fila ? fila.cant : saldo).toLocaleString('es-AR')}</b></td></tr>`;
-  const hayAjustes = filas.some(f=> f.tipo==='Ajuste (editar insumo)');
+  const hayAjustes = filas.some(f=> f.tipo==='Ajuste');
   document.getElementById('kardexAviso').classList.toggle('col-hidden', !hayAjustes);
   overlayKardex.classList.add('show');
 }

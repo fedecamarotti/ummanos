@@ -924,6 +924,7 @@ function abrirEdicionInsumo(nombre){
   document.getElementById('eiNombre').value = actual.insumo;
   document.getElementById('eiValor').value = actual.valorUnit ? actual.valorUnit.toLocaleString('es-AR') : '';
   document.getElementById('eiStock').value = actual.cant.toLocaleString('es-AR');
+  document.getElementById('eiNota').value = '';
   document.getElementById('eiSub').textContent = sEsMesActual()
     ? 'Los cambios de valor y stock quedan registrados como un ajuste con fecha de hoy.'
     : 'Estos son los valores de HOY (no los del mes que estás mirando). Los cambios quedan registrados como un ajuste con fecha de hoy.';
@@ -948,7 +949,8 @@ document.getElementById('guardarInsumo').onclick = async ()=>{
   }
   const deltaStock = nuevoStock - eiOriginal.cant;
   const cambiaValor = nuevoValor && nuevoValor !== eiOriginal.valorUnit;
-  if(!renombrar && !deltaStock && !cambiaValor){ cerrarInsumo(); return; }
+  const nota = mayus(document.getElementById('eiNota').value.trim());   // se ve en el seguimiento del insumo
+  if(!renombrar && !deltaStock && !cambiaValor && !nota){ cerrarInsumo(); return; }
 
   const btn = document.getElementById('guardarInsumo');
   btn.disabled = true; btn.textContent = "Guardando…";
@@ -969,10 +971,10 @@ document.getElementById('guardarInsumo').onclick = async ()=>{
       await db.collection('sueros').doc('_orden').set({insumos: ordenInsumos.map(n=> n===eiOriginal.insumo ? nuevoNombre : n)});
     }
     // 2) Ajuste de stock y/o valor unitario (queda registrado con fecha de hoy)
-    if(deltaStock || cambiaValor){
+    if(deltaStock || cambiaValor || nota){
       await db.collection('sueros').add({
         tipo: 'ajuste', fechaISO: hoyISO(), fechaDisplay: isoToDisplay(hoyISO()),
-        tercero: '', detalle: 'AJUSTE DE STOCK', total: 0,
+        tercero: '', detalle: 'AJUSTE DE STOCK', notas: nota, total: 0,
         items: [{ insumo: nuevoNombre, cant: deltaStock, valorUnit: cambiaValor ? nuevoValor : 0, subtotal: 0 }],
         creadoPor: currentUser.nombre, creadoEn: firebase.firestore.FieldValue.serverTimestamp(),
       });
