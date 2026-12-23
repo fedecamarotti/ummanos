@@ -1278,7 +1278,7 @@ function lqSaldar(l){
     ${l.saldada ? '' : `
     <label class="lqs-l">Fecha<input type="date" id="lqsFecha" value="${hoyISO()}" max="${hoyISO()}" data-no-mayus></label>
     <label class="lqs-l lqs-concaja">Caja<select id="lqsCaja"><option value="grande" selected>Grande</option><option value="chica">Chica</option></select></label>
-    <label class="lqs-l">Total${ps.length ? ' de este pago' : ''}<input type="text" id="lqsTotal" inputmode="numeric" value="${resta.toLocaleString('es-AR')}" placeholder="${lq$(resta)}" autocomplete="off" data-no-mayus></label>
+    <label class="lqs-l">Total${ps.length ? ' de este pago' : ''}<input type="text" id="lqsTotal" inputmode="numeric" value="$${resta.toLocaleString('es-AR')}" placeholder="${lq$(resta)}" autocomplete="off" data-no-mayus></label>
     <div class="lqs-tipo col-hidden" id="lqsTipo"><label><input type="radio" name="lqsTipo" value="parcial" checked> Pago parcial (queda resto)</label><label><input type="radio" name="lqsTipo" value="saldado"> Dar por saldado</label></div>
     <div class="lqs-l lqs-concaja">Medio de pago<div id="lqsMedios"><div class="lqs-medio-fila">${medioSel('efectivo')}<input type="text" class="lqs-monto col-hidden" inputmode="numeric" placeholder="Monto" data-no-mayus></div></div>
       <button type="button" class="lqs-add" id="lqsAddMedio">+ Agregar medio de pago</button></div>
@@ -1287,8 +1287,8 @@ function lqSaldar(l){
     <div class="umm-dlg-acc"><button type="button" class="btn" data-v="no">${l.saldada ? 'Cerrar' : 'Cancelar'}</button>${l.saldada ? '' : '<button type="button" class="btn btn-primary" data-v="si">Guardar pago</button>'}</div></div>`;
   document.body.appendChild(ov); requestAnimationFrame(()=> ov.classList.add('show'));
   const $ = q=> ov.querySelector(q), err = $('.lqs-err');
-  const num = v=> Number(String(v||'').replace(/\./g,'').replace(',','.')) || 0;
-  const fmt = inp=> inp && inp.addEventListener('input', ()=>{ const n = num(inp.value); inp.value = inp.value.trim() ? n.toLocaleString('es-AR') : ''; err.textContent = ''; });
+  const num = v=> Number(String(v||'').replace(/[$.\s]/g,'').replace(',','.')) || 0;
+  const fmt = (inp, pre='')=> inp && inp.addEventListener('input', ()=>{ const n = num(inp.value); inp.value = /\d/.test(inp.value) ? pre + n.toLocaleString('es-AR') : ''; err.textContent = ''; });
   const cerrar = ()=>{ document.removeEventListener('keydown', tec, true); ov.remove(); };
   const tec = e=>{ if(e.key==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); cerrar(); } };
   document.addEventListener('keydown', tec, true);
@@ -1308,7 +1308,7 @@ function lqSaldar(l){
   const qt = $('#lqsQuitarTilde');
   if(qt) qt.onclick = async ()=>{ try{ await db.collection('liquidaciones').doc(l.id).update({saldada: false, saldadaPor: firebase.firestore.FieldValue.delete(), saldadaEn: firebase.firestore.FieldValue.delete()}); cerrar(); }catch(e){ err.textContent = 'No se pudo: ' + e.message; } };
   if(l.saldada) return;
-  fmt($('#lqsTotal'));
+  fmt($('#lqsTotal'), '$');
   // nota obligatoria si no mueve la caja o si se da por saldado con menos
   const notaOblig = ()=> (!$('#lqsTipo').classList.contains('col-hidden') && (ov.querySelector('input[name=lqsTipo]:checked')||{}).value === 'saldado');
   const refrescarNota = ()=>{ $('#lqsNota').placeholder = notaOblig() ? 'Obligatoria: ej. 124.000 los pagó en secretaría los días que atendió' : 'Opcional'; };
@@ -1320,7 +1320,7 @@ function lqSaldar(l){
     const filas = ov.querySelectorAll('.lqs-medio-fila'); if(filas.length >= 2) return;
     const f = document.createElement('div'); f.className = 'lqs-medio-fila'; f.innerHTML = medioSel(filas[0].querySelector('select').value==='efectivo' ? 'mp' : 'efectivo') + '<input type="text" class="lqs-monto" inputmode="numeric" placeholder="Monto" data-no-mayus><button type="button" class="lq-x" title="Quitar">✕</button>';
     $('#lqsMedios').appendChild(f); ov.querySelectorAll('.lqs-monto').forEach(i=> i.classList.remove('col-hidden'));
-    f.querySelectorAll('.lqs-monto').forEach(fmt); fmt(filas[0].querySelector('.lqs-monto'));
+    f.querySelectorAll('.lqs-monto').forEach(i=> fmt(i)); fmt(filas[0].querySelector('.lqs-monto'));
     f.querySelector('.lq-x').onclick = ()=>{ f.remove(); ov.querySelectorAll('.lqs-monto').forEach(i=> i.classList.add('col-hidden')); $('#lqsAddMedio').classList.remove('col-hidden'); };
     $('#lqsAddMedio').classList.add('col-hidden');
   };
