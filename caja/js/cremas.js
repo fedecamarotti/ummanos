@@ -156,7 +156,30 @@ document.querySelectorAll('.c-tab[data-ctab]').forEach(b=> b.onclick = ()=>{ cTa
 ['cfFecha','cfPaciente','cfConcepto','cfIndica'].forEach(id=> document.getElementById(id).addEventListener('input', renderCremas));
 ['cfStock','cfsArea','cfsStock'].forEach(id=> document.getElementById(id).addEventListener('input', renderCremasStock));
 
+// Pelotita roja en Cremas / Colágenos cuando hay ventas sin pagar al proveedor (recordatorio), y en Productos si alguna la tiene
+function puntosProductos(){
+  if(cremasVentas==null || !esFedeOPedro()) return;
+  const todas = ventasCremasTodas(), pagos = pagosPorVenta(todas), deben = [];
+  [['crema','Cremas'],['colageno','Colágenos']].forEach(([t, nom])=>{
+    const debe = todas.some(m=> tipoProductoCrema(m.prof)===t && !pagos[m.id]);
+    if(debe) deben.push(nom);
+    const b = document.querySelector(`.c-tab[data-ctab="${t}"]`); if(!b) return;
+    b.classList.toggle('s-punto-rojo', debe);
+    b.title = debe ? 'Hay ventas sin pagar al proveedor' : '';
+  });
+  const arriba = document.querySelector('#fedeTabs [data-ir="cremas"]');
+  arriba.classList.toggle('s-punto-rojo', !!deben.length);
+  arriba.title = deben.length ? 'Ventas sin pagar al proveedor: ' + deben.join(' y ') : '';
+}
+// Al entrar al sistema: carga lo necesario para la pelotita sin tener que abrir Productos
+function avisosProductos(intento){
+  if(!currentUser || !esFedeOPedro()) return;
+  if(!Object.keys(CONCEPTOS).some(esProfCremas)){ if((intento||0) < 20) setTimeout(()=> avisosProductos((intento||0)+1), 1000); return; }
+  suscribirCremas();
+  if(cremasVentas==null) cargarVentasCremas();
+}
 function renderCremas(){
+  puntosProductos();
   if(vistaActual!=='cremas') return;
   document.getElementById('cMesLabel').textContent = `${MESES[mesCremas.month-1]} ${mesCremas.year}`;
   document.getElementById('cMesNext').disabled = mesCremas.year===hoyRef.getFullYear() && mesCremas.month===(hoyRef.getMonth()+1);
@@ -173,17 +196,6 @@ function renderCremas(){
     } else if(sp.parentElement===vc) sp.classList.add('col-hidden');
     document.getElementById('cBtnVipFijo').classList.toggle('col-hidden', !esVip || !esFedeOPedro()); }   // Stock e Informes no van por mes
   document.querySelectorAll('.c-tab[data-ctab]').forEach(b=> b.classList.toggle('active', b.dataset.ctab===cTab));
-  // pelotita roja en Cremas / Colágenos / Geles cuando hay ventas sin pagar al proveedor (recordatorio)
-  if(cremasVentas!=null){
-    const todas = ventasCremasTodas(), pagos = pagosPorVenta(todas);
-    ['crema','colageno'].forEach(t=>{
-      const b = document.querySelector(`.c-tab[data-ctab="${t}"]`); if(!b) return;
-      const debe = todas.some(m=> tipoProductoCrema(m.prof)===t && !pagos[m.id]);
-      let dot = b.querySelector('.c-dot');
-      if(debe && !dot){ dot = document.createElement('span'); dot.className = 'c-dot'; dot.title = 'Hay ventas sin pagar al proveedor'; b.appendChild(dot); }
-      if(!debe && dot) dot.remove();
-    });
-  }
   document.getElementById('cPanelMovs').classList.toggle('col-hidden', !esMovs);
   document.getElementById('cPanelStock').classList.toggle('col-hidden', cTab!=='stock');
   document.getElementById('cPanelInf').classList.toggle('col-hidden', cTab!=='informes');

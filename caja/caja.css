@@ -2060,7 +2060,6 @@ button.pd-pill.fija{cursor:default;box-shadow:none;filter:none;}
 
 /* Productos: recordatorio de ventas sin pagar al proveedor */
 .c-tab{position:relative;}
-.c-tab .c-dot{position:absolute;top:3px;right:4px;width:7px;height:7px;border-radius:50%;background:#d93025;box-shadow:0 0 0 1.5px #fffcf5;}
 
 /* ---- Lista de precios: áreas | ítems ---- */
 #overlayConceptos .modal{max-width:1080px !important;}
@@ -2925,9 +2924,9 @@ body.tipo-v2 .agt-log{text-transform:uppercase;}
 .tabla-stock .s-vto.pronto, .tabla-stock .s-vto-txt.pronto{color:#c62828;font-weight:700;border-color:#e8a9a2;}
 .s-th-vto{line-height:1.15;} .s-th-vto span{display:flex;justify-content:center;gap:4px;margin-top:1px;}
 .s-th-vto i{width:58px;font-style:normal;font-weight:500;font-size:8px;letter-spacing:0;}
-.s-tab.s-punto-venc{position:relative;}
-.s-tab.s-punto-venc::before{content:'';position:absolute;top:1px;right:-5px;width:7px;height:7px;border-radius:50%;background:#e53935;box-shadow:0 0 0 1.5px #fffcf5;}
-@media (max-width:700px){ .s-tab.s-punto-venc::before{right:0;} #sPanelStock .tabla-stock{min-width:910px;} }
+.s-tab.s-punto-rojo{position:relative;}
+.s-tab.s-punto-rojo::before{content:'';position:absolute;top:1px;right:-5px;width:7px;height:7px;border-radius:50%;background:#e53935;box-shadow:0 0 0 1.5px #fffcf5;}
+@media (max-width:700px){ .s-tab.s-punto-rojo::before{right:0;} #sPanelStock .tabla-stock{min-width:910px;} }
 /* Stock: títulos centrados sobre su columna; en Contado la marca (✓ / ✗) no corre los cuadritos del centro */
 #sPanelStock .tabla-stock thead th, #sPanelStock .tabla-stock thead .th-search{text-align:center !important;}
 #sPanelStock .tabla-stock thead #sfInsumoStock{padding-left:0 !important;padding-right:0 !important;}

@@ -612,7 +612,7 @@ const vencTxt = vv=> vv.map(v=> `${v.insumo}: ${v.dias<0 ? 'venció en' : 'vence
 function puntosVencimiento(){
   const vv = esAdminSueros() ? vencimientosProximos() : [];
   document.querySelectorAll('#fedeTabs [data-ir="sueros"], #vistaSueros .s-tab[data-tab="stock"]').forEach(b=>{
-    b.classList.toggle('s-punto-venc', !!vv.length);
+    b.classList.toggle('s-punto-rojo', !!vv.length);
     b.title = vencTxt(vv);
   });
 }
