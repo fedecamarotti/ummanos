@@ -1278,7 +1278,7 @@ function lqSaldar(l){
     ${l.saldada ? '' : `
     <label class="lqs-l">Fecha<input type="date" id="lqsFecha" value="${hoyISO()}" max="${hoyISO()}" data-no-mayus></label>
     <label class="lqs-l lqs-concaja">Caja<select id="lqsCaja"><option value="grande" selected>Grande</option><option value="chica">Chica</option></select></label>
-    <label class="lqs-l">Total${ps.length ? ' de este pago' : ''}<input type="text" id="lqsTotal" inputmode="numeric" placeholder="${lq$(resta)}" autocomplete="off" data-no-mayus></label>
+    <label class="lqs-l">Total${ps.length ? ' de este pago' : ''}<input type="text" id="lqsTotal" inputmode="numeric" value="${resta.toLocaleString('es-AR')}" placeholder="${lq$(resta)}" autocomplete="off" data-no-mayus></label>
     <div class="lqs-tipo col-hidden" id="lqsTipo"><label><input type="radio" name="lqsTipo" value="parcial" checked> Pago parcial (queda resto)</label><label><input type="radio" name="lqsTipo" value="saldado"> Dar por saldado</label></div>
     <div class="lqs-l lqs-concaja">Medio de pago<div id="lqsMedios"><div class="lqs-medio-fila">${medioSel('efectivo')}<input type="text" class="lqs-monto col-hidden" inputmode="numeric" placeholder="Monto" data-no-mayus></div></div>
       <button type="button" class="lqs-add" id="lqsAddMedio">+ Agregar medio de pago</button></div>
@@ -1324,7 +1324,7 @@ function lqSaldar(l){
     f.querySelector('.lq-x').onclick = ()=>{ f.remove(); ov.querySelectorAll('.lqs-monto').forEach(i=> i.classList.add('col-hidden')); $('#lqsAddMedio').classList.remove('col-hidden'); };
     $('#lqsAddMedio').classList.add('col-hidden');
   };
-  setTimeout(()=> $('#lqsTotal').focus(), 30);
+  setTimeout(()=>{ const i = $('#lqsTotal'); if(i){ i.focus(); i.select(); } }, 30);   // el total ya viene puesto (pedido de Fede); al escribir se reemplaza
   $('[data-v="si"]').onclick = sinDobleClic(async ()=>{
     const caja = $('#lqsCaja').value, totalTxt = $('#lqsTotal').value.trim(), total = num(totalTxt), nota = mayus($('#lqsNota').value.trim());
     if(!totalTxt){ err.textContent = 'Completá el total.'; $('#lqsTotal').focus(); return; }
