@@ -37,6 +37,10 @@ function estRender(cont, id, propio){
   if(linea){ linea.appendChild(sel); if(foco) sel.focus(); }
 }
 function estDibujar(cont, id, propio){
+  // nombre de la clase dentro del día (23/12/2026): sin agregados tipo " - Serie 01", en dos líneas (dos palabras: una arriba de la otra; tres o más: la más larga queda sola)
+  const nomCl = t=>{ const w = String(t||'').replace(/\s+-\s+.*$/,'').split(/\s+/).filter(Boolean); if(w.length<2) return escHtml(w.join(' '));
+    let corte = 1, mx = 1e9; for(let k=1; k<w.length; k++){ const m = Math.max(w.slice(0,k).join(' ').length, w.slice(k).join(' ').length); if(m<mx){ mx = m; corte = k; } }
+    return escHtml(w.slice(0,corte).join(' '))+'<br>'+escHtml(w.slice(corte).join(' ')); };
   const doc = estDocs[id];
   if(doc===undefined){ cont.innerHTML = '<div class="est-vacio">Cargando…</div>'; return; }
   const meses = Object.keys((doc && doc.meses) || {}).sort();
@@ -66,14 +70,15 @@ function estDibujar(cont, id, propio){
     const hay = l.some(c=> !c.c && c.a>0);
     celdas += `<div class="est-dia${hay?' con':''}"><span class="est-n">${d}</span>${l.length ? `<div class="est-cls${l.length>1?' varias':''}">${l.map(c=>{
       const ti = `${c.t} · ${estHoraTxt(c.h)} hs`;
-      if(c.c || !(c.a>0)) return `<div class="est-c off" title="${escHtml(ti)}"><em>${c.c ? 'Cancelada' : 'Sin alumnos'}</em><small>${estHoraTxt(c.h)}</small></div>`;
-      return `<div class="est-c" title="${escHtml(`${ti} · ${c.a} ${c.a===1?'asistencia':'asistencias'}`)}"><b>${c.a}</b><small><i style="background:${color[estClave(c)]}"></i>${estHoraTxt(c.h)}</small></div>`; }).join('')}</div>` : ''}</div>`;
+      const cl = `<span class="est-cl" style="--k:${color[estClave(c)] || '#8d8570'}">${nomCl(c.t)}</span>`;
+      if(c.c || !(c.a>0)) return `<div class="est-c off" title="${escHtml(ti)}"><em>${c.c ? 'Cancelada' : 'Sin alumnos'}</em><small>${estHoraTxt(c.h)}</small>${cl}</div>`;
+      return `<div class="est-c" title="${escHtml(`${ti} · ${c.a} ${c.a===1?'asistencia':'asistencias'}`)}"><b>${c.a}</b><small>${estHoraTxt(c.h)}</small>${cl}</div>`; }).join('')}</div>` : ''}</div>`;
   }
   const fila = (a,b)=> `<div class="est-fila"><span>${a}</span><b>${b}</b></div>`;
   const L = M.liq, prom = dadas.length ? (asis/dadas.length).toLocaleString('es-AR', {minimumFractionDigits:1, maximumFractionDigits:1}) : '—';
   cont.innerHTML = `<div class="mes-selector est-mes"><button data-est="-1" title="Mes anterior"${i<=0?' disabled':''}>◀</button><span>${MESES[m-1]} ${y}</span><button data-est="1" title="Mes siguiente"${i>=meses.length-1?' disabled':''}>▶</button></div>
     <div class="est-grid">
-      <div class="est-card"><div class="est-hd"><h3>Clases del mes${nombres.length===1 ? ' · '+escHtml(clases[0].t) : ''}</h3><div class="est-ley">${ley}</div></div><div class="est-cal" style="--cols:${cols}">${celdas}</div></div>
+      <div class="est-card"><div class="est-hd"><h3>Clases del mes</h3></div><div class="est-cal" style="--cols:${cols}">${celdas}</div></div>
       <div class="est-lado">
         <div class="est-card"><h3>${propio ? 'Tu mes' : 'El mes'}</h3>${fila('Clases dadas', dadas.length)}${fila('Asistencias', asis)}${fila('Promedio por clase', prom)}</div>
         ${L ? `<div class="est-card est-liq"><div class="est-hd"><h3>Liquidación</h3><span class="est-ok"><b>✓</b> Pagada${L.fecha ? ' el '+L.fecha.slice(8).replace(/^0/,'')+'/'+(+L.fecha.slice(5,7)) : ''}</span></div>${L.items.map(it=> fila(escHtml(it.c), fmtPesos(it.imp))).join('')}<div class="est-fila tot"><span>Total</span><b>${fmtPesos(L.total)}</b></div></div>` : ''}

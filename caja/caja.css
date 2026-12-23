@@ -2881,3 +2881,9 @@ body.tipo-v2 .agt-log{text-transform:uppercase;}
   .est-cls.varias{flex-direction:column;gap:6px;} .est-c{width:100%;} .est-c + .est-c{border-left:0;border-top:1px solid #e6dbc2;padding-top:6px;}
   .est-c.off em{font-size:8px;overflow-wrap:anywhere;}
 }
+/* (23/12/2026) la clase va dentro del día, debajo de la hora, en su color y en dos líneas; sin referencias arriba */
+.est-dia{grid-template-columns:minmax(0,1fr);min-height:96px;}
+.est-cl{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px;padding:0 3px;
+  font-size:8.5px;line-height:1.25;font-weight:600;text-transform:uppercase;letter-spacing:.02em;}
+.est-c.off .est-cl{opacity:.8;}
+.est-cl{color:color-mix(in srgb, var(--k, #8d8570) 82%, #2d2a24);}
