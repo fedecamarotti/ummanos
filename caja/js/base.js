@@ -61,6 +61,8 @@ function refrescarSelectsDescuento(){
     }
   });
 }
+// Productos (cremas, colágenos, geles, Sup. VIP / Biohelper / Ysonut y libros): no llevan descuento (Fede, 23/12/2026)
+const esAreaProducto = prof=> /^(sup[ .]|suplement|crema|colag|gel(es)?\b|libro)/.test(normBusqueda(prof||'').trim());
 let unsubDesc = null;
 function suscribirDescuentos(){
   if(unsubDesc) unsubDesc();

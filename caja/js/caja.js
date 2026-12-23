@@ -1174,6 +1174,7 @@ function abrirEdicion(id){
   { const sd = document.getElementById('selDescMov');
     sd.value = m.descuentoPct ? `${m.descuentoPct}|${m.descuentoLbl}` : '';
     if(m.descuentoPct && sd.value === ''){ sd.insertAdjacentHTML('beforeend', `<option value="${m.descuentoPct}|${escHtml(m.descuentoLbl||'')}">${escHtml(m.descuentoLbl||'')}</option>`); sd.value = `${m.descuentoPct}|${m.descuentoLbl}`; }
+    movDescPrevio = m.descuentoPct ? m.prof : null;
     sugerirTotalMov(false); }
   setJornada(!!m.jornada && !document.getElementById('jornadaWrap').classList.contains('col-hidden'));
   setMovCaja(m.caja);
@@ -1227,7 +1228,7 @@ function resetModal(){
   document.getElementById('inpCantidad').value = '1'; document.getElementById('inpCantidad').classList.add('col-hidden');
   document.getElementById('inpNotas').value = "";
   inpValor.value = "";
-  document.getElementById('selDescMov').value = "";
+  document.getElementById('selDescMov').value = ""; movDescPrevio = null;
   inpValor.placeholder = "0"; inpValor.classList.remove('con-sugerido');
   document.getElementById('inpCotCrema').value = ''; document.getElementById('cotCremaWrap').classList.add('col-hidden');
   document.getElementById('inpCotCompra').value = ''; document.getElementById('cotCompraWrap').classList.add('col-hidden');
@@ -1976,6 +1977,7 @@ const overlayPresupuesto = document.getElementById('overlayPresupuesto');
 function conceptoCatActual(){
   return (CONCEPTOS[selProfesional.value]||[]).find(c=> c.concepto===selConcepto.value) || null;
 }
+let movDescPrevio = null;   // al editar una venta de producto que ya tenía descuento: su área
 function descMovSel(){
   const [pct, lbl] = (document.getElementById('selDescMov').value || '').split('|');
   return {pct: Number(pct) || 0, lbl: lbl || ''};
@@ -1984,7 +1986,10 @@ function sugerirTotalMov(cambioConcepto){
   actualizarCotCompra();
   const inp = document.getElementById('inpValor');
   const egreso = movTipo==='egreso';
-  document.getElementById('movDescWrap').classList.toggle('col-hidden', egreso);
+  // Los productos no llevan descuento. Una venta vieja que ya lo tenía lo conserva al editarla
+  const sinDesc = egreso || (esAreaProducto(selProfesional.value) && movDescPrevio !== selProfesional.value);
+  document.getElementById('movDescWrap').classList.toggle('col-hidden', sinDesc);
+  if(sinDesc && !egreso) document.getElementById('selDescMov').value = '';
   const c = egreso ? null : conceptoCatActual();
   // Varios productos: el total sugerido es la suma de los precios
   const extras = egreso || !c ? [] : conceptosExtra().filter(x=> !x._noExiste);
@@ -2130,9 +2135,10 @@ function prDatos(){
     val: Number(f.querySelector('.pr-val').value.replace(/\D/g,'')) || 0,
   })).filter(i=> i.det || i.val);
   const sub = items.reduce((a,i)=> a + i.cant * i.val, 0);
+  const subProd = items.filter(i=> esAreaProducto(i.area)).reduce((a,i)=> a + i.cant * i.val, 0);   // los productos no llevan descuento
   const [pct, lbl] = (document.getElementById('prDesc').value || '').split('|');
   const adm = items.length ? prAdmMonto() : 0;   // costo administrativo (suplementos): no lleva descuento
-  const sugerido = totalConDescuento(sub, pct, prMon) + adm;
+  const sugerido = subProd + totalConDescuento(sub - subProd, pct, prMon) + adm;
   const escrito = document.getElementById('prTotalInp').value.replace(/\D/g,'');
   const total = escrito ? Number(escrito) : sugerido;
   const desc = sub + adm - total;
@@ -2152,7 +2158,10 @@ function prAdmPintar(){
 document.getElementById('prAdmQuitar').onclick = ()=>{ prAdmQuitado = true; prRecalc(); };
 document.getElementById('prAdmVolver').onclick = ()=>{ prAdmQuitado = false; prRecalc(); };
 ['input','change'].forEach(ev=> document.getElementById('prProf').addEventListener(ev, ()=> setTimeout(prRecalc, 0)));
+// Presupuesto solo de productos: sin descuentos y sin el punto del 10% en efectivo
+const prSoloProductos = ()=>{ const a = prAreas().filter(Boolean); return a.length > 0 && a.every(esAreaProducto); };
 function prRecalc(){
+  { const solo = prSoloProductos(); document.getElementById('prDescWrap').classList.toggle('col-hidden', solo); if(solo) document.getElementById('prDesc').value = ''; }
   prAdmPintar();
   const d = prDatos();
   document.getElementById('prTotalWrap').classList.toggle('col-hidden', !prConTotal);
@@ -2223,7 +2232,7 @@ function abrirPresupuestoEditar(pr){
 ['closePresupuesto','cancelPresupuesto'].forEach(id=> document.getElementById(id).onclick = ()=> overlayPresupuesto.classList.remove('show'));
 // Textos que quedan "congelados" en cada presupuesto guardado: si mañana cambian, los viejos se siguen viendo como se enviaron
 const PR_OBSERVACIONES = [{t:'Presupuesto válido por 15 días desde el envío del mismo.', b:true}, {t:'Los valores de las cotizaciones se ajustarán por IPC.'},
-  {t:'Abonando en efectivo, se aplica un 10% de descuento sobre el valor total.'},
+  {t:'Abonando en efectivo, se aplica un 10% de descuento sobre el valor total.', efectivo:true},
   {t:'Los protocolos completos deben abonarse en su totalidad antes de iniciar el tratamiento. De no realizarse el pago completo del protocolo, cada sesión se abonará al valor vigente al momento de realizarla.'},
   {t:'Los descuentos y promociones no son acumulables entre sí.'}];
 const UMM_CONTACTO = [['ic-mail','info@ummana.ar'],['ic-wa','11 3920-8108'],['ic-pin','M. Castro 1125, Banfield'],['ic-ig','somos.ummana'],['ic-web','ummana.ar']];
@@ -2269,7 +2278,8 @@ async function pdfPresupuestoOpciones(pr){
   if(pct) head.push('Con descuento');
   const body = prBodyConAreas(pr, i=>{
     const sub = i.cant * i.val, f = [i.det, String(i.cant), fmtMonto(i.val, pr.moneda), fmtMonto(sub, pr.moneda)];
-    if(pct) f.push(fmtMonto(pr.redondeo ? totalConDescuento(sub, pct, pr.moneda) : sub - Math.round(sub * pct / 100), pr.moneda));
+    if(pct && pr.prodSinDesc && esAreaProducto(i.area)) f.push(fmtMonto(sub, pr.moneda));
+    else if(pct) f.push(fmtMonto(pr.redondeo ? totalConDescuento(sub, pct, pr.moneda) : sub - Math.round(sub * pct / 100), pr.moneda));
     return f;
   }, pct ? 5 : 4);
   const columnStyles = pct
@@ -2305,7 +2315,8 @@ document.getElementById('descargarPresupuesto').onclick = async ()=>{
       subtotal: d.sub, costoAdm: d.adm || 0, descuento: d.desc, descuentoLbl: d.descLbl, total: d.total, redondeo: true,
       ...(prConTotal ? {} : {sinTotal: true, descuentoPct: Number((document.getElementById('prDesc').value || '').split('|')[0]) || 0}),
       notas: mayus(document.getElementById('prNotas').value.trim()),
-      observaciones: PR_OBSERVACIONES, contacto: UMM_CONTACTO.map(([ic, t])=> ({ic, t}))};
+      prodSinDesc: true,   // desde el 23/12/2026: el descuento no toca a los productos
+      observaciones: PR_OBSERVACIONES.filter(o=> !(o.efectivo && prSoloProductos())), contacto: UMM_CONTACTO.map(([ic, t])=> ({ic, t}))};
     const {doc, archivo} = await pdfPresupuesto(pr);
     try{
       if(prEditandoId) await db.collection('presupuestos').doc(prEditandoId).update({...pr, editadoPor: currentUser ? currentUser.nombre : '', actualizadoEn: firebase.firestore.FieldValue.serverTimestamp()});
