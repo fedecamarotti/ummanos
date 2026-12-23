@@ -14,7 +14,7 @@
 const LQ_BU_CONS = ['alq','extra','otroU'], LQ_BP_MED = ['jornada','supl','otroP'], LQ_BU_PROF = ['alq','otroU'], LQ_BP_PROF = ['clases','taller','otroP'];
 const LQ_PERSONAS = [
   {n:'VICTORIA BARBIERI',  area:'DERMATOLOGIA / MED. FUNCIONAL', grupo:'consultorio', adelantado:true, bu:['alq','extra','insumos','harmony','honorarios','ctaCte','otroU'], bp:LQ_BP_MED},
-  {n:'GABRIELA BASLINI',   area:'GINECOLOGIA / MED. FUNCIONAL',  grupo:'consultorio', adelantado:true, bu:['alq','extra','otroU'], bp:['jornada','supl','pctSuero','gelesCostoP','gelesPctP','resPat','otroP']},
+  {n:'GABRIELA BASLINI',   area:'GINECOLOGIA / MED. FUNCIONAL',  grupo:'consultorio', adelantado:true, bu:['alq','extra','honorarios','otroU'], bp:['jornada','supl','pctSuero','gelesCostoP','gelesPctP','resPat','otroP']},
   {n:'CECILIA RYNKIEWICZ', area:'MED. DEL DOLOR',                grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:LQ_BP_MED},
   {n:'LUCIA CAMPOS',       area:'GASTROENTEROLOGIA',             grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:LQ_BP_MED},
   {n:'LUCIANA REAL',       area:'MED. DEL SUEÑO',                grupo:'consultorio', adelantado:true, bu:LQ_BU_CONS, bp:LQ_BP_MED},
@@ -36,18 +36,19 @@ const LQ_PERSONAS = [
   {n:'TIARA MEDINA',       area:'SECRETARIA',                    grupo:'personal', bu:['otroU'], bp:['horas','bonus','supPx','otroP']},
   {n:'ORIANA MEDINA',      area:'SECRETARIA',                    grupo:'personal', bu:['otroU'], bp:['horas','bonus','supPx','otroP']},
   {n:'AGUSTINA GALARZA',   area:'MANTENIMIENTO',                 grupo:'personal', bu:['otroU'], bp:['horas','otroP']},
-  {n:'FEDERICO CAMAROTTI', area:'ADMINISTRACION',                grupo:'personal', bu:['otroU'], bp:['sueldo','otroP']},
+  {n:'FEDERICO CAMAROTTI', area:'ADMINISTRACION',                grupo:'personal', bu:['otroU'], bp:['sueldo','honGaby','honVictoria','otroP']},
 ];
 // Texto de cada botón
 const LQ_BOTONES = {
-  alq:'Alquiler consultorio', extra:'Hora extra', insumos:'Insumos sueroterapia', harmony:'Liquidación Harmony 26%', honorarios:'Honorarios Fede',
+  alq:'Alquiler consultorio', extra:'Hora extra', insumos:'Insumos sueroterapia', harmony:'Liquidación Harmony 26%', honorarios:'Hon. Fede',
   gelesCosto:'Venta geles costo', gelesPct:'Venta geles % Gaby', pctPx:'% Ummana pacientes', ctaCte:'Cta cte', consultaOnline:'Consulta online', otroU:'Otro',
   pctSuero:'% Sueroterapia', gelesCostoP:'Venta geles costo', gelesPctP:'% Venta geles',
   jornada:'% Jornada tratamientos', supl:'% Suplementación', orientacion:'Pacientes orientación', asist:'% Asist. jornada tratamientos',
+  honGaby:'Hon. Gaby', honVictoria:'Hon. Victoria',
   sueldo:'Sueldo', sueldoAdm:'Sueldo administración', clases:'Clases', grupo:'Grupo estudio', taller:'Talleres', horas:'Horas', bonus:'Bonus clases', supPx:'Px suplementación', resPat:'Res. patológicos', otroP:'Otro',
 };
 const LQ_BU_TODOS = ['alq','extra','insumos','harmony','honorarios','gelesCosto','gelesPct','pctPx','ctaCte','consultaOnline','otroU'];
-const LQ_BP_TODOS = ['sueldo','sueldoAdm','clases','taller','grupo','jornada','asist','supl','pctSuero','gelesCostoP','gelesPctP','resPat','orientacion','horas','bonus','supPx','otroP'];
+const LQ_BP_TODOS = ['sueldo','sueldoAdm','honGaby','honVictoria','clases','taller','grupo','jornada','asist','supl','pctSuero','gelesCostoP','gelesPctP','resPat','orientacion','horas','bonus','supPx','otroP'];
 const LQ_GRUPOS = [['consultorio','Consultorios'], ['profesor','Profesores y talleres'], ['personal','Personal']];
 // Valor hora de consultorio: turnos cortos / jornadas de 8 h o más / Consultorio 03 (psicología)
 const LQ_VH = {corto:30250, largo:27500, c03:16500};
@@ -341,6 +342,7 @@ document.getElementById('lqNueva').onclick = ()=> lqAbrir(lqNueva('', lqKey(lqMe
 
 /* ---------- Gráficos ---------- */
 // Sueldos y clases: por período trabajado (= mes anterior a la liquidación), como la planilla de sueldos.
+// Los honorarios que Gaby y Victoria le pagan a Fede no son sueldo: no suman.
 // Personal: todo lo del personal + los sueldos fijos (ej. sueldo administración de Pedro); Profesores: el resto (clases, talleres, jornadas…)
 const lqMesSueldo = mesLiq=> lqSumMes(mesLiq, -1);
 function lqSerieSueldos(){
@@ -350,7 +352,7 @@ function lqSerieSueldos(){
     if(LQ_HIST_SUELDOS[k]) return {k, per: LQ_HIST_SUELDOS[k][0], prof: LQ_HIST_SUELDOS[k][1]};
     let per = 0, prof = 0;
     lqTodas.filter(l=> lqMesSueldo(l.mes)===k).forEach(l=>{ const p = lqPersona(l.persona), personal = p && p.grupo==='personal';
-      (l.prof||[]).forEach(it=>{ const v = lqItemImporte(l, it); if(personal || it.cat==='sueldo') per += v; else prof += v; }); });
+      (l.prof||[]).forEach(it=>{ if(lqHonDe(l.persona, 'prof', it)) return; const v = lqItemImporte(l, it); if(personal || it.cat==='sueldo') per += v; else prof += v; }); });
     return {k, per, prof};
   });
 }
@@ -407,6 +409,49 @@ function lqGraficos(sel){
   box.addEventListener('mouseleave', ()=>{ const tip = box.querySelector('.lq-tip'); if(tip) tip.classList.remove('show'); box.querySelectorAll('.lq-bar.hov').forEach(b=> b.classList.remove('hov')); });
 });
 
+/* ---------- Honorarios Fede ----------
+   Ummana se los cobra a Gabriela y a Victoria (PAGO A UMMANA) y se los paga a Fede (PAGO A PROFESIONAL).
+   Fila fija en las tres liquidaciones, con un monto por profesional: el último cargado sigue en las próximas,
+   y al cambiarlo en una se actualiza en la otra (mismo mes y siguientes, sin tocar las saldadas). No suman como sueldo en el gráfico. */
+const LQ_HON_FEDE = 'FEDERICO CAMAROTTI', LQ_HON_INICIAL = 300000;
+const LQ_HON = {gaby:{persona:'GABRIELA BASLINI', c:'HONORARIOS GABRIELA'}, victoria:{persona:'VICTORIA BARBIERI', c:'HONORARIOS VICTORIA'}};
+// De quién es el honorario de una fila (gaby / victoria), o '' si no es un honorario. Reconoce también las filas cargadas a mano
+function lqHonDe(persona, lado, it){
+  const c = String(it.c||'');
+  if(persona===LQ_HON_FEDE) return lado!=='prof' ? '' : LQ_HON[it.hon] ? it.hon : /^HONORARIOS VICTORIA/.test(c) ? 'victoria' : /^HONORARIOS GAB/.test(c) ? 'gaby' : '';
+  if(lado!=='ummana' || !(it.hon || /^HONORARIOS FEDE/.test(c))) return '';
+  return Object.keys(LQ_HON).find(k=> LQ_HON[k].persona===persona) || '';
+}
+const lqHonLado = persona=> persona===LQ_HON_FEDE ? 'prof' : 'ummana';
+const lqHonFila = (l, k)=> (l[lqHonLado(l.persona)]||[]).find(it=> lqHonDe(l.persona, lqHonLado(l.persona), it)===k);
+const lqHonClaves = persona=> Object.keys(LQ_HON).filter(k=> persona===LQ_HON_FEDE || LQ_HON[k].persona===persona);
+// Monto vigente para un mes: el de la liquidación más nueva (de cualquiera de los dos lados) hasta ese mes
+function lqHonMonto(k, mes){
+  const ms = lqTodas.filter(l=> l.mes <= mes).map(l=>{ const it = lqHonFila(l, k); return {mes: l.mes, v: it ? lqItemImporte(l, it) : 0}; }).filter(x=> x.v > 0);
+  return ms.length ? ms.sort((a,b)=> b.mes.localeCompare(a.mes))[0].v : LQ_HON_INICIAL;
+}
+const lqHonItem = (persona, k, mes)=> ({c: persona===LQ_HON_FEDE ? LQ_HON[k].c : 'HONORARIOS FEDE', imp: lqHonMonto(k, mes), fijo:true, cat:'honorarios', hon:k});
+// Después de guardar: pasa el monto a la otra liquidación. antes = la liquidación como estaba guardada (null si es nueva)
+async function lqHonPropagar(l, antes){
+  const cambios = {}, saldadas = [];
+  for(const k of lqHonClaves(l.persona)){
+    const it = lqHonFila(l, k); if(!it) continue;
+    const v = lqItemImporte(l, it), prev = antes && lqHonFila(antes, k);
+    if(prev && lqItemImporte(antes, prev)===v) continue;
+    lqTodas.filter(x=> x.id!==l.id && (prev ? x.mes >= l.mes : x.mes===l.mes)).forEach(x=>{
+      const o = lqHonFila(x, k); if(!o || lqItemImporte(x, o)===v) return;
+      if(x.saldada){ saldadas.push(`${x.persona} (${lqMesLargo(x.mes).toLowerCase()}): ${lq$(lqItemImporte(x, o))}`); return; }
+      const c = cambios[x.id] = cambios[x.id] || JSON.parse(JSON.stringify(x)), f = lqHonFila(c, k);
+      f.imp = v; delete f.val; delete f.veces; delete f.horas;
+    });
+  }
+  for(const c of Object.values(cambios)){
+    const t = lqTotales(c), lado = lqHonLado(c.persona);
+    await db.collection('liquidaciones').doc(c.id).update({[lado]: c[lado], totU: t.totU, totP: t.totP, saldo: t.saldo});
+  }
+  if(saldadas.length) ummAviso('El honorario no se cambió en estas liquidaciones porque ya están saldadas: ' + saldadas.join(' · '));
+}
+
 /* ---------- Nueva liquidación ---------- */
 function lqNueva(nombre, mes){
   const p = lqPersona(nombre);
@@ -420,7 +465,7 @@ function lqNueva(nombre, mes){
       const v = lqVecesDia(it.dia, liq.periodo);
       return {...it, ...(v ? {veces: v} : {}), sug: {veces:1, horas:1, val:1}};
     });
-    liq.prof = (ant.prof||[]).filter(it=> it.fijo).map(it=> ({...it}));
+    liq.prof = (ant.prof||[]).filter(it=> it.fijo && !lqHonDe(nombre, 'prof', it)).map(it=> ({...it}));
     liq._copiado = ant.mes;
   }
   // Mantenimiento: anexo por días con horas, valor hora y viático fijos
@@ -435,6 +480,7 @@ function lqNueva(nombre, mes){
     liq.prof.unshift({c:'HORAS SECRETARIA · VER ANEXO', anexo: 0, cat:'sueldo'});
     if(!liq.prof.some(it=> /BONUS/.test(it.c||''))) liq.prof.push({c:'BONUS CLASES', imp:0});
   }
+  if(mes >= LQ_AUTO_DESDE) lqHonClaves(nombre).forEach(k=> liq[lqHonLado(nombre)].push(lqHonItem(nombre, k, mes)));   // honorarios Fede
   lqSyncAuto(liq);   // ventas de libros, geles y suplementos del período
   return liq;
 }
@@ -737,7 +783,11 @@ function lqAgregar(tipo){
   if(tipo==='extra')   l.ummana.push({cat:'alq', consul:'01', dia:'HORA EXTRA ', veces:'', horas:1, val:LQ_VH.corto, c:'CONSUL 01 · HORA EXTRA'});
   if(tipo==='insumos') l.ummana.push({c:'INSUMOS SUEROTERAPIA ', imp:''});
   if(tipo==='harmony') l.ummana.push({c:'LIQUIDACION HARMONY 26%', imp:''});
-  if(tipo==='honorarios') l.ummana.push({c:'HONORARIOS FEDE', imp:''});
+  if(tipo==='honorarios' || tipo==='honGaby' || tipo==='honVictoria'){
+    const k = tipo==='honGaby' ? 'gaby' : tipo==='honVictoria' ? 'victoria' : lqHonClaves(l.persona)[0];
+    if(k && lqHonFila(l, k)){ ummAviso('Ese honorario ya está cargado en esta liquidación.'); return; }
+    l[tipo==='honorarios' ? 'ummana' : 'prof'].push(k ? lqHonItem(l.persona, k, l.mes) : {c:'HONORARIOS FEDE', imp:''});
+  }
   if(tipo==='gelesCosto') l.ummana.push({c:'VENTA GELES COSTO', imp:''});
   if(tipo==='gelesPct') l.ummana.push({c:'VENTA GELES % GABY', imp:''});
   if(tipo==='ctaCte') l.ummana.push({c:'CTA CTE ', imp:''});
@@ -833,7 +883,7 @@ async function lqGuardar(){
   datos.totU = t.totU; datos.totP = t.totP; datos.saldo = t.saldo;
   // "Saldada" se maneja desde la lista: se respeta lo que tenga guardado ahora
   delete datos.saldada; delete datos.saldadaPor; delete datos.saldadaEn; delete datos.pagoSaldado; delete datos.pagosSaldo;
-  const viva = lqTodas.find(x=> x.id===id);
+  const viva = lqTodas.find(x=> x.id===id), antesGuardado = viva ? JSON.parse(JSON.stringify(viva)) : null;
   if(viva && viva.saldada){ datos.saldada = true; if(viva.saldadaPor) datos.saldadaPor = viva.saldadaPor; if(viva.saldadaEn) datos.saldadaEn = viva.saldadaEn; if(viva.pagoSaldado) datos.pagoSaldado = viva.pagoSaldado; }
   if(viva && viva.pagosSaldo) datos.pagosSaldo = viva.pagosSaldo;
   datos.actualizadoPor = currentUser.nombre; datos.actualizadoEn = firebase.firestore.FieldValue.serverTimestamp();
@@ -842,6 +892,8 @@ async function lqGuardar(){
     await db.collection('liquidaciones').doc(id).set(datos);
     l.id = id; delete l._copiado; lqEdOriginal = JSON.stringify(l);
     btn.textContent = 'Guardado ✓'; setTimeout(()=>{ const b = document.getElementById('lqGuardar'); if(b) b.textContent = 'Guardar'; }, 1600);
+    try{ await lqHonPropagar(JSON.parse(JSON.stringify(l)), antesGuardado); }
+    catch(err){ ummAviso('La liquidación se guardó, pero no se pudo pasar el honorario a la otra: ' + err.message); }
   }catch(err){ ummAviso('No se pudo guardar: ' + err.message); }
   btn.disabled = false;
 }
