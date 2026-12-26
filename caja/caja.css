@@ -2962,9 +2962,12 @@ body.tipo-v2 .agt-log{text-transform:uppercase;}
 #bnCont .bn-hoja{width:100%;max-width:960px;margin:0 auto;overflow:auto;flex:0 1 auto;min-height:0;}
 .bn-tabla{width:100%;border-collapse:collapse;} .bn-tabla th{font-size:9.5px;font-weight:700;color:var(--muted);padding:9px 8px;text-align:center;background:#f4eeda;} .bn-tabla td{font-size:10.5px;padding:6px 9px;white-space:normal;line-height:1.35;} .bn-tabla td.left{text-align:left;} .bn-tabla tr[data-pac]{cursor:pointer;} .bn-tabla tr[data-pac]:hover td{background:#fbf7ec;} .bn-tabla small,.bn-wrap .pend,.bn-modal .pend{color:var(--muted);}
 .bn-horw{border:none;background:none;} .bn-horw .bn-tit{max-width:960px;margin:14px auto 6px;} .bn-horw .bn-tit:first-child{margin-top:2px;}
-.bn-hor{table-layout:fixed;} .bn-hor th:nth-child(1){width:32%;} .bn-hor th:nth-child(5){width:80px;} .bn-hor th:nth-child(6){width:40px;} .bn-hor td{padding:4px 8px;} .bn-hor select,.bn-hor input{font-size:10.5px !important;padding:4px 7px !important;} .bn-hor input{text-align:center;}
+.bn-hor{table-layout:fixed;} .bn-hor th:nth-child(1){width:32%;} .bn-hor th:nth-child(5){width:80px;} .bn-hor th:nth-child(6){width:40px;} .bn-hor td{padding:4px 8px;} 
 .bn-pt{display:inline-flex;gap:2px;vertical-align:middle;margin-left:4px;} .bn-pt i{width:7px;height:7px;border-radius:50%;border:1px solid var(--accent-dk);} .bn-pt .u{background:var(--accent-dk);}
 /* ventana */
+.bn-lapiz{vertical-align:middle;padding:3px 6px;} .bn-hor .editbtn:hover,.bn-lapiz:hover{color:var(--accent-dk);} .bn-der{display:flex;gap:10px;} .bn-err:empty{display:none;} .bn-err{font-size:10.5px;margin:4px 0;}
+.bn-modal .row2:has(#bnNP),.bn-modal .bn-fila4{align-items:flex-start;} .bn-modal .bn-fila4 .field{flex:1 1 0;min-width:0;} .bn-modal .bn-fila4 .bn-f2{flex:1.7 1 0;}
+body.tipo-v2 .modal label.bn-alc{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:10px;background:#fff;padding:11px 12px;margin:0 0 8px;cursor:pointer;color:var(--text);font-size:11px;font-weight:400;line-height:1.45;} body.tipo-v2 .modal label.bn-alc:has(:checked){border-color:var(--accent-dk);background:#fbf7ec;} .bn-alc input{width:auto;margin:2px 0 0;accent-color:#3f4a3c;} .bn-alc small{display:block;font-size:10px;color:var(--muted);margin-top:2px;}
 .modal.bn-modal{max-width:600px;} .bn-modal .row2{align-items:flex-end;} .bn-modal .field{margin-bottom:10px;} .bn-modal .bn-cupo{flex:0 0 120px;}
 .bn-av{background:#f6f0de;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:11px;line-height:1.5;} .bn-av.mal{background:#fdf1ee;border-color:#f0d3cc;} .bn-av .field{margin:8px 0 2px;}
 body.tipo-v2 .modal label.bn-op{display:flex;align-items:center;gap:7px;font-size:10.5px;font-weight:500;color:var(--text);margin:6px 0 0;cursor:pointer;} .bn-op input{width:auto;margin:0;accent-color:#3f4a3c;}
@@ -2980,7 +2983,7 @@ body.tipo-v2 .modal label.bn-op{display:flex;align-items:center;gap:7px;font-siz
   .bn-tira{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:5px;} .bn-tira button{border:1px solid var(--border);background:#fffcf5;border-radius:10px;padding:6px 0;font-size:13px;font-weight:600;color:var(--text);} .bn-tira small{display:block;font-size:9px;font-weight:500;color:var(--muted);} .bn-tira .hoy{border-color:#3f4a3c;} .bn-tira .on{background:#f0e6cc;border-color:#c9b183;}
   .bn-sem{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:9px 2px;font-size:11px;} .bn-sem button{border:none;background:none;font-size:10.5px;color:var(--accent-dk);font-weight:600;padding:8px 0;}
   .bn-cl{grid-template-columns:42px minmax(0,1fr) auto;font-size:11.5px;padding:11px 10px;margin-bottom:6px;} 
-  .bn-hor{table-layout:auto;min-width:640px;} .bn-an{grid-template-columns:minmax(0,1fr) auto 24px;gap:2px 6px;} .bn-pa button{padding:8px 7px;}
+  .bn-hor{table-layout:auto;min-width:640px;} .bn-hor td:last-child,.bn-hor th:last-child{position:sticky;right:0;background:#fffdf6;box-shadow:-6px 0 8px -6px rgba(90,70,30,.25);} .bn-hor th:last-child{background:#f4eeda;} .bn-hor .editbtn{padding:9px 10px;color:var(--accent-dk);} .bn-an{grid-template-columns:minmax(0,1fr) auto 24px;gap:2px 6px;} .bn-pa button{padding:8px 7px;}
   .bn-alu-bar select{min-width:130px;}
 }
 .bn-cl.ajena{background:#ecebe7;border-left-color:#c9c7c0;color:#8d8a82;cursor:default;} .bn-cl.ajena .h{color:#a19e96;} .bn-cl.ajena .n{font-weight:500;} #bnAcc.invisible{visibility:hidden;}
