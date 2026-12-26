@@ -1273,7 +1273,7 @@ function filaConceptoHTML(c, esNueva, pos, total){
 function renderConceptosBusqueda(){
   const q = normBusqueda(buscarConceptoInput.value.trim());
   const cont = document.getElementById('conceptosScroll');
-  const items = prof => (CONCEPTOS[prof] || []).slice().sort(ordenListaPrecios);
+  const items = prof => (CONCEPTOS[prof] || []).filter(c=> !(puedeVerBienestar() && esConceptoMiembros(prof, c.concepto))).sort(ordenListaPrecios);   // MIEMBROS: ahora es un descuento
   const coincide = c => !q || normBusqueda(c.concepto).includes(q) || normBusqueda(c.codigo||'').includes(q);
   const areas = todosLosNombresDeProfesionales().filter(a=> !q || normBusqueda(a).includes(q) || items(a).some(coincide));
   if(!areas.length){ cont.innerHTML = '<div class="empty-state">No encontré nada con esa búsqueda.</div>'; return; }

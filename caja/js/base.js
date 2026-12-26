@@ -46,15 +46,22 @@ const DESC_INICIALES = [{n:'EFECTIVO', p:10}, {n:'PROTOCOLO + DE 1 SESION', p:20
 let descuentosLista = DESC_INICIALES.slice();
 const DESC_VICTORIA = [{n:'20% jornada de tratamientos', p:20}, {n:'40% ummanos / familia', p:40}];
 const descEtiqueta = d=> `${d.n.charAt(0) + d.n.slice(1).toLowerCase()} ${d.p}%`;
+// MIEMBROS (26/12/2026, en prueba con Bienestar): un solo descuento, igual para todos los packs, redondeado a los $5.000 más cercanos
+const DESC_MIEMBROS = {n:'MIEMBROS', p:10};
+const esDescMiembros = lbl=> /^miembros\b/i.test(lbl||'');
+const AREAS_MIEMBROS = ['BIENESTAR','ALFARERIA','ENCUADERNACION','PUNTILLISMO'];
+const esConceptoMiembros = (prof, concepto)=> AREAS_MIEMBROS.includes(prof) && /MIEMBRO/i.test(concepto||'');
 function refrescarSelectsDescuento(){
   const escAttr = v=> String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'), escHtml = escAttr;   // (las globales se definen más abajo)
   const html = '<option value="">Sin descuento</option>' + descuentosLista.map(d=> `<option value="${d.p}|${escAttr(descEtiqueta(d))}">${escHtml(descEtiqueta(d))}</option>`).join('');
   // Dra. Victoria, en Cobros: solo estos dos descuentos, con estos nombres
   const htmlVic = '<option value="">Sin descuento</option>' + DESC_VICTORIA.map(d=> `<option value="${d.p}|${escAttr(d.n)}">${escHtml(d.n)}</option>`).join('');
+  const conMiembros = !!currentUser && puedeVerBienestar() && !descuentosLista.some(d=> esDescMiembros(d.n));
   ['prDesc','selDescMov','trDesc'].forEach(id=>{
     const sel = document.getElementById(id); if(!sel) return;
     const v = sel.value;
     sel.innerHTML = id==='trDesc' && typeof esVictoria==='function' && esVictoria() ? htmlVic : html;
+    if(id==='selDescMov' && conMiembros) sel.insertAdjacentHTML('beforeend', `<option value="${DESC_MIEMBROS.p}|${descEtiqueta(DESC_MIEMBROS)}">${descEtiqueta(DESC_MIEMBROS)}</option>`);
     if(v){
       if(![...sel.options].some(o=> o.value===v)) sel.insertAdjacentHTML('beforeend', `<option value="${escAttr(v)}">${escHtml(v.split('|')[1]||'')}</option>`);
       sel.value = v;
@@ -564,6 +571,7 @@ function aplicarRolUIPanel(){
   mostrarVista('estprof');
 }
 function puedeVerLiq(){ return esFede() || (!!currentUser && currentUser.rol==='admin' && /\bpedro\b/i.test((currentUser.nombre||'').trim())); }
+function puedeVerBienestar(){ return esFede(); }   // BIENESTAR en prueba (26/12/2026): solo Fede. Al lanzarlo, sumar Pedro y recepción acá y en las reglas
 function puedeVerVictoria(){ return esFede() || esVictoria(); }
 /* Profesionales: solo la Agenda (los calendarios y agendas del ojito que tienen habilitados), sin caja ni menú.
    Arriba a la derecha: Glosario y Salir. No se leen movimientos, cajas ni la lista entera de pacientes. */
@@ -623,7 +631,7 @@ function aplicarRolUI(){
     .forEach(id=> document.getElementById(id).classList.add('col-hidden'));
   // Fila de secciones arriba y los botones de cada sección debajo (cada uno ve solo lo que tiene acceso)
   const tabs = document.getElementById('fedeTabs');
-  const verTab = {agenda:esFedeOPedro() || conAgenda() || esRecepAgenda(), movimientos:!esVictoria(), sueros:esAdminSueros(), cremas:esFedeOPedro(), informes:esAdmin && !esFedeOPedro(), conta:puedeVerVictoria() && !esVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
+  const verTab = {agenda:esFedeOPedro() || conAgenda() || esRecepAgenda(), movimientos:!esVictoria(), bienestar:puedeVerBienestar(), sueros:esAdminSueros(), cremas:esFedeOPedro(), informes:esAdmin && !esFedeOPedro(), conta:puedeVerVictoria() && !esVictoria(), grande:esAdmin, cajas:esAdmin, liq:puedeVerLiq(), backup:esAdmin};
   tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('col-hidden', !verTab[b.dataset.ir]));
   setTimeout(()=> avisosProductos(), 1800);
   if(esAdminSueros()) setTimeout(()=>{ if(currentUser) suscribirSueros(); }, 1500);   // para la bolita roja de vencimientos sin tener que abrir Sueros

@@ -433,7 +433,7 @@ document.querySelectorAll('#fedeTabs [data-ir]').forEach(b=> b.onclick = ()=>{
   if(ir==='est'){ mostrarVista('estprof'); return; }
   if(ir==='vpac'){ document.getElementById('btnPacientes').click(); return; }
   if(ir==='conta'){ mostrarVista('pedidos'); return; }   // Victoria arranca en Pedidos secretaría
-  if(ir==='sueros' || ir==='cremas' || ir==='informes' || ir==='liq' || ir==='agenda') mostrarVista(ir);
+  if(ir==='sueros' || ir==='cremas' || ir==='informes' || ir==='liq' || ir==='bienestar' || ir==='agenda') mostrarVista(ir);
 });
 // Victoria: Contabilidad / Cobros (lo que era Tratamientos) 
 document.querySelectorAll('.vic-tabs [data-vic]').forEach(b=> b.onclick = ()=>{

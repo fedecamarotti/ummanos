@@ -939,6 +939,7 @@ const esConceptoGuardaGrande = c => String(c||'').trim().toLowerCase() === 'guar
 function actualizarSoloConceptos(){
   const actualConc = modo==='editar' ? selConcepto.value : null;   // productos ocultos (ya no los tenemos): no se ofrecen, salvo el que ya tenía
   let opts = (CONCEPTOS[selProfesional.value] || []).filter(c=> tipoConcepto(selProfesional.value, c.concepto)===movTipo && (conceptoEnCaja(c) || c.concepto===actualConc) && (!c.oculto || c.concepto===actualConc));
+  if(puedeVerBienestar()) opts = opts.filter(c=> !esConceptoMiembros(selProfesional.value, c.concepto) || c.concepto===actualConc);   // MIEMBROS pasó a ser un descuento
   if(movTipo==='egreso' && !nombrePuedeGuardar(document.getElementById('inpDestinatario').value)){
     const actual = modo==='editar' ? selConcepto.value : null;
     opts = opts.filter(c=> !esConceptoGuardaGrande(c.concepto) || c.concepto===actual);
@@ -1989,6 +1990,8 @@ function sugerirTotalMov(cambioConcepto){
   // Los productos no llevan descuento. Una venta vieja que ya lo tenía lo conserva al editarla
   const sinDesc = egreso || (esAreaProducto(selProfesional.value) && movDescPrevio !== selProfesional.value);
   document.getElementById('movDescWrap').classList.toggle('col-hidden', sinDesc);
+  { const sd = document.getElementById('selDescMov'), om = [...sd.options].find(o=> esDescMiembros(o.value.split('|')[1]));   // MIEMBROS: solo en Bienestar y oficios
+    if(om){ om.hidden = om.disabled = !AREAS_MIEMBROS.includes(selProfesional.value); if(om.hidden && om.selected && modo!=='editar') sd.value = ''; } }
   if(sinDesc && !egreso) document.getElementById('selDescMov').value = '';
   const c = egreso ? null : conceptoCatActual();
   // Varios productos: el total sugerido es la suma de los precios
@@ -2009,7 +2012,7 @@ function sugerirTotalMov(cambioConcepto){
     } else if(cats.every(x=> x.valor && (x.valorMoneda||'$')===monedaSel)){
       suma = cats.reduce((a,x)=> a + Number(x.valor) * q(x), 0);
     }
-    if(suma!=null){ inp.placeholder = Number(totalConDescuento(suma, descMovSel().pct, monedaSel)).toLocaleString('es-AR'); inp.classList.add('con-sugerido'); }
+    if(suma!=null){ inp.placeholder = Number(totalConDescuento(suma, descMovSel().pct, monedaSel, descMovSel().lbl)).toLocaleString('es-AR'); inp.classList.add('con-sugerido'); }
     else { inp.placeholder = '0'; inp.classList.remove('con-sugerido'); }
     return;
   }
@@ -2036,7 +2039,7 @@ function sugerirTotalMov(cambioConcepto){
     if(b){ b.click(); return; }   // el click vuelve a llamar a esta función
   }
   if(c && c.valor && monedaSel === (c.valorMoneda||'$')){
-    inp.placeholder = Number(totalConDescuento(c.valor, descMovSel().pct, monedaSel)).toLocaleString('es-AR');
+    inp.placeholder = Number(totalConDescuento(c.valor, descMovSel().pct, monedaSel, descMovSel().lbl)).toLocaleString('es-AR');
     inp.classList.add('con-sugerido');
   } else {
     inp.placeholder = '0';
@@ -2051,10 +2054,11 @@ document.getElementById('inpCotCrema').addEventListener('input', e=>{
   e.target.value = (ent ? Number(ent).toLocaleString('es-AR') : '') + (dec!==undefined ? ',' + dec.slice(0,2) : '');
   sugerirTotalMov(false);
 });
-function totalConDescuento(base, pct, moneda){
+function totalConDescuento(base, pct, moneda, lbl){
   base = Number(base) || 0; pct = Number(pct) || 0;
   if(!pct || !base) return base;
   const paso = moneda==='USD' ? 5 : 5000;
+  if(esDescMiembros(lbl)) return Math.min(base, Math.round(base * (100 - pct) / 100 / paso) * paso);
   return Math.min(base, Math.ceil(base * (100 - pct) / 100 / paso) * paso);
 }
 let prMon = '$';

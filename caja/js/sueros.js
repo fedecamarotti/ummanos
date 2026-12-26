@@ -112,7 +112,7 @@ function marcarSeccion(){
   if(ms && currentUser && currentUser.rol==='admin') ms.classList.toggle('col-hidden', act==='grande');
 }
 function mostrarVista(v){
-  if((v==='sueros' && !esAdminSueros()) || (v==='movimientos' && esVictoria()) || (v==="cremas" && !esFedeOPedro()) || (v==='conta' && !esFede()) || (v==='trat' && !puedeVerVictoria()) || (v==='pedidos' && !puedeVerVictoria()) || (v==='informes' && currentUser.rol!=='admin') || (v==='liq' && !puedeVerLiq()) || (v==='agenda' && !(esFedeOPedro() || conAgenda() || esRecepAgenda())) || (v==='estprof' && !(conAgenda() || !esUsuarioCaja())) || (esProfAgenda() && !(v==='agenda' || v==='estprof' || (v==='portal' && portalEnApp)))) return;
+  if((v==='sueros' && !esAdminSueros()) || (v==='movimientos' && esVictoria()) || (v==="cremas" && !esFedeOPedro()) || (v==='conta' && !esFede()) || (v==='trat' && !puedeVerVictoria()) || (v==='pedidos' && !puedeVerVictoria()) || (v==='informes' && currentUser.rol!=='admin') || (v==='liq' && !puedeVerLiq()) || (v==='bienestar' && !puedeVerBienestar()) || (v==='agenda' && !(esFedeOPedro() || conAgenda() || esRecepAgenda())) || (v==='estprof' && !(conAgenda() || !esUsuarioCaja())) || (esProfAgenda() && !(v==='agenda' || v==='estprof' || (v==='portal' && portalEnApp)))) return;
   vistaActual = v;
   document.getElementById('vistaMovimientos').classList.toggle('col-hidden', v!=='movimientos');
   document.getElementById('vistaSueros').classList.toggle('col-hidden', v!=='sueros');
@@ -121,6 +121,7 @@ function mostrarVista(v){
   document.getElementById('vistaTrat').classList.toggle('col-hidden', v!=='trat');
   document.getElementById('vistaPedidos').classList.toggle('col-hidden', v!=='pedidos');
   document.getElementById('vistaInformes').classList.toggle('col-hidden', v!=='informes');
+  document.getElementById('vistaBienestar').classList.toggle('col-hidden', v!=='bienestar');
   document.getElementById('vistaLiq').classList.toggle('col-hidden', v!=='liq');
   document.getElementById('vistaAgenda').classList.toggle('col-hidden', v!=='agenda');
   document.getElementById('vistaPortal').classList.toggle('col-hidden', v!=='portal');
@@ -133,7 +134,7 @@ function mostrarVista(v){
   // La fila de secciones queda siempre arriba; los botones de cada sección van debajo, más chicos
   if(esUsuarioCaja()){
     const tabs = document.getElementById('fedeTabs');
-    const destino = document.querySelector(`#${({movimientos:'vistaMovimientos', sueros:'vistaSueros', cremas:'vistaCremas', conta:'vistaConta', informes:'vistaInformes', trat:'vistaTrat', pedidos:'vistaPedidos', liq:'vistaLiq', agenda:'vistaAgenda', portal:'vistaPortal', estprof:'vistaPanelProf'})[v]} > .fede-nav`);
+    const destino = document.querySelector(`#${({movimientos:'vistaMovimientos', sueros:'vistaSueros', cremas:'vistaCremas', conta:'vistaConta', informes:'vistaInformes', trat:'vistaTrat', pedidos:'vistaPedidos', liq:'vistaLiq', bienestar:'vistaBienestar', agenda:'vistaAgenda', portal:'vistaPortal', estprof:'vistaPanelProf'})[v]} > .fede-nav`);
     destino.classList.remove('col-hidden'); destino.appendChild(tabs);
     marcarSeccion();
     document.body.classList.add('fede-nav-on');
@@ -146,6 +147,7 @@ function mostrarVista(v){
   if(v==='movimientos' && typeof movSub!=='undefined' && movSub==='pedidos') pdMostrarEn('vistaMovimientos');
   if(v==='informes') cargarAsistencias();
   if(v==='liq') lqMostrar();
+  if(v==='bienestar') bnMostrar();
   if(v==='agenda') agMostrar();
   if(v==='portal') portalIr('sueros');
   if(v==='estprof') estMostrarPropio();
