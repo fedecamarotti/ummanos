@@ -21,6 +21,7 @@
    - Dura hasta el mismo día del mes siguiente (24 y 48 créditos: 6 meses). Se usa primero el que vence antes.
    - Extender o agregar clases: nota obligatoria. Lo pagado se reparte entre todas las clases; las de meses ya liquidados no cambian (fijas).
    - Cupo completo: avisa y deja anotar igual.
+   - No puede haber dos clases a la vez en el mismo espacio (SL o CO): no deja guardar (bnChoques, bnRevisar).
    ===================================================================== */
 const BN_DESDE = '2026-12-27';          // los packs anteriores vienen de Momoyoga
 const BN_HOR_DESDE = '2027-01-01';      // desde acá vale el horario fijo; antes, solo lo traído de Momoyoga
@@ -260,7 +261,7 @@ function bnPintarVentana(deFondo){
   c.innerHTML = bnV.cid ? bnClaseHTML() : bnFichaHTML();
   if(bnV.cid) bnPintarLista();
   const inp = document.getElementById('bnPac');
-  if(inp) attachAutocomplete(inp, ()=> pacienteRegistry, n=>{ bnV.al = n; bnV.prueba = false; bnPintarConf(); });
+  if(inp) attachAutocomplete(inp, ()=> pacienteRegistry, n=>{ bnV.al = n; bnV.pr = null; bnV.prueba = false; bnPintarConf(); });
   bnPintarConf();
 }
 function bnClaseHTML(){
@@ -268,7 +269,7 @@ function bnClaseHTML(){
   if(bnMio()) return `<h2><i class="bn-pto" style="background:${bnColor(c.clase)}"></i>${escHtml(c.clase)}</h2><div class="modal-sub">${bnLarga(c.fechaISO)} · ${bnHora(c.hora)}${c.hasta ? ' a '+bnHora(c.hasta) : ''}</div>${c.cancelada ? '<div class="bn-av mal"><b>Clase cancelada.</b></div>' : ''}<div id="bnLista"></div><div class="modal-actions"><button type="button" class="btn" data-cerrar>Cerrar</button></div>`;
   return `<h2><i class="bn-pto" style="background:${bnColor(c.clase)}"></i>${escHtml(c.clase)}${c.cancelada ? '' : ' <button type="button" class="editbtn bn-lapiz" data-lapizdia title="Editar esta clase" aria-label="Editar esta clase">&#9998;</button>'}</h2><div class="modal-sub">${bnLarga(c.fechaISO)} · ${bnHora(c.hora)}${c.hasta ? ' a '+bnHora(c.hasta) : ''} · ${escHtml(c.prof)} · Cupo ${c.cupo}</div>
   ${c.cancelada ? `<div class="bn-av mal"><b>Clase cancelada.</b> Los créditos de los anotados volvieron a sus packs. <button type="button" class="bn-lk" data-reac>Reactivar</button></div>` : ''}
-  ${c.cancelada ? '' : `<div class="field"><label>Anotar alumno</label><div class="combo"><div class="ac-wrap" style="flex:1"><input type="text" id="bnPac" placeholder="Escribí el apellido…" autocomplete="off" data-ac-al-escribir value="${escHtml(bnV.al||'')}"></div><button type="button" class="addbtn" data-nuevopac title="Alumno nuevo">+</button></div></div><div id="bnConf"></div>`}
+  ${c.cancelada ? '' : `<div class="field"><div class="bn-lab"><label>Anotar alumno</label><button type="button" class="bn-lk" data-nuevaprueba>+ Clase de prueba</button></div><div class="combo"><div class="ac-wrap" style="flex:1"><input type="text" id="bnPac" placeholder="Escribí el apellido…" autocomplete="off" data-ac-al-escribir value="${escHtml(bnV.al||'')}"></div><button type="button" class="addbtn" data-nuevopac title="Alumno nuevo">+</button></div></div><div id="bnConf"></div>`}
   <div id="bnLista"></div>
   <div class="modal-actions between">${c.cancelada ? '<span></span>' : `<button type="button" class="btn btn-eliminar" data-cancelar>Cancelar esta clase</button>`}<button type="button" class="btn" data-cerrar>Cerrar</button></div>`;
 }
@@ -288,6 +289,13 @@ function bnPintarLista(){
 }
 function bnPintarConf(){
   const el = document.getElementById('bnConf'); if(!el) return; const c = bnClaseCid(bnV.cid), n = bnV.al;
+  if(bnV.pr && c){   // persona nueva: se crea su ficha con estos datos, queda anotada y pasa a la planilla
+    const f = bnV.pr, cam = (k, t, x='')=> `<div class="field"><label>${t}</label><input type="${k==='te'?'tel':'text'}" data-pr="${k}" value="${escHtml(f[k]||'')}" autocomplete="off" ${x}></div>`;
+    el.innerHTML = `<div class="bn-av"><b>Clase de prueba</b>${c.anot.length>=c.cupo ? `<div class="bn-rojo">El cupo está completo (${c.cupo}). Se puede anotar igual.</div>` : ''}
+      <div class="row2">${cam('ap','Apellido *')}${cam('no','Nombre *')}${cam('te','Teléfono *')}</div>${cam('nt','Nota para el profesor <span class="opt">(opcional)</span>',`maxlength="${CP_NOTAS_MAX}"`)}
+      <div id="bnPrYa"></div><div class="bn-rojo bn-err" id="bnPrE"></div><div class="bn-acc"><button type="button" class="bn-lk fuerte" data-okprueba>Anotar clase de prueba</button><button type="button" class="bn-lk" data-noconf>Cancelar</button></div></div>`;
+    bnPruebaYa(); return;
+  }
   if(!n || !c){ el.innerHTML = ''; return; }
   if(c.anot.some(a=> a.pac===n)){ el.innerHTML = `<div class="bn-av">${escHtml(n)} ya está en esta clase.</div>`; return; }
   const p = bnElegir(n, c.area, c.fechaISO), lleno = c.anot.length>=c.cupo ? `<div class="bn-rojo">El cupo está completo (${c.cupo}). Se puede anotar igual.</div>` : '';
@@ -320,9 +328,8 @@ async function bnAnotar(){
   if(!pacienteRegistry.includes(pac)){ alert('Elegí al alumno de la lista. Si es nuevo, cargalo con el “+”.'); return; }
   await bnHacer(async ()=>{
     if(prueba){
-      const id = await bnPruebaEnPlanilla(c, pac, nota);
-      await bnAnotarEn(c, {pac, prueba:true, pres:'', nota, cp:id, por});
-      if(!(pac in bnAlu)) await db.collection('bienestar').doc('_alumnos').set({l:{[pac]:''}}, {merge:true});
+      if(!await bnPruebaRepetida(pac, c)) return;
+      await bnGuardarPrueba(c, pac, nota);
     } else {
       const veces = Number((document.querySelector('[name=bnRep]:checked')||{}).value || 1), p = bnElegir(pac, c.area, c.fechaISO); let ok = 0, i = c.fechaISO; const k = c.h || c;
       for(let v=0; ok<veces && i<=p.vence && v<60; v++, i=bnMas(i,7)){
@@ -335,6 +342,35 @@ async function bnAnotar(){
     }
     bnV = {cid:bnV.cid}; document.activeElement.blur(); bnPintarVentana();
   });
+}
+/* clase de prueba de alguien nuevo: apellido, nombre y teléfono → ficha + anotado + planilla, en un solo paso */
+const bnPrNombre = ()=> `${mayus((bnV.pr.ap||'').trim())}, ${mayus((bnV.pr.no||'').trim())}`;
+const bnPrFicha = ()=> pacientesFullList.find(p=> mayus(p.nombreCompleto||'')===bnPrNombre());
+const bnErrPr = ()=>{ const e = document.getElementById('bnPrE'); if(e) e.textContent = ''; };
+function bnPruebaYa(){ const e = document.getElementById('bnPrYa'); if(e) e.innerHTML = bnPrFicha() ? '<small>Ya tiene ficha en Ummanos: se usa esa.</small>' : ''; }
+const bnAnotarPrueba = ()=> bnHacer(async ()=>{
+  const f = bnV.pr, c = bnClaseCid(bnV.cid), n = bnPrNombre(), err = x=>{ const e = document.getElementById('bnPrE'); if(e) e.textContent = x; }, ap = mayus((f.ap||'').trim()), no = mayus((f.no||'').trim()), te = (f.te||'').trim();
+  let ficha = bnPrFicha();
+  if(!ap || !no) return err('Faltan el apellido y el nombre.');
+  if(!ficha && !te) return err('Falta el teléfono.');
+  if(c.anot.some(a=> a.pac===n)) return err('Ya está en esta clase.');
+  if(!await bnPruebaRepetida(n, c)) return;
+  if(!ficha){
+    const d = {apellido:ap, nombre:no, nombreCompleto:n, telefono:te, email:'', fnac:'', dni:'', medioLlegada:'', referidoPor:''};
+    const r = await db.collection('pacientes').add({...d, creadoEn:firebase.firestore.FieldValue.serverTimestamp(), ...marcaPac()});
+    if(!pacientesFullList.some(p=> p.id===r.id)) pacientesFullList.push({id:r.id, ...d}); pacienteRegistry = pacientesFullList.map(p=> p.nombreCompleto);
+  }
+  await bnGuardarPrueba(c, n, mayus((f.nt||'').trim()));
+  bnV = {cid:c.cid}; document.activeElement.blur(); bnPintarVentana();
+});
+async function bnPruebaRepetida(pac, c){   // ¿ya tomó otra clase de prueba?
+  const s = await db.collection('clasesPrueba').where('alumno','==',pac).get(), o = s.docs.map(d=> d.data()).filter(x=> x.fechaISO!==c.fechaISO).sort((a,b)=> b.fechaISO.localeCompare(a.fechaISO))[0];
+  return !o || await ummConfirm(`${pac} ya tiene una clase de prueba de ${o.clase} el ${bnCorta(o.fechaISO)}. ¿Anotar otra igual?`, {si:'Anotar'});
+}
+async function bnGuardarPrueba(c, pac, nota){
+  const id = await bnPruebaEnPlanilla(c, pac, nota);
+  await bnAnotarEn(c, {pac, prueba:true, pres:'', nota, cp:id, por:currentUser.nombre});
+  if(!(pac in bnAlu)) await db.collection('bienestar').doc('_alumnos').set({l:{[pac]:''}}, {merge:true});
 }
 // Planilla Clases de prueba: si ya estaba cargada ese día, se usa esa
 async function bnPruebaEnPlanilla(c, alumno, notas){
@@ -360,6 +396,7 @@ async function bnSacar(pac){
 async function bnCancelar(cancelar){
   const c = bnClaseCid(bnV.cid);
   if(cancelar && !await ummConfirm(`¿Cancelar ${c.clase} del ${bnLarga(c.fechaISO).toLowerCase()}?${c.anot.length ? ' Los créditos de los anotados vuelven a sus packs.' : ''}`)) return;
+  if(!cancelar){ const l = bnClasesDe(c.fechaISO).filter(o=> o.cid!==c.cid && !o.cancelada && bnPisa(o, c)).map(o=> `${o.clase} (${bnRango(o)})`); if(l.length){ alert('No se puede reactivar. ' + bnMsgPisa(c.area, l)); return; } }
   await bnHacer(()=> bnMarcarCancelada(c, cancelar));
 }
 function bnMarcarCancelada(c, cancelar){
@@ -401,10 +438,20 @@ function bnLeerEd(){
 }
 const bnErrEd = m=>{ const e = document.getElementById('bnErrEd'); if(e) e.textContent = m; };
 /* una clase c que pasa a tener los datos x: qué hay que avisar */
+const bnMsgPisa = (area, l)=> `${bnEspacio(area).toUpperCase()} ya está ocupado a esa hora: ${[...new Set(l)].join(' · ')}. No puede haber dos clases a la vez.`;
+const bnPisa = (a, b)=> bnEspacio(a.area)===bnEspacio(b.area) && a.hora<b.hasta && b.hora<(a.hasta||a.hora);
+// horario semanal N contra los demás horarios fijos y las clases de un solo día (h = el horario que se está cambiando)
+function bnChoques(N, D, h){
+  const cruza = o=> !(o.fin && o.fin<N.desde) && !(N.fin && N.fin<o.desde), otros = bnHorario().filter(o=> o.dia===N.dia && !(h && bnIgualH(o, h)) && cruza(o));
+  const dias = Object.values(D).filter(x=> !x.movida && !x.cancelada && x.fechaISO>=N.desde && (!N.fin || x.fechaISO<=N.fin) && bnF(x.fechaISO).getDay()===N.dia && !(h && bnEsDe(h, x)));
+  const fijos = otros.filter(o=> bnPisa(o, N));
+  return {ya: otros.some(o=> o.hora===N.hora && o.clase===N.clase) || dias.some(x=> x.cid===bnCid(x.fechaISO, N.hora, N.clase)),
+    pisa: [...fijos.map(o=> `${o.clase} (${bnRango(o)})`), ...dias.filter(x=> bnPisa(x, N) && !fijos.some(o=> bnEsDe(o, x))).map(x=> `${x.clase} del ${bnCorta(x.fechaISO)} (${bnRango(x)})`)]};
+}
 function bnRevisar(c, x, D){
   const otras = bnClasesDe(x.fechaISO, D).filter(o=> o.cid!==c.cid && !o.cancelada);
   return {ya: otras.some(o=> o.hora===x.hora && o.clase===x.clase),
-    pisa: x.fechaISO!==c.fechaISO || x.hora!==c.hora || x.hasta!==c.hasta ? otras.filter(o=> bnEspacio(o.area)===bnEspacio(c.area) && o.hora<x.hasta && x.hora<(o.hasta||o.hora)).map(o=> `${o.clase} (${bnRango(o)})`) : [],
+    pisa: x.fechaISO!==c.fechaISO || x.hora!==c.hora || x.hasta!==c.hasta ? otras.filter(o=> bnPisa(o, {...x, area:c.area})).map(o=> `${o.clase} (${bnRango(o)})`) : [],
     venc: x.fechaISO>c.fechaISO ? c.anot.filter(a=> a.pk && bnPacks[a.pk] && bnPacks[a.pk].vence<x.fechaISO).map(a=> a.pac) : []};
 }
 const bnTxtVenc = l=> `${bnNombres(l)}: el pack vence antes de la fecha nueva. ${new Set(l).size===1?'Queda anotado':'Quedan anotados'} igual.`;
@@ -457,10 +504,10 @@ const bnGuardarDia = ()=> bnHacer(async ()=>{
   const otro = x.fechaISO!==c.fechaISO, D = {...bnClases};
   if(otro) (await db.collection('bienClases').where('fechaISO','==',x.fechaISO).get()).docs.forEach(d=> D[d.id] = {cid:d.id, ...d.data()});
   const r = bnRevisar(c, x, D); if(r.ya) return bnErrEd('Esa clase ya está en ese día y horario.');
+  if(r.pisa.length) return bnErrEd(bnMsgPisa(c.area, r.pisa));
   const av = [];
   if(c.anot.length && (otro || x.hora!==c.hora || x.hasta!==c.hasta)) av.push(`${bnCuantos(c.anot.length)} ${c.anot.length===1?'pasa':'pasan'} al ${bnLarga(x.fechaISO).toLowerCase()}, ${bnRango(x)}: ${[...c.anot].map(a=> a.pac).sort().join(' · ')}.`);
   if(r.venc.length) av.push(`${r.venc.join(' · ')}: el pack vence antes de la fecha nueva. ${r.venc.length===1?'Queda anotado':'Quedan anotados'} igual.`);
-  if(r.pisa.length) av.push(`A esa hora también está ${r.pisa.join(' y ')}.`);
   if(av.length && !await ummConfirm(av.join('\n\n'), {si:'Guardar'})) return;
   await bnAplicar({movs:[bnMovUna(c, x, cupo, D)]});
   if(otro){ bnDia = x.fechaISO; bnMes = bnDia.slice(0,7); bnCerrar(); bnRender(); } else bnAbrir({cid:c.cid});
@@ -488,18 +535,15 @@ function bnPlanes(){
   const movs = serie.map(s=>{ const x = {fechaISO:bnMas(s.fechaISO, off), area:h.area}; ['clase','prof','hora','hasta'].forEach(k=> x[k] = camb.includes(k) && s[k]===h[k] ? v[k] : s[k]);
     const dc = D[s.cid].cupo; return {c:s, cid:bnCid(x.fechaISO, v.hora, v.clase), x, cupo: dc && dc!==h.cupo ? dc : dc ? v.cupo : 0, suelta:false}; });
   const N = {dia:v.dia, hora:v.hora, hasta:v.hasta, clase:v.clase, prof:v.prof, area:h.area, cupo:v.cupo, desde:bnMas(F, off), fin:h.fin ? bnMas(h.fin, off) : ''};
-  const cruza = o=> !(o.fin && o.fin<N.desde) && !(N.fin && N.fin<o.desde), mio = o=> bnIgualH(o, h), otros = bnHorario().filter(o=> o.dia===N.dia && !mio(o) && cruza(o));
-  const sueltas = Object.values(D).filter(x=> !x.movida && !x.cancelada && x.fechaISO>=N.desde && (!N.fin || x.fechaISO<=N.fin) && bnF(x.fechaISO).getDay()===N.dia && !bnEsDe(h, x));
-  const todas = {N, movs, ya: otros.some(o=> o.hora===N.hora && o.clase===N.clase) || sueltas.some(x=> x.cid===bnCid(x.fechaISO, N.hora, N.clase)),
-    pisa: off || camb.includes('hora') || camb.includes('hasta') ? otros.filter(o=> bnEspacio(o.area)===bnEspacio(h.area) && o.hora<N.hasta && N.hora<o.hasta).map(o=> `${o.clase} (${bnRango(o)})`) : [],
-    venc: movs.flatMap(m=> bnRevisar(m.c, m.x, D).venc)};
+  const ch = bnChoques(N, D, h), rev = movs.map(m=> bnRevisar(m.c, m.x, D)), cambiaHora = off || camb.includes('hora') || camb.includes('hasta');
+  const todas = {N, movs, ya:ch.ya, pisa: cambiaHora ? [...ch.pisa, ...(ch.pisa.length ? [] : rev.flatMap(r=> r.pisa))] : [], venc:rev.flatMap(r=> r.venc)};
   return {c, uno, todas, serie, off};
 }
 const bnIgualH = (a, b)=> ['dia','hora','hasta','clase','prof','area','cupo','desde','fin'].every(k=> (a[k]||'')===(b[k]||''));
 function bnPintarAlcance(){
   const {h, v, F, fechas, baja, alc} = bnV, P = bnPlanes(), viva = P.serie.filter(x=> !x.movida && !x.cancelada), todos = viva.flatMap(x=> x.anot.map(a=> a.pac)), uno = P.c.anot.map(a=> a.pac), mueve = !baja && (P.off || v.hora!==h.hora || v.hasta!==h.hasta);
   const dif = baja ? [] : [['Nombre', h.clase, v.clase], ['Día', BN_SEM[h.dia], BN_SEM[v.dia]], ['Horario', bnRango(h), bnRango(v)], ['Profesor', h.prof, v.prof], ['Cupo', h.cupo, v.cupo]].filter(([,a,b])=> a!==b);
-  const av = p=> [p.venc.length ? bnTxtVenc(p.venc) : '', p.pisa.length ? `A esa hora también está ${escHtml(p.pisa.join(' y '))}.` : ''].filter(Boolean).map(t=> `<small class="bn-rojo">${t}</small>`).join('');
+  const av = p=> [p.venc.length ? bnTxtVenc(p.venc) : '', p.pisa.length ? escHtml(bnMsgPisa(h.area, p.pisa)) : ''].filter(Boolean).map(t=> `<small class="bn-rojo">${t}</small>`).join('');
   const gente = l=> l.length ? (baja ? `Vuelve el crédito a: ${bnNombres(l)}.` : mueve ? `Pasan con la clase: ${bnNombres(l)}.` : '') : '';
   const op = (val, tit, det, extra)=> `<label class="bn-alc"><input type="radio" name="bnAlc" value="${val}" ${alc===val?'checked':''}><span><b>${tit}</b>${det.filter(Boolean).map(t=> `<small>${t}</small>`).join('')}${extra||''}</span></label>`;
   document.getElementById('bnVent').innerHTML = `<h2><i class="bn-pto" style="background:${bnColor(h.clase)}"></i>${baja ? 'Cancelar' : 'Cambiar'} ${escHtml(h.clase)}</h2><div class="modal-sub">${BN_SEM[h.dia]} · ${bnRango(h)} · ${escHtml(h.prof)}</div>
@@ -521,7 +565,7 @@ const bnGuardarAlcance = ()=> bnHacer(async ()=>{
     if(nuevo) L.push(nuevo); return L; };
   if(baja){ if(alc==='una') await bnMarcarCancelada(P.c, true); else await bnAplicar({bajas:P.serie, horario:cortar(null)}); }
   else {
-    const p = alc==='una' ? P.uno : P.todas; if(p.ya) return bnErrEd('Esa clase ya está en ese día y horario.');
+    const p = alc==='una' ? P.uno : P.todas; if(p.ya) return bnErrEd('Esa clase ya está en ese día y horario.'); if(p.pisa.length) return bnErrEd('No se puede guardar: ese horario ya está ocupado.');
     if(alc==='una') await bnAplicar({movs:[bnMovUna(P.c, p.x, p.cupo, D)]});
     else { const van = new Set(p.movs.flatMap(m=> [m.cid, m.c.cid])); await bnAplicar({movs:p.movs, limpiar:bnMovidasDe(p.N, D).filter(x=> !van.has(x.cid)), horario:cortar(p.N)}); }
   }
@@ -601,9 +645,14 @@ async function bnCrearClase(){
   const clase = mayus(v('bnN')), area = v('bnNA'), prof = mayus(v('bnNP')), f = v('bnNF'), hora = hr(v('bnNH')), hasta = hr(v('bnNT')), cupo = Math.max(1, Math.floor(+v('bnNC'))||12);
   if(!clase || !prof || !f || !hora || !hasta){ alert('Completá nombre, profesor, fecha y horario (ej. 18:30).'); return; }
   if(hasta<=hora){ alert('El horario de fin tiene que ser posterior al de inicio.'); return; }
-  if(bnClasesDe(f).some(c=> c.cid===bnCid(f, hora, clase))){ alert('Esa clase ya está en ese día y horario.'); return; }
   await bnHacer(async ()=>{
-    if(v('bnNR')==='s'){ const N = {dia:bnF(f).getDay(), hora, hasta, clase, prof, area, cupo, desde:f, fin:''}; await bnAplicar({limpiar:bnMovidasDe(N, await bnDesdeDocs(f)), horario:L=> [...L, N]}); }
+    const semanal = v('bnNR')==='s', D = semanal ? await bnDesdeDocs(f) : {}, N = {dia:bnF(f).getDay(), hora, hasta, clase, prof, area, cupo, desde:f, fin: semanal ? '' : f};
+    if(!semanal) (await db.collection('bienClases').where('fechaISO','==',f).get()).docs.forEach(d=> D[d.id] = {cid:d.id, ...d.data()});
+    let ch; if(semanal) ch = bnChoques(N, D);
+    else { const l = bnClasesDe(f, D), viv = l.filter(c=> !c.cancelada); ch = {ya: l.some(c=> c.cid===bnCid(f, hora, clase)), pisa: viv.filter(c=> bnPisa(c, N)).map(c=> `${c.clase} (${bnRango(c)})`)}; }
+    if(ch.ya) throw new Error('Esa clase ya está en ese día y horario.');
+    if(ch.pisa.length) throw new Error(bnMsgPisa(area, ch.pisa));
+    if(semanal) await bnAplicar({limpiar:bnMovidasDe(N, D), horario:L=> [...L, N]});
     else { const b = db.batch(), cid = bnCid(f, hora, clase); b.set(bnRefC(cid), {fechaISO:f, hora, hasta, clase, area, prof, cupo, cancelada:false, suelta:true, anot:[], pacs:[]}); b.set(bnRefL(cid), bnLugar({fechaISO:f, hora, hasta, clase, area, prof, suelta:true})); await b.commit(); }
     bnMes = f.slice(0,7); bnDia = f; bnTab = 'cal'; bnEsp = bnEspacio(area); bnOcultas.delete(bnNomClase(clase)); bnCerrar(); bnRender();
   });
@@ -663,6 +712,8 @@ document.getElementById('bnTabsProf').addEventListener('click', e=>{ const b = e
     else if('atras' in d) bnPintarEdHor();
     else if('okalc' in d) bnGuardarAlcance();
     else if('nuevopac' in d){ const cid = bnV.cid, esc = $('bnPac').value.trim(); window.pfAlCrear = n=> bnAbrir({cid, al:n}); abrirFichaPaciente(null); const [ap, ...no] = esc.split(','); $('pfApellido').value = (ap||'').trim(); if(no.length) $('pfNombreIn').value = no.join(',').trim(); }
+    else if('nuevaprueba' in d){ const [ap, ...no] = $('bnPac').value.trim().split(','); if(bnV.al){ bnV.prueba = true; bnPintarConf(); return; } $('bnPac').value = ''; bnV = {cid:bnV.cid, pr:{ap:(ap||'').trim(), no:no.join(',').trim()}}; bnPintarConf(); w.querySelector(`[data-pr=${ap?'no':'ap'}]`).focus(); }
+    else if('okprueba' in d) bnAnotarPrueba();
     else if('prueba' in d){ bnV.prueba = true; bnPintarConf(); }
     else if('noconf' in d){ bnV = {cid:bnV.cid}; $('bnPac').value = ''; bnPintarConf(); }
     else if('anotar' in d) bnAnotar();
@@ -680,7 +731,7 @@ document.getElementById('bnTabsProf').addEventListener('click', e=>{ const b = e
     else if('edok' in d) bnGuardarEd();
     else if('pacficha' in d){ const n = bnV.pac; bnCerrar(); abrirFichaPacientePorNombre(n); }
   });
-  w.addEventListener('input', e=>{ if(e.target.id==='bnPac' && bnV && e.target.value!==bnV.al){ bnV.al = null; bnV.prueba = false; bnPintarConf(); } });
+  w.addEventListener('input', e=>{ if(e.target.dataset.pr && bnV && bnV.pr){ bnV.pr[e.target.dataset.pr] = e.target.value; bnErrPr(); bnPruebaYa(); return; } if(e.target.id==='bnPac' && bnV && e.target.value!==bnV.al){ bnV.al = null; bnV.pr = null; bnV.prueba = false; bnPintarConf(); } });
   w.addEventListener('change', e=>{ const t = e.target; if(!bnV || !bnV.edc) return; if(t.id==='bnF'){ bnV.F = t.value; bnPintarAlcance(); } else if(t.name==='bnAlc'){ bnV.alc = t.value; bnErrEd(''); } });
   w.addEventListener('keydown', e=>{ if(e.key==='Enter' && e.target.id==='bnNotaTxt'){ e.preventDefault(); w.querySelector('[data-notaok]').click(); } });
 })();

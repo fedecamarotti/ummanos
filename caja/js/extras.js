@@ -591,7 +591,7 @@ function mostrarSubMov(sub){
   const pdP = document.getElementById('pdPanel');
   if(sub==='pedidos') pdMostrarEn('vistaMovimientos');
   else if(pdP.parentElement===document.getElementById('vistaMovimientos')) pdP.classList.add('col-hidden');
-  document.getElementById('fabNuevo').classList.toggle('col-hidden', sub==='pedidos' && !pdPuedeCrear());
+  document.getElementById('fabNuevo').classList.toggle('col-hidden', (sub==='pedidos' && !pdPuedeCrear()) || (sub==='prueba' && puedeVerBienestar()));   // con BIENESTAR, las clases de prueba se cargan desde la clase
   document.getElementById('pvPanel').classList.toggle('col-hidden', sub!=='presupuesto');
   { const sp = document.getElementById('suPanel'), vm = document.getElementById('vistaMovimientos');
     if(sub==='supl' && sp.parentElement!==vm) document.getElementById('pdPanel').before(sp);   // vuelve de Productos
@@ -661,7 +661,7 @@ function renderClasesPrueba(){
   cpPendiente = false;
   if(cpLista==null){ tb.innerHTML = '<tr><td colspan="12" class="empty-state">Cargando…</td></tr>'; return; }
   const lista = cpOrdenadas();
-  if(!lista.length){ tb.innerHTML = '<tr><td colspan="12" class="empty-state">No hay clases de prueba cargadas este mes. Agregalas con "+ Nueva clase de prueba".</td></tr>'; return; }
+  if(!lista.length){ tb.innerHTML = '<tr><td colspan="12" class="empty-state">No hay clases de prueba cargadas este mes. ' + (puedeVerBienestar() ? 'Se cargan desde la clase, en Bienestar.' : 'Agregalas con "+ Nueva clase de prueba".') + '</td></tr>'; return; }
   const opts = (arr, val)=> `<option value="">—</option>` + arr.map(o=> `<option ${o===val?'selected':''}>${escHtml(o)}</option>`).join('') + (val && !arr.includes(val) ? `<option selected>${escHtml(val)}</option>` : '');
   const sw = (campo, on)=> `<button type="button" class="cp-sw ${on?'on':''}" data-campo="${campo}" aria-pressed="${on?'true':'false'}"><i></i></button>`;
   tb.innerHTML = lista.map(x=> `<tr data-id="${x.id}" class="${x.cerrado ? 'cp-cerrado' : (x.compro ? 'cp-compro' : '')}">
@@ -838,7 +838,7 @@ function cpAbrirNueva(){
 }
 // "+" flotante: en Clases de prueba carga una clase; en el resto, un movimiento
 document.getElementById('fabNuevo').onclick = ()=>{
-  if(movSub==='prueba') cpAbrirNueva();
+  if(movSub==='prueba'){ if(!puedeVerBienestar()) cpAbrirNueva(); }
   else if(movSub==='deriv') dvAbrirNueva();
   else if(movSub==='supl') suNueva();
   else if(movSub==='presupuesto') abrirPresupuesto();
