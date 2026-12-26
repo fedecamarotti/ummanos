@@ -234,9 +234,11 @@ function lqItemsAuto(liq){
 // Pone en la liquidación lo que corresponde (agrega, actualiza y saca lo borrado). Devuelve si cambió.
 function lqSyncAuto(liq){
   if(!lqProdListo || !lqCremasListo || !liq || !liq.persona || liq.saldada || !liq.mes || liq.mes < LQ_AUTO_DESDE) return false;
-  const antes = JSON.stringify((liq.prof||[]).filter(lqEsAuto));
+  // Firestore devuelve los campos en otro orden: se compara sin importar el orden (si no, se reescribía siempre)
+  const orden = l=> JSON.stringify(l.map(it=> Object.keys(it).sort().map(k=> [k, it[k]])));
+  const antes = orden((liq.prof||[]).filter(lqEsAuto));
   const nuevos = lqItemsAuto(liq);
-  if(JSON.stringify(nuevos)===antes) return false;
+  if(orden(nuevos)===antes) return false;
   const resto = (liq.prof||[]).filter(it=> !lqEsAuto(it));
   const iOtro = resto.findIndex(it=> /^OTRO/.test(it.c||''));
   liq.prof = iOtro>=0 ? [...resto.slice(0,iOtro), ...nuevos, ...resto.slice(iOtro)] : [...resto, ...nuevos];
@@ -264,13 +266,17 @@ function lqSyncJornada(liq){
   const per = lqSumMes(liq.mes, -1), ya = new Set(liq.jorIds||[]);
   const nuevos = lqJor.filter(m=> !m.eliminado && !ya.has(m.id) && (m.fechaISO||'').slice(0,7)===per && !esGastoMov(m) && lqPersonaDeIndica(m.prof)===LQ_JOR_PERSONA)
     .sort((a,b)=> (a.fechaISO||'').localeCompare(b.fechaISO||'') || (a.pac||'').localeCompare(b.pac||''));
-  if(!nuevos.length) return false;
   liq.anexos = liq.anexos || []; liq.prof = liq.prof || [];
+  const ITEM = '% JORNADA DE TRATAMIENTOS (70%) · VER ANEXO';
   let a = liq.anexos.find(x=> x.tipo==='jornada');
+  // el anexo siempre tiene su renglón en Pago a profesional
+  const falta = a && !liq.prof.some(it=> it.anexo===liq.anexos.indexOf(a));
+  if(falta) liq.prof.unshift({c: ITEM, anexo: liq.anexos.indexOf(a), cat:'clases'});
+  if(!nuevos.length) return !!falta;
   if(!a){
     a = {tipo:'jornada', titulo:'DETALLE JORNADA DE TRATAMIENTOS', pct:30, filas:[]};
     liq.anexos.push(a);
-    liq.prof.unshift({c:'% JORNADA DE TRATAMIENTOS (70%) · VER ANEXO', anexo: liq.anexos.length-1, cat:'clases'});
+    liq.prof.unshift({c: ITEM, anexo: liq.anexos.length-1, cat:'clases'});
   }
   a.filas.push(...nuevos.map(lqJorFila));
   liq.jorIds = [...ya, ...nuevos.map(m=> m.id)];
@@ -286,7 +292,7 @@ async function lqSyncJornadaGuardadas(){
       const d = await tx.get(ref); if(!d.exists || d.data().eliminado) return;
       const c = d.data(); if(!lqSyncJornada(c)) return;
       const t = lqTotales(c);
-      tx.update(ref, {anexos: c.anexos, prof: c.prof, jorIds: c.jorIds, totU: t.totU, totP: t.totP, saldo: t.saldo});
+      tx.update(ref, {anexos: c.anexos, prof: c.prof, jorIds: c.jorIds || [], totU: t.totU, totP: t.totP, saldo: t.saldo});
     }); }catch(e){ console.warn('No se pudieron sumar las jornadas a la liquidación', e); }
   }
 }
@@ -306,8 +312,11 @@ async function lqSyncAutoGuardadas(){
     if(lqEd && lqEd.id===l.id) continue;   // abierta en el editor: se actualiza ahí
     const c = JSON.parse(JSON.stringify(l));
     if(!lqSyncAuto(c)) continue;
-    const t = lqTotales(c);
-    try{ await db.collection('liquidaciones').doc(l.id).update({prof: c.prof, totU: t.totU, totP: t.totP, saldo: t.saldo}); }
+    try{ await db.runTransaction(async tx=>{   // sobre la última versión guardada, para no pisar otros cambios
+      const ref = db.collection('liquidaciones').doc(l.id), d = await tx.get(ref); if(!d.exists || d.data().eliminado) return;
+      const f = d.data(); if(!lqSyncAuto(f)) return;
+      const t = lqTotales(f); tx.update(ref, {prof: f.prof, totU: t.totU, totP: t.totP, saldo: t.saldo});
+    }); }
     catch(e){ console.warn('No se pudieron sumar las ventas a la liquidación', e); }
   }
 }
