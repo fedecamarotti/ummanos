@@ -584,6 +584,7 @@ function cpDiaSiguiente(iso){
 function cpClasesDe(ym){ return CP_CLASES.filter(c=> c!=='Chi Kung' || ym==='2026-09'); }
 const cpClasesMes = ()=> cpClasesDe(mesInicioISO().slice(0,7));
 let cpLista = null, unsubCp = null, cpMesSuscripto = null, cpPendiente = false;
+const cpSoloBienestar = ()=> puedeVerBienestar() && !esFede();   // con BIENESTAR las clases de prueba se cargan desde la clase; Fede conserva el "+" para corregir la planilla
 function mostrarSubMov(sub){
   movSub = sub;
   document.querySelectorAll('#movSubTabs [data-msub]').forEach(x=> x.classList.toggle('active', x.dataset.msub===sub));
@@ -591,7 +592,7 @@ function mostrarSubMov(sub){
   const pdP = document.getElementById('pdPanel');
   if(sub==='pedidos') pdMostrarEn('vistaMovimientos');
   else if(pdP.parentElement===document.getElementById('vistaMovimientos')) pdP.classList.add('col-hidden');
-  document.getElementById('fabNuevo').classList.toggle('col-hidden', (sub==='pedidos' && !pdPuedeCrear()) || (sub==='prueba' && puedeVerBienestar()));   // con BIENESTAR, las clases de prueba se cargan desde la clase
+  document.getElementById('fabNuevo').classList.toggle('col-hidden', (sub==='pedidos' && !pdPuedeCrear()) || (sub==='prueba' && cpSoloBienestar()));   // con BIENESTAR, las clases de prueba se cargan desde la clase
   document.getElementById('pvPanel').classList.toggle('col-hidden', sub!=='presupuesto');
   { const sp = document.getElementById('suPanel'), vm = document.getElementById('vistaMovimientos');
     if(sub==='supl' && sp.parentElement!==vm) document.getElementById('pdPanel').before(sp);   // vuelve de Productos
@@ -661,7 +662,7 @@ function renderClasesPrueba(){
   cpPendiente = false;
   if(cpLista==null){ tb.innerHTML = '<tr><td colspan="12" class="empty-state">Cargando…</td></tr>'; return; }
   const lista = cpOrdenadas();
-  if(!lista.length){ tb.innerHTML = '<tr><td colspan="12" class="empty-state">No hay clases de prueba cargadas este mes. ' + (puedeVerBienestar() ? 'Se cargan desde la clase, en Bienestar.' : 'Agregalas con "+ Nueva clase de prueba".') + '</td></tr>'; return; }
+  if(!lista.length){ tb.innerHTML = '<tr><td colspan="12" class="empty-state">No hay clases de prueba cargadas este mes. ' + (cpSoloBienestar() ? 'Se cargan desde la clase, en Bienestar.' : 'Agregalas con "+ Nueva clase de prueba".') + '</td></tr>'; return; }
   const opts = (arr, val)=> `<option value="">—</option>` + arr.map(o=> `<option ${o===val?'selected':''}>${escHtml(o)}</option>`).join('') + (val && !arr.includes(val) ? `<option selected>${escHtml(val)}</option>` : '');
   const sw = (campo, on)=> `<button type="button" class="cp-sw ${on?'on':''}" data-campo="${campo}" aria-pressed="${on?'true':'false'}"><i></i></button>`;
   tb.innerHTML = lista.map(x=> `<tr data-id="${x.id}" class="${x.cerrado ? 'cp-cerrado' : (x.compro ? 'cp-compro' : '')}">
@@ -838,7 +839,7 @@ function cpAbrirNueva(){
 }
 // "+" flotante: en Clases de prueba carga una clase; en el resto, un movimiento
 document.getElementById('fabNuevo').onclick = ()=>{
-  if(movSub==='prueba'){ if(!puedeVerBienestar()) cpAbrirNueva(); }
+  if(movSub==='prueba'){ if(!cpSoloBienestar()) cpAbrirNueva(); }
   else if(movSub==='deriv') dvAbrirNueva();
   else if(movSub==='supl') suNueva();
   else if(movSub==='presupuesto') abrirPresupuesto();
