@@ -2936,3 +2936,5 @@ body.tipo-v2 .agt-log{text-transform:uppercase;}
 .tabla-stock td.s-cont-td::before{content:'';display:inline-block;width:25px;}
 #vistaSueros .sueros-bar .s-cfg-btn{white-space:nowrap;}
 .cpg-q{font-weight:700;color:var(--accent-dk);white-space:nowrap;}
+/* Movimientos › Cobró: letra más chica para que "Profesional" entre en un renglón (26/12/2026) */
+#tbody td:nth-child(9){font-size:9.5px;padding-left:3px;padding-right:3px;}
