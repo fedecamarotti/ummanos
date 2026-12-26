@@ -376,7 +376,7 @@ document.getElementById('lqNueva').onclick = ()=> lqAbrir(lqNueva('', lqKey(lqMe
 // Qué suma cada gráfico (regla de Fede, 24 y 26/12/2026):
 //   Personal   = sueldos (fijos o por horas, con viático) + aguinaldo + vacaciones + bonus clases
 //   Profesores = clases y talleres (incluye grupo de estudio)
-//   Alquileres = horas de alquiler + horas extras
+//   Alquileres = horas de alquiler + horas extras + consultas online de Virna (todo lo que ella paga es alquiler)
 // Nada más: ni suplementación, ni % de jornadas o ventas, ni libros, geles, honorarios u "otros"
 function lqGrafDe(l, it){
   const c = normBusqueda(String(it.c||'')).toUpperCase().trim(), an = it.anexo!=null ? ((l.anexos||[])[it.anexo] || {}).tipo : null;
@@ -385,7 +385,7 @@ function lqGrafDe(l, it){
   if(/^(CLASES?|TALLER(ES)?|GRUPO DE ESTUDIO)\b/.test(c)) return 'prof';
   return '';
 }
-const lqEsAlquiler = it=> it.cat==='alq' || /^HORAS? EXTRAS?\b/i.test(String(it.c||'').trim());
+const lqEsAlquiler = it=> it.cat==='alq' || /^(HORAS? EXTRAS?|CONSULTAS? ONLINE)\b/i.test(String(it.c||'').trim());   // consulta online (Virna) también es alquiler
 const lqMesSueldo = mesLiq=> lqSumMes(mesLiq, -1);
 function lqSerieSueldos(){
   const ks = new Set(Object.keys(LQ_HIST_SUELDOS));
