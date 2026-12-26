@@ -26,6 +26,9 @@
          si es en otro mes se agrega una fila en ese mes (suma clase y venta) y el mes de la prueba, ya cerrado, no se toca;
        · reservó, no vino y reprogramó: una sola clase, la del día nuevo (salvo que la anterior sea de un mes cerrado);
        · clase cancelada por Ummana: la fila queda con cancelada:true y no cuenta.
+   - BL es un solo espacio, compartido con la Agenda (26/12/2026):
+       · cada clase de BL queda en la Agenda como bloqueo (bnEspejo: agendaTurnos y agendaLugares, id 'bn_'+cid) y ahí nadie puede agendar encima;
+       · lo que hay en BL en la Agenda (turnos, bloques, sueroterapia) se ve en gris acá, y no deja guardar una clase encima (bnAgendaBL).
      bienPacks.cp = id de la fila donde se contó la venta ('-' si no corresponde)
    - No puede haber dos clases a la vez en el mismo espacio (SL, CO o BL): no deja guardar (bnChoques, bnRevisar).
    ===================================================================== */
@@ -114,7 +117,7 @@ function bnSuscribir(){
   if(bnUnsub.length) return;
   if(bnMio()){ bnUnsub.push(db.collection('bienestar').doc('_config').onSnapshot(d=>{ bnCfg = d.exists ? d.data() : {}; bnRender(); }, bnFalla)); return; }   // profesores: solo el horario
   const hoy = hoyISO(), on = (q, f)=> bnUnsub.push(q.onSnapshot(s=>{ f(s); bnRender(); if(bnV) bnPintarVentana(true); }, bnFalla));
-  on(db.collection('bienestar').doc('_config'), d=>{ bnCfg = d.exists ? d.data() : {}; });
+  on(db.collection('bienestar').doc('_config'), d=>{ const primera = !bnCfg; bnCfg = d.exists ? d.data() : {}; if(primera) bnEspejo(); });
   on(db.collection('bienestar').doc('_alumnos'), d=>{ bnAlu = (d.exists && d.data().l) || {}; bnListos.alu = true; });
   on(db.collection('bienPacks').where('vence','>=',hoy), s=>{ s.docChanges().forEach(c=>{ if(c.type==='removed') delete bnPacks[c.doc.id]; else bnPacks[c.doc.id] = {id:c.doc.id, ...c.doc.data()}; }); if(!s.metadata.fromCache){ bnListos.packs = true; bnSincronizar(); } });
   // movimientos de los últimos 30 días de estas áreas ('in' de a 30 fechas: no necesita índice nuevo)
@@ -265,16 +268,20 @@ function bnCalHTML(){
     if(bnMio() && c.prof!==bnMio().prof) return `<div class="bn-cl ajena${c.cancelada?' can':''}" title="${escHtml(`${c.clase} · ${c.prof}${c.cancelada?' · cancelada':''}`)}"><span class="h">${bnHora(c.hora)}</span><span class="n">${escHtml(c.clase)}</span><span class="q"></span></div>`;
     const n = c.anot.length, lleno = n>=c.cupo && !c.cancelada;
     return `<button type="button" class="bn-cl${c.cancelada?' can':''}${lleno?' lleno':''}" style="--c:${bnColor(c.clase)}" data-cid="${escHtml(c.cid)}" title="${escHtml(`${c.clase} · ${c.prof} · ${n} de ${c.cupo}${c.cancelada?' · cancelada':''}`)}"><span class="h">${bnHora(c.hora)}</span><span class="n">${escHtml(c.clase)}</span><span class="q">${c.cancelada ? '' : `${n}/${c.cupo}`}</span></button>`; };
+  // BL: lo que hay en la Agenda, en gris, ordenado por hora con las clases
+  if(bnEsp==='bl') bnTraerBL(bnMas(dias[0],-6), bnMas(dias[ult-1],6));
+  const gris = o=> `<div class="bn-cl ajena" title="${escHtml(`${o.que} · ${bnHora(o.hora)} a ${bnHora(o.hasta)} (Agenda)`)}"><span class="h">${bnHora(o.hora)}</span><span class="n">${escHtml(o.que)}</span><span class="q">a ${bnHora(o.hasta)}</span></div>`;
+  const delDia = (i, l)=> [...l.filter(bnSeVe).map(c=> [c.hora, item(c)]), ...(bnEsp==='bl' && bnBL.d ? bnOcupaBL(i, bnBL.d).map(o=> [o.hora, gris(o)]) : [])].sort((a,b)=> a[0].localeCompare(b[0])).map(x=> x[1]).join('');
   let primero = dias[0]; const w = (bnF(primero).getDay()+6)%7; primero = bnMas(primero, w>=cols ? 7-w : -w);
   let celdas = ''; let sem = 0;
   for(let x=primero; x<=dias[ult-1]; x=bnMas(x,7)){ sem++; for(let k=0; k<cols; k++){ const i = bnMas(x,k), fuera = !i.startsWith(bnMes);
-    celdas += `<div class="bn-dia${fuera?' fuera':''}${i===hoyISO()?' hoy':''}"><span class="ag-mes-num">${bnF(i).getDate()}</span>${fuera ? '' : por[i].filter(bnSeVe).map(item).join('')}</div>`; } }
+    celdas += `<div class="bn-dia${fuera?' fuera':''}${i===hoyISO()?' hoy':''}"><span class="ag-mes-num">${bnF(i).getDate()}</span>${fuera ? '' : delDia(i, por[i])}</div>`; } }
   // celular: la semana del día elegido y las clases de ese día
   if(!bnDia.startsWith(bnMes)) bnDia = hoyISO().startsWith(bnMes) ? hoyISO() : dias[0];
   const lun = bnMas(bnDia, -((bnF(bnDia).getDay()+6)%7)), nd = finde ? 7 : 6;
   const tira = `<div class="bn-tira" style="--n:${nd}">${Array.from({length:nd}, (_,k)=>{ const i = bnMas(lun,k); return `<button type="button" data-dia="${i}" class="${i===bnDia?'on':''}${i===hoyISO()?' hoy':''}"><small>${BN_SEM[(k+1)%7].slice(0,3)}</small>${bnF(i).getDate()}</button>`; }).join('')}</div>
     <div class="bn-sem"><button type="button" data-sem="-7">‹ Semana</button><b>${bnLarga(bnDia)}</b><button type="button" data-sem="7">Semana ›</button></div>
-    <div class="bn-lista">${bnClasesDe(bnDia).filter(bnSeVe).map(item).join('') || '<div class="empty-state">No hay clases este día.</div>'}</div>`;
+    <div class="bn-lista">${delDia(bnDia, bnClasesDe(bnDia)) || '<div class="empty-state">No hay clases este día.</div>'}</div>`;
   return `<div class="bn-scroll bn-pc"><div class="bn-mes" style="--cols:${cols};--sem:${sem}">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].slice(0,cols).map(d=> `<div class="ag-mes-cab">${d}</div>`).join('')}${celdas}</div></div><div class="bn-cel">${tira}</div>`;
 }
 
@@ -471,7 +478,7 @@ async function bnCancelar(cancelar){
   const c = bnClaseCid(bnV.cid);
   if(cancelar && !await ummConfirm(`¿Cancelar ${c.clase} del ${bnLarga(c.fechaISO).toLowerCase()}?${c.anot.length ? ' Los créditos de los anotados vuelven a sus packs.' : ''}`)) return;
   if(!cancelar){ const l = bnClasesDe(c.fechaISO).filter(o=> o.cid!==c.cid && !o.cancelada && bnPisa(o, c)).map(o=> `${o.clase} (${bnRango(o)})`); if(l.length){ alert('No se puede reactivar. ' + bnMsgPisa(c.area, l)); return; } }
-  await bnHacer(()=> bnMarcarCancelada(c, cancelar));
+  await bnHacer(async ()=>{ if(!cancelar){ const o = await bnAgendaBL(c.area, [c]); if(o) throw new Error('No se puede reactivar. ' + o); } await bnMarcarCancelada(c, cancelar); });
 }
 async function bnMarcarCancelada(c, cancelar){
   await db.runTransaction(async t=>{
@@ -483,7 +490,54 @@ async function bnMarcarCancelada(c, cancelar){
     t.set(bnRefL(c.cid), bnLugar({...c, cancelada:cancelar}));
   });
   await bnCpCancelada(c, c.anot, cancelar);
+  if(bnEspacio(c.area)==='bl') bnEspejo();
 }
+
+/* ---------- BL: un solo espacio con la Agenda ---------- */
+const bnHastaBL = c=> c.hasta || agHHMM(Math.min(agMin(c.hora)+120, 23*60));
+// deja en la Agenda, como bloqueo, todas las clases de BL de hoy a un año (agrega, corrige y cancela lo que haga falta)
+let bnEspT = null;
+function bnEspejo(){ clearTimeout(bnEspT); bnEspT = setTimeout(bnEspejoYa, 600); }
+async function bnEspejoYa(){
+  if(bnMio() || !bnCfg) return;
+  try{
+    const hoy = hoyISO(), D = await bnDesdeDocs(hoy), debe = {}, hay = {}, col = db.collection('agendaTurnos');
+    for(let i=0, f=hoy; i<=366; i++, f=bnMas(f,1)) bnClasesDe(f, D).forEach(c=>{ if(bnEspacio(c.area)==='bl' && !c.cancelada) debe['bn_'+c.cid] = {tipo:'bloqueo', bien:true, cid:c.cid, fechaISO:f, consul:'BL', desde:c.hora, hasta:bnHastaBL(c), detalle:c.clase, paciente:'', prof:c.prof||'', nota:'', estado:'activo', repite:'no', repiteHasta:'', recurrente:false}; });
+    (await col.where('bien','==',true).get()).docs.forEach(d=>{ const x = d.data(); if(x.fechaISO>=hoy) hay[d.id] = x; });
+    const W = [];
+    Object.entries(debe).forEach(([id, t])=>{ const h = hay[id]; if(!h || Object.keys(t).some(k=> h[k]!==t[k])) W.push([id, t]); });
+    Object.entries(hay).forEach(([id, h])=>{ if(!debe[id] && h.estado!=='cancelado') W.push([id, {...h, estado:'cancelado'}]); });
+    for(let i=0; i<W.length; i+=200){ const b = db.batch();
+      W.slice(i, i+200).forEach(([id, t])=>{ b.set(col.doc(id), {...t, modificadoPor:currentUser.nombre, modificadoEn:firebase.firestore.FieldValue.serverTimestamp()}); b.set(agLugares().doc(id), agLugarDe(t)); });
+      b.set(agCandado(), {v:firebase.firestore.FieldValue.increment(1), por:currentUser.nombre}, {merge:true}); await b.commit(); }
+  }catch(e){ console.error('bienestar: BL en la Agenda', e); alert('Las clases de BL no se pudieron marcar en la Agenda: ' + agTxtError(e)); }
+}
+// lo que hay en BL en la Agenda, por día: [{hora, hasta, que}] (sin pacientes; los turnos que caen dentro del bloque de su profesional no se repiten)
+function bnOcupaBL(iso, data){
+  const bl = agBloquesDe(agDeISO(iso), data.cambios).filter(b=> agLugaresBloque(b).includes('BL')).map(b=> ({hora:b.d, hasta:b.h, que:b.p})).sort((a,b)=> a.hora.localeCompare(b.hora)), r = [];
+  bl.forEach(b=>{ const u = r.find(x=> x.que===b.que && b.hora<=x.hasta); if(u){ if(b.hasta>u.hasta) u.hasta = b.hasta; } else r.push({...b}); });
+  [...data.turnos.filter(t=> t.fechaISO===iso), ...data.series.filter(t=> agOcurre(t, iso))].filter(t=> !agEsDeBienestar(t) && agLugaresTurno(t).includes('BL'))
+    .forEach(t=>{ if(!r.some(x=> agMismoProf(x.que, t.prof) && x.hora<=t.desde && x.hasta>=t.hasta)) r.push({hora:t.desde, hasta:t.hasta, que:t.prof || t.detalle || 'OCUPADO'}); });
+  return r;
+}
+// para el calendario BL: se trae al entrar y al cambiar de mes; al guardar se controla de nuevo contra el servidor
+let bnBL = {k:'', t:0, d:null};
+function bnTraerBL(ini, fin){
+  if(bnBL.k===ini+fin && Date.now()-bnBL.t < 60000) return;
+  if(bnBL.k!==ini+fin) bnBL.d = null; bnBL.k = ini+fin; bnBL.t = Date.now(); const k = bnBL.k;
+  agTraer(ini, fin).then(d=>{ if(bnBL.k===k){ bnBL.d = d; bnRender(); } }).catch(e=>{ bnBL.t = 0; console.warn('bienestar: agenda BL', e); });
+}
+// ¿choca con algo de la Agenda en BL? l = [{fechaISO, hora, hasta, prof}] → textos ('' = libre). El bloque del mismo profesor no molesta
+async function bnAgendaBL(area, l){
+  if(bnEspacio(area)!=='bl' || !l.length) return '';
+  const f = l.map(x=> x.fechaISO).sort(), data = await agTraer(f[0], f[f.length-1]), r = [];
+  l.forEach(x=> agConflictos({tipo:'turno', consul:'BL', fechaISO:x.fechaISO, desde:x.hora, hasta:bnHastaBL(x), prof:''}, data, null).forEach(c=>{ if(c.que==='clase' || (c.que==='bloque' && agMismoProf(c.prof, x.prof))) return;
+    r.push(`${c.que==='sueros' ? 'SUEROTERAPIA' : c.prof || c.detalle || 'otro turno'} el ${bnCorta(c.iso)} de ${bnHora(c.desde)} a ${bnHora(c.hasta)}`); }));
+  const u = [...new Set(r)]; return u.length ? `BL ya está ocupado en la Agenda: ${u.slice(0,3).join(' · ')}${u.length>3 ? ` y ${u.length-3} más` : ''}. No se puede poner la clase ahí.` : '';
+}
+const bnSemanas = N=>{ const r = []; for(let f=N.desde, i=0; i<53 && (!N.fin || f<=N.fin); i++, f=bnMas(f,7)) r.push({fechaISO:f, hora:N.hora, hasta:N.hasta, prof:N.prof}); return r; };
+// desde la Agenda: abre la clase en Bienestar
+function bnVerClase(cid){ bnTab = 'cal'; bnMes = cid.slice(0,7); bnDia = cid.slice(0,10); bnEsp = 'bl'; mostrarVista('bienestar'); let n = 0; const ir = ()=>{ if(bnClaseCid(cid)) bnAbrir({cid}); else if(n++<20) setTimeout(ir, 200); }; setTimeout(ir, 200); }
 
 /* ---------- lápiz: cambiar o cancelar una clase (solo un día, o esa y todas las que siguen) ----------
    - Mismo día: se edita el documento de ese día (el cid no cambia aunque cambie la hora).
@@ -556,6 +610,7 @@ async function bnAplicar({movs=[], bajas=[], limpiar=[], horario}){
     limpiar.forEach(x=>{ t.set(bnRefC(x.cid), {...bnBase(x), cancelada:false, movida:false, anot:[], pacs:[]}); t.set(bnRefL(x.cid), bnLugar(x)); });
   });
   for(const c of bajas) await bnCpCancelada(c, c.anot, true);
+  if(horario || [...movs.map(m=> m.c), ...bajas].some(c=> bnEspacio(c.area)==='bl')) bnEspejo();
   // la planilla Clases de prueba acompaña el cambio
   for(const [id, x, otroDia] of cps) await db.collection('clasesPrueba').doc(id).update({fechaISO:x.fechaISO, hora:bnHora(x.hora), clase:CP_CLASES.find(n=> x.clase.startsWith(mayus(n))) || x.clase, ...(otroDia ? {proxContacto:cpDiaSiguiente(x.fechaISO)} : {})}).catch(e=> console.warn('clase de prueba', e));
 }
@@ -581,6 +636,7 @@ const bnGuardarDia = ()=> bnHacer(async ()=>{
   if(otro) (await db.collection('bienClases').where('fechaISO','==',x.fechaISO).get()).docs.forEach(d=> D[d.id] = {cid:d.id, ...d.data()});
   const r = bnRevisar(c, x, D); if(r.ya) return bnErrEd('Esa clase ya está en ese día y horario.');
   if(r.pisa.length) return bnErrEd(bnMsgPisa(c.area, r.pisa));
+  if(otro || x.hora!==c.hora || x.hasta!==c.hasta){ const o = await bnAgendaBL(c.area, [x]); if(o) return bnErrEd(o); }
   const av = [];
   if(c.anot.length && (otro || x.hora!==c.hora || x.hasta!==c.hasta)) av.push(`${bnCuantos(c.anot.length)} ${c.anot.length===1?'pasa':'pasan'} al ${bnLarga(x.fechaISO).toLowerCase()}, ${bnRango(x)}: ${[...c.anot].map(a=> a.pac).sort().join(' · ')}.`);
   if(r.venc.length) av.push(`${r.venc.join(' · ')}: el pack vence antes de la fecha nueva. ${r.venc.length===1?'Queda anotado':'Quedan anotados'} igual.`);
@@ -642,6 +698,7 @@ const bnGuardarAlcance = ()=> bnHacer(async ()=>{
   if(baja){ if(alc==='una') await bnMarcarCancelada(P.c, true); else await bnAplicar({bajas:P.serie, horario:cortar(null)}); }
   else {
     const p = alc==='una' ? P.uno : P.todas; if(p.ya) return bnErrEd('Esa clase ya está en ese día y horario.'); if(p.pisa.length) return bnErrEd('No se puede guardar: ese horario ya está ocupado.');
+    if(P.off || v.hora!==h.hora || v.hasta!==h.hasta){ const o = await bnAgendaBL(h.area, alc==='una' ? [p.x] : bnSemanas(p.N)); if(o) return bnErrEd(o); }
     if(alc==='una') await bnAplicar({movs:[bnMovUna(P.c, p.x, p.cupo, D)]});
     else { const van = new Set(p.movs.flatMap(m=> [m.cid, m.c.cid])); await bnAplicar({movs:p.movs, limpiar:bnMovidasDe(p.N, D).filter(x=> !van.has(x.cid)), horario:cortar(p.N)}); }
   }
@@ -728,8 +785,9 @@ async function bnCrearClase(){
     else { const l = bnClasesDe(f, D), viv = l.filter(c=> !c.cancelada); ch = {ya: l.some(c=> c.cid===bnCid(f, hora, clase)), pisa: viv.filter(c=> bnPisa(c, N)).map(c=> `${c.clase} (${bnRango(c)})`)}; }
     if(ch.ya) throw new Error('Esa clase ya está en ese día y horario.');
     if(ch.pisa.length) throw new Error(bnMsgPisa(area, ch.pisa));
+    { const o = await bnAgendaBL(area, semanal ? bnSemanas(N) : [{fechaISO:f, hora, hasta, prof}]); if(o) throw new Error(o); }
     if(semanal) await bnAplicar({limpiar:bnMovidasDe(N, D), horario:L=> [...L, N]});
-    else { const b = db.batch(), cid = bnCid(f, hora, clase); b.set(bnRefC(cid), {fechaISO:f, hora, hasta, clase, area, prof, cupo, cancelada:false, suelta:true, anot:[], pacs:[]}); b.set(bnRefL(cid), bnLugar({fechaISO:f, hora, hasta, clase, area, prof, suelta:true})); await b.commit(); }
+    else { const b = db.batch(), cid = bnCid(f, hora, clase); b.set(bnRefC(cid), {fechaISO:f, hora, hasta, clase, area, prof, cupo, cancelada:false, suelta:true, anot:[], pacs:[]}); b.set(bnRefL(cid), bnLugar({fechaISO:f, hora, hasta, clase, area, prof, suelta:true})); await b.commit(); if(bnEspacio(area)==='bl') bnEspejo(); }
     bnMes = f.slice(0,7); bnDia = f; bnTab = 'cal'; bnEsp = bnEspacio(area); bnOcultas.delete(bnNomClase(clase)); bnCerrar(); bnRender();
   });
 }
