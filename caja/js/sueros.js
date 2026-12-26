@@ -105,6 +105,7 @@ function marcarSeccion(){
   if(act==='movimientos' && typeof movSub!=='undefined' && movSub==='grande') act = 'grande';
   if(act==='portal') act = 'psueros';
   if(act==='estprof') act = 'est';
+  if(act==='bienestar' && bnMio()) act = 'agenda';
   if(act==='trat' || act==='pedidos') act = esVictoria() ? (act==='trat' ? 'vtrat' : 'vpedidos') : 'conta';
   tabs.querySelectorAll('[data-ir]').forEach(b=> b.classList.toggle('active', b.dataset.ir===act));
   // en Caja grande no van los botones de Movimientos
@@ -112,7 +113,8 @@ function marcarSeccion(){
   if(ms && currentUser && currentUser.rol==='admin') ms.classList.toggle('col-hidden', act==='grande');
 }
 function mostrarVista(v){
-  if((v==='sueros' && !esAdminSueros()) || (v==='movimientos' && esVictoria()) || (v==="cremas" && !esFedeOPedro()) || (v==='conta' && !esFede()) || (v==='trat' && !puedeVerVictoria()) || (v==='pedidos' && !puedeVerVictoria()) || (v==='informes' && currentUser.rol!=='admin') || (v==='liq' && !puedeVerLiq()) || (v==='bienestar' && !puedeVerBienestar()) || (v==='agenda' && !(esFedeOPedro() || conAgenda() || esRecepAgenda())) || (v==='estprof' && !(conAgenda() || !esUsuarioCaja())) || (esProfAgenda() && !(v==='agenda' || v==='estprof' || (v==='portal' && portalEnApp)))) return;
+  if(v==='agenda' && bnMio() && !(currentUser.agenda.cal||[]).length) v = 'bienestar';   // yoga y oficios: su agenda es SL / CO
+  if((v==='sueros' && !esAdminSueros()) || (v==='movimientos' && esVictoria()) || (v==="cremas" && !esFedeOPedro()) || (v==='conta' && !esFede()) || (v==='trat' && !puedeVerVictoria()) || (v==='pedidos' && !puedeVerVictoria()) || (v==='informes' && currentUser.rol!=='admin') || (v==='liq' && !puedeVerLiq()) || (v==='bienestar' && !puedeVerBienestar() && !bnMio()) || (v==='agenda' && !(esFedeOPedro() || conAgenda() || esRecepAgenda())) || (v==='estprof' && !(conAgenda() || !esUsuarioCaja())) || (esProfAgenda() && !(v==='agenda' || v==='estprof' || v==='bienestar' || (v==='portal' && portalEnApp)))) return;
   vistaActual = v;
   document.getElementById('vistaMovimientos').classList.toggle('col-hidden', v!=='movimientos');
   document.getElementById('vistaSueros').classList.toggle('col-hidden', v!=='sueros');

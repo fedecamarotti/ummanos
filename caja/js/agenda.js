@@ -304,6 +304,8 @@ function agRender(){ if(agSub==='agenda') agRenderCal(); else agRenderOcup(); ag
 function agMostrar(){
   agSuscribir();
   document.querySelectorAll('#vistaAgenda [data-agsub]').forEach(b=>{
+    const _bn = b.dataset.agsub.slice(4);
+    if(bnMio() && bnMio().esp.includes(_bn)){ b.classList.remove('col-hidden'); return; }   // SL / CO: salen de Bienestar
     if(agCfg()) b.classList.toggle('col-hidden', !agCalPermitido(b.dataset.agsub==='agenda' ? 'principal' : b.dataset.agsub.slice(4)));   // profesionales: solo sus calendarios
     else if(b.dataset.agsub.startsWith('esp-')) b.classList.toggle('col-hidden', !editaAgenda());   // C3 / CO / BL / SL: Fede, Pedro (y recepción cuando se active)
     b.classList.toggle('active', b.dataset.agsub===(agEsp ? 'esp-'+agEsp : agSub));
@@ -1275,7 +1277,9 @@ async function agGuardarBloque(quitar){
 /* ---------- eventos ---------- */
 (function(){
   const $ = id=> document.getElementById(id);
-  document.querySelectorAll('#vistaAgenda [data-agsub]').forEach(b=> b.onclick = ()=>{ const v = b.dataset.agsub; if(v.startsWith('esp-')){ agSub = 'agenda'; agEsp = v.slice(4); } else { agSub = v; agEsp = ''; } agMostrar(); });
+  document.querySelectorAll('#vistaAgenda [data-agsub]').forEach(b=> b.onclick = ()=>{ const v = b.dataset.agsub;
+    if((v==='esp-SL' || v==='esp-CO') && (puedeVerBienestar() || bnMio())){ bnIr(v.slice(4).toLowerCase()); return; }   // las clases están en Bienestar
+    if(v.startsWith('esp-')){ agSub = 'agenda'; agEsp = v.slice(4); } else { agSub = v; agEsp = ''; } agMostrar(); });
   const mover = s=>{
     if(agSub==='ocup') agFecha = new Date(agFecha.getFullYear(), agFecha.getMonth()+s, 1);
     else if(agVista==='mes') agFecha = new Date(agFecha.getFullYear(), agFecha.getMonth()+s, 1);

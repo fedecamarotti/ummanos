@@ -555,7 +555,9 @@ function esSoloAgenda(){ return esProfAgenda() && !seccionesUsuario().length; }
 const esSabrinaU = ()=> primerNombre()==='SABRINA';
 function esProfAgenda(){ return conAgenda() && currentUser.rol === 'profesional' && !esVictoria(); }   // modo "solo agenda" (Victoria entra a la caja como siempre, con la Agenda sumada; Gabriela tiene además el botón SUEROS)
 // Profesores de yoga y oficios (22/12/2026): no van a la agenda, entran a su panel de estadísticas (usuarios/{uid}.agenda.cal vacío)
-function esSoloPanel(){ return esProfAgenda() && !(currentUser.agenda.cal||[]).length && !seccionesUsuario().length; }
+// Bienestar para profesores (26/12/2026): usuarios/{uid}.bien = {prof:'CRUPI, ANA', esp:['SL']} → ven SL / CO junto a sus calendarios, solo lectura
+function bnMio(){ return conAgenda() && currentUser.bien && (currentUser.bien.esp||[]).length ? currentUser.bien : null; }
+function esSoloPanel(){ return esProfAgenda() && !bnMio() && !(currentUser.agenda.cal||[]).length && !seccionesUsuario().length; }
 function saludarProf(){
   document.body.classList.add('tipo-v2', 'estilo-sub', 'modo-prof');
   const pn = primerNombre(), nombreLindo = pn ? pn.charAt(0) + pn.slice(1).toLowerCase() : '';
@@ -603,6 +605,7 @@ function aplicarRolUIProf(){
       CONCEPTOS = {[miProf]: snap.docs.map(d=>{ const c = d.data(); return {id:d.id, concepto:c.concepto||'', tipo:c.tipo||'ingreso', oculto:!!c.oculto, orden:c.orden!=null ? c.orden : null}; }).sort(ordenListaPrecios)};
     }, e=> console.error('tratamientos', e));
   if(typeof agIniciarProf==='function') agIniciarProf();
+  if(bnMio() && !(currentUser.agenda.cal||[]).length) bnEsp = currentUser.bien.esp[0].toLowerCase();
   mostrarVista('agenda');
 }
 function aplicarRolUI(){
