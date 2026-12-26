@@ -27,7 +27,7 @@
        · reservó, no vino y reprogramó: una sola clase, la del día nuevo (salvo que la anterior sea de un mes cerrado);
        · clase cancelada por Ummana: la fila queda con cancelada:true y no cuenta.
      bienPacks.cp = id de la fila donde se contó la venta ('-' si no corresponde)
-   - No puede haber dos clases a la vez en el mismo espacio (SL o CO): no deja guardar (bnChoques, bnRevisar).
+   - No puede haber dos clases a la vez en el mismo espacio (SL, CO o BL): no deja guardar (bnChoques, bnRevisar).
    ===================================================================== */
 const BN_DESDE = '2026-12-27';          // los packs anteriores vienen de Momoyoga
 const BN_HOR_DESDE = '2027-01-01';      // desde acá vale el horario fijo; antes, solo lo traído de Momoyoga
@@ -38,7 +38,7 @@ const BN_AREAS = {BIENESTAR:'clase', INDIVIDUAL:'clase', ALFARERIA:'oficio', ENC
 const BN_COLORES = {'TAI CHI CHUAN':'#74b88c','MEDITACION':'#c9564c','ASHTANGA MYSORE':'#a07fcf','ASHTANGA VINYASA YOGA':'#5b9bc4','HATHA YOGA':'#d6b23f','YOGA SUAVE':'#e08fb0','CHI KUNG':'#4fb0a8','CLASE INDIVIDUAL':'#8a8f98',
   'GRUPO DE ESTUDIO Y REFLEXION DE MINDFULNESS':'#b58f73','CERAMICA ESCULTORICA':'#c07a4f','ALFARERIA ESCULTORICA':'#c07a4f','ENCUADERNACION ARTESANAL':'#7f86bb','PUNTILLISMO DECORATIVO':'#93a94e','PUNTILLISMO':'#93a94e'};
 const BN_PROFES = ['LABOMBARDA, MAXI','HERRERO, MARIELA','FERRETI, EUGENIA','BARBIERI, PEDRO','MARELLI, LAURA','CRUPI, ANA','ORIGONE, PAULA','BARBIERI, EUGENIA','RAGGI, MARIANA','VACAREZZA, ALMA'];
-const BN_ESPACIOS = {sl:'Salón', co:'Cocina'};   // SL = clases y talleres; CO = oficios
+const BN_ESPACIOS = {sl:'Salón', co:'Cocina', bl:'Biblioteca'};   // SL = clases e inmersión; CO = oficios; BL = grupos de estudio (Mariela)
 const BN_COLOR_LIBRE = ['#8a8f98','#b58f73','#6fa3a0','#b77fa0','#a39a55'];
 const _h = (dia, hora, hasta, clase, prof, area, cupo)=> ({dia, hora, hasta, clase, prof, area, cupo, desde:BN_HOR_DESDE, fin:''});
 const BN_HORARIO = [
@@ -72,7 +72,7 @@ function bnColor(clase){
   const k = bnNomClase(clase); if(BN_COLORES[k]) return BN_COLORES[k];
   let n = 0; for(const x of k) n = (n*31 + x.charCodeAt(0)) >>> 0; return BN_COLOR_LIBRE[n % BN_COLOR_LIBRE.length];
 }
-const bnEspacio = area=> BN_AREAS[area]==='oficio' ? 'co' : 'sl';
+const bnEspacio = area=> area==='GRUPO DE ESTUDIO' ? 'bl' : BN_AREAS[area]==='oficio' ? 'co' : 'sl';
 let bnOcultas = new Set(); try{ bnOcultas = new Set(JSON.parse(localStorage.getItem('bnOcultas')||'[]')); }catch(_){}
 const bnSeVe = c=> bnEspacio(c.area)===bnEsp && !bnOcultas.has(bnNomClase(c.clase));
 const bnSlug = s=> mayus(s||'').replace(/[^A-Z0-9Ñ]+/g,'_').replace(/^_|_$/g,'').replace(/Ñ/g,'N');
@@ -260,7 +260,7 @@ function bnCalHTML(){
   const por = {}; dias.forEach(i=> por[i] = bnClasesDe(i).filter(c=> bnEspacio(c.area)===bnEsp));
   bnEnMes = [...new Set([...bnHorario().filter(h=> bnEspacio(h.area)===bnEsp && (!h.fin || h.fin>=hoyISO())).map(h=> bnNomClase(h.clase)), ...dias.flatMap(i=> por[i].map(c=> bnNomClase(c.clase)))])].sort();
   document.getElementById('bnOjo').classList.toggle('con-ocultos', bnEnMes.some(n=> bnOcultas.has(n)));
-  const finde = dias.some(i=> [0,6].includes(bnF(i).getDay()) && por[i].length), cols = finde ? 7 : 5;
+  const finde = bnEsp!=='co' || dias.some(i=> [0,6].includes(bnF(i).getDay()) && por[i].length), cols = finde ? 7 : 5;
   const item = c=>{
     if(bnMio() && c.prof!==bnMio().prof) return `<div class="bn-cl ajena${c.cancelada?' can':''}" title="${escHtml(`${c.clase} · ${c.prof}${c.cancelada?' · cancelada':''}`)}"><span class="h">${bnHora(c.hora)}</span><span class="n">${escHtml(c.clase)}</span><span class="q"></span></div>`;
     const n = c.anot.length, lleno = n>=c.cupo && !c.cancelada;
