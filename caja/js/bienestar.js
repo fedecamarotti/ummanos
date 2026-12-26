@@ -198,13 +198,13 @@ function bnCalHTML(){
 const BN_FILTROS = [['activo','Pack activo'],['deuda','Con deuda'],['vence','Vence en 7 días'],['todos','Todos']];
 function bnAluHTML(){
   return `<div class="bn-alu-bar"><input type="text" id="bnBuscar" placeholder="Buscar alumno…" autocomplete="off" value="${escHtml(bnQ)}"><select id="bnFiltro">${BN_FILTROS.map(([v,t])=> `<option value="${v}" ${v===bnFiltro?'selected':''}>${t}</option>`).join('')}</select></div>
-  <div class="sheet-wrap bn-hoja"><table class="bn-tabla"><thead><tr><th>Alumno</th><th>Pack</th><th>Quedan</th><th>Vence</th><th>Debe</th></tr></thead><tbody id="bnFilas"></tbody></table></div>`;
+  <div class="sheet-wrap bn-hoja"><table class="bn-tabla"><thead><tr><th>Alumno</th><th>Pack</th><th>Quedan</th><th>Vence</th><th>Debe</th></tr></thead><tbody id="bnFilas"></tbody></table></div>${typeof bnImpAbrir==='function' ? '<div class="bn-acc" style="justify-content:center;flex:none"><button type="button" class="bn-lk" data-momo>Traer de Momoyoga</button></div>' : ''}`;
 }
 const bnConDeuda = ()=>{ const o = {}; movimientosDeuda.forEach(m=>{ if(!bnDefPack(m.prof, m.concepto)) return; const v = m.moneda==='USD' ? 0 : Number(m.valor)||0; if(v) o[m.pac] = (o[m.pac]||0) + v; }); return o; };
 function bnFilasAlumnos(){
   const tb = document.getElementById('bnFilas'); if(!tb) return;
   const hoy = hoyISO(), deuda = bnConDeuda(), por = {};
-  Object.values(bnPacks).forEach(p=>{ if(bnVigente(p)) (por[p.pac] = por[p.pac] || []).push(p); });
+  Object.values(bnPacks).forEach(p=>{ if(bnVigente(p) && p.area!=='PRUEBA') (por[p.pac] = por[p.pac] || []).push(p); });
   const lim = bnMas(hoy, 7);
   let nombres = bnFiltro==='deuda' ? Object.keys(deuda) : bnFiltro==='todos' ? [...new Set([...Object.keys(bnAlu), ...Object.keys(por), ...Object.keys(deuda)])] : Object.keys(por);
   if(bnFiltro==='vence') nombres = nombres.filter(n=> por[n].some(p=> p.vence<=lim && bnQuedan(p)>0));
@@ -443,6 +443,7 @@ async function bnCrearClase(){
     else if('pf' in d){ bnProf = d.pf; bnRender(); }
     else if(d.dia){ bnDia = d.dia; bnMes = d.dia.slice(0,7); bnRender(); }
     else if(d.sem){ bnDia = bnMas(bnDia, +d.sem); bnMes = bnDia.slice(0,7); bnRender(); }
+    else if('momo' in d) bnImpAbrir();
     else if('todos' in d){ bnFiltro = 'todos'; $('bnFiltro').value = 'todos'; bnFilasAlumnos(); }
     else if(d.pac) bnAbrir({pac:d.pac});
     else if(d.hx){ const h = bnHorario()[+d.hx]; if(await ummConfirm(`¿Dejar de dar ${h.clase} los ${BN_SEM[h.dia].toLowerCase()} a las ${bnHora(h.hora)}? Desde hoy no aparece más; lo anterior queda.`)){ const L = bnHorario().map(x=> ({...x})); L[+d.hx].fin = bnMas(hoyISO(), -1); bnGuardarCfg({horario:L}); } }
