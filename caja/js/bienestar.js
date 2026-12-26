@@ -21,6 +21,12 @@
    - Dura hasta el mismo día del mes siguiente (24 y 48 créditos: 6 meses). Se usa primero el que vence antes.
    - Extender o agregar clases: nota obligatoria. Lo pagado se reparte entre todas las clases; las de meses ya liquidados no cambian (fijas).
    - Cupo completo: avisa y deja anotar igual.
+   - Clases de prueba y bonus de recepción (desde enero 2027; se cobra desde el 40% = ventas / clases del mes, planilla clasesPrueba):
+       · la venta se marca sola al cargar en Movimientos el primer pack después de la prueba (bnVentasPrueba), en el mes de la venta, hasta el mes siguiente al de la prueba;
+         si es en otro mes se agrega una fila en ese mes (suma clase y venta) y el mes de la prueba, ya cerrado, no se toca;
+       · reservó, no vino y reprogramó: una sola clase, la del día nuevo (salvo que la anterior sea de un mes cerrado);
+       · clase cancelada por Ummana: la fila queda con cancelada:true y no cuenta.
+     bienPacks.cp = id de la fila donde se contó la venta ('-' si no corresponde)
    - No puede haber dos clases a la vez en el mismo espacio (SL o CO): no deja guardar (bnChoques, bnRevisar).
    ===================================================================== */
 const BN_DESDE = '2026-12-27';          // los packs anteriores vienen de Momoyoga
@@ -159,7 +165,58 @@ function bnSincronizar(){
     Object.values(bnPacks).forEach(p=>{ if(p.origen==='mov' && !p.anulado && p.desde>=desde && p.desde<=hoy && !bnMovs[p.id]){ b.update(db.collection('bienPacks').doc(p.id), {anulado:true}); n++; } });
     if(Object.keys(alu).length){ b.set(db.collection('bienestar').doc('_alumnos'), {l:alu}, {merge:true}); }
     if(n) try{ await b.commit(); }catch(e){ console.warn('bienestar: no se pudieron pasar los packs', e); }
+    bnVentasPrueba();
   }, 700);
+}
+/* ventas de clases de prueba → planilla (ver "Reglas de Fede" arriba) */
+const BN_VENTAS_DESDE = '2027-01-01';   // diciembre 2026 quedó cerrado a mano
+const bnMesAnt = ym=> bnMasMes(ym+'-01', -1).slice(0,7);
+const bnPalabras = n=> normBusqueda(n||'').replace(/[^a-z0-9ñ ]/gi,' ').split(/\s+/).filter(x=> x.length>1);
+// mismo nombre aunque en la planilla esté sin segundo nombre o segundo apellido, o al revés ("NATALIA OBREGON")
+const bnMismo = (a, b)=>{ const x = bnPalabras(a), y = bnPalabras(b), [c, l] = x.length<=y.length ? [x,y] : [y,x]; return c.length>1 && c.every(p=> l.includes(p)); };
+const bnCpArea = clase=>{ const h = [...bnHorario(), ...BN_HORARIO].find(h=> mayus(h.clase).startsWith(mayus(clase||''))); return h ? h.area : 'BIENESTAR'; };
+const bnCpPack = cred=> cred<=2 ? '1 / 2 clases' : `${cred} clases`;
+async function bnVentasPrueba(){
+  if(bnVentasPrueba.oc) return;
+  const mes = hoyISO().slice(0,7), buscar = ()=> Object.values(bnPacks).filter(p=> p.origen==='mov' && !p.anulado && !p.cp && p.desde>=BN_VENTAS_DESDE), bajas = Object.values(bnPacks).filter(p=> p.anulado && p.cp);
+  if(!buscar().length && !bajas.length) return;
+  bnVentasPrueba.oc = true;
+  try{
+    // se borró el movimiento: la venta se desmarca (si el mes no cerró)
+    for(const p of bajas){
+      if(p.cp!=='-'){ const rf = db.collection('clasesPrueba').doc(p.cp), d = await rf.get();
+        if(d.exists && d.data().mov===p.id && d.data().fechaISO.slice(0,7)>=mes){ if(d.data().ventaOtroMes) await borrarConCopia('clasesPrueba', p.cp); else await rf.update({compro:false, pack:'', mov:''}); } }
+      await bnRefP(p.id).update({cp:''}); p.cp = '';
+      for(const o of bnPacksDe(p.pac)) if(o.cp==='-' && !o.anulado){ await bnRefP(o.id).update({cp:''}); o.cp = ''; }   // si cargaron otro en su lugar, se vuelve a mirar
+    }
+    const nuevas = buscar();
+    if(!nuevas.length) return;
+    const desde = nuevas.map(p=> p.desde).sort()[0], filas = (await db.collection('clasesPrueba').where('fechaISO','>=', bnMesAnt(desde.slice(0,7))+'-01').get()).docs.map(d=> ({id:d.id, ...d.data()}));
+    for(const p of nuevas.sort((a,b)=> a.desde.localeCompare(b.desde))){
+      const ym = p.desde.slice(0,7), suyas = filas.filter(f=> bnMismo(f.alumno, p.pac)), exactas = suyas.filter(f=> mayus(f.alumno)===mayus(p.pac)), mias = exactas.length ? exactas : suyas;
+      const tipo = a=> BN_AREAS[a]==='oficio' ? a : BN_AREAS[a], pr = mias.filter(f=> !f.cancelada && !f.ventaOtroMes && f.fechaISO<=p.desde && f.fechaISO.slice(0,7)>=bnMesAnt(ym) && tipo(bnCpArea(f.clase))===tipo(p.area)).sort((a,b)=> b.fechaISO.localeCompare(a.fechaISO))[0];
+      let cp = '-', fila = null, cambio = null;
+      if(pr){
+        const otros = (await db.collection('bienPacks').where('pac','==',p.pac).get()).docs.map(d=> ({id:d.id, ...d.data()})).filter(o=> o.id!==p.id && !o.anulado && o.area!=='PRUEBA' && tipo(o.area)===tipo(p.area) && o.vence>=pr.fechaISO && o.desde<=p.desde);   // ya era alumno, o no es el primero
+        const hecha = mias.find(f=> f.compro && f.fechaISO>=pr.fechaISO);   // ya la marcaron a mano
+        if(hecha){ if(!hecha.mov && hecha.fechaISO.slice(0,7)===ym) cp = hecha.id; }
+        else if(!otros.length){
+          cambio = {compro:true, pack:bnCpPack(p.cred), proxContacto:'', cerrado:false, mov:p.id};
+          if(pr.fechaISO.slice(0,7)===ym) cp = pr.id;
+          else { cp = 'v'+p.id; fila = {fechaISO:p.desde, clase:pr.clase, hora:pr.hora, alumno:pr.alumno, vino:!!pr.vino, msjProf:!!pr.msjProf, msjPost:false, notas:`PRUEBA ${bnCorta(pr.fechaISO)}, COMPRO ESTE MES`, ...cambio, ventaOtroMes:true, creadoPor:'Automático', creadoEn:firebase.firestore.FieldValue.serverTimestamp()}; }
+        }
+      }
+      await db.runTransaction(async t=>{   // dos compus a la vez: solo una la marca
+        const s = await t.get(bnRefP(p.id)); if(!s.exists || s.data().cp) return;
+        if(fila){ t.set(db.collection('clasesPrueba').doc(cp), fila); t.update(db.collection('clasesPrueba').doc(pr.id), {proxContacto:''}); }
+        else if(cambio) t.update(db.collection('clasesPrueba').doc(cp), cambio);
+        else if(cp!=='-') t.update(db.collection('clasesPrueba').doc(cp), {mov:p.id});
+        t.update(bnRefP(p.id), {cp});
+      });
+      p.cp = cp; if(fila) filas.push({id:cp, ...fila}); else if(cambio) Object.assign(pr, cambio);
+    }
+  }catch(e){ console.warn('bienestar: ventas de clases de prueba', e); }
+  finally{ bnVentasPrueba.oc = false; }
 }
 /* clases de un día: horario fijo + lo cargado ese día */
 function bnArmar(iso, h, doc){
@@ -328,8 +385,8 @@ async function bnAnotar(){
   if(!pacienteRegistry.includes(pac)){ alert('Elegí al alumno de la lista. Si es nuevo, cargalo con el “+”.'); return; }
   await bnHacer(async ()=>{
     if(prueba){
-      if(!await bnPruebaRepetida(pac, c)) return;
-      await bnGuardarPrueba(c, pac, nota);
+      const rep = await bnPruebaRepetida(pac, c); if(!rep) return;
+      await bnGuardarPrueba(c, pac, nota, rep.fila);
     } else {
       const veces = Number((document.querySelector('[name=bnRep]:checked')||{}).value || 1), p = bnElegir(pac, c.area, c.fechaISO); let ok = 0, i = c.fechaISO; const k = c.h || c;
       for(let v=0; ok<veces && i<=p.vence && v<60; v++, i=bnMas(i,7)){
@@ -354,29 +411,41 @@ const bnAnotarPrueba = ()=> bnHacer(async ()=>{
   if(!ap || !no) return err('Faltan el apellido y el nombre.');
   if(!ficha && !te) return err('Falta el teléfono.');
   if(c.anot.some(a=> a.pac===n)) return err('Ya está en esta clase.');
-  if(!await bnPruebaRepetida(n, c)) return;
+  const rep = await bnPruebaRepetida(n, c); if(!rep) return;
   if(!ficha){
     const d = {apellido:ap, nombre:no, nombreCompleto:n, telefono:te, email:'', fnac:'', dni:'', medioLlegada:'', referidoPor:''};
     const r = await db.collection('pacientes').add({...d, creadoEn:firebase.firestore.FieldValue.serverTimestamp(), ...marcaPac()});
     if(!pacientesFullList.some(p=> p.id===r.id)) pacientesFullList.push({id:r.id, ...d}); pacienteRegistry = pacientesFullList.map(p=> p.nombreCompleto);
   }
-  await bnGuardarPrueba(c, n, mayus((f.nt||'').trim()));
+  await bnGuardarPrueba(c, n, mayus((f.nt||'').trim()), rep.fila);
   bnV = {cid:c.cid}; document.activeElement.blur(); bnPintarVentana();
 });
-async function bnPruebaRepetida(pac, c){   // ¿ya tomó otra clase de prueba?
-  const s = await db.collection('clasesPrueba').where('alumno','==',pac).get(), o = s.docs.map(d=> d.data()).filter(x=> x.fechaISO!==c.fechaISO).sort((a,b)=> b.fechaISO.localeCompare(a.fechaISO))[0];
-  return !o || await ummConfirm(`${pac} ya tiene una clase de prueba de ${o.clase} el ${bnCorta(o.fechaISO)}. ¿Anotar otra igual?`, {si:'Anotar'});
+// ¿ya tiene otra clase de prueba? Devuelve null (no seguir), {} (fila nueva) o {fila} (se reprograma: la misma fila pasa al día nuevo)
+async function bnPruebaRepetida(pac, c){
+  const mes = hoyISO().slice(0,7), f = (await db.collection('clasesPrueba').where('alumno','==',pac).get()).docs.map(d=> ({id:d.id, ...d.data()})).filter(x=> x.fechaISO!==c.fechaISO && !x.ventaOtroMes).sort((a,b)=> b.fechaISO.localeCompare(a.fechaISO)), o = f[0];
+  if(!o) return {};
+  const cual = `${o.clase} el ${bnCorta(o.fechaISO)}`;
+  if(!o.vino && !o.compro && o.fechaISO.slice(0,7)>=mes) return await ummConfirm(o.cancelada ? `${pac} tenía una clase de prueba de ${cual}, que se canceló. ¿La paso a esta?` : o.fechaISO>hoyISO() ? `${pac} ya tiene una clase de prueba de ${cual}. ¿La paso a esta? Se saca de la otra y cuenta una sola.` : `${pac} tenía una clase de prueba de ${cual} y no figura que haya venido. ¿La reprogramo para esta? En la planilla cuenta una sola, la de este día.`, {si:'Reprogramar'}) ? {fila:o} : null;
+  return await ummConfirm(`${pac} ya ${o.vino ? 'tomó' : 'tuvo'} una clase de prueba de ${cual}. ¿Anotar otra igual?`, {si:'Anotar'}) ? {} : null;
 }
-async function bnGuardarPrueba(c, pac, nota){
-  const id = await bnPruebaEnPlanilla(c, pac, nota);
+// la reserva vieja deja de apuntar a la planilla: si ya pasó queda como ausente; si no, se saca de esa clase
+async function bnSoltarPrueba(pac, id, c){
+  const l = (await db.collection('bienClases').where('pacs','array-contains',pac).get()).docs.filter(d=> d.id!==c.cid && (d.data().anot||[]).some(a=> a.cp===id));
+  for(const d of l) await db.runTransaction(async t=>{ const x = (await t.get(d.ref)).data(), fut = x.fechaISO>hoyISO() && !x.cancelada;
+    const anot = fut ? x.anot.filter(a=> a.cp!==id) : x.anot.map(a=> a.cp===id ? {...a, cp:'', pres:a.pres || (x.cancelada ? '' : 'A')} : a); t.update(d.ref, {anot, pacs:bnPacs(anot)}); });
+}
+async function bnGuardarPrueba(c, pac, nota, fila){
+  const id = await bnPruebaEnPlanilla(c, pac, nota, fila);
   await bnAnotarEn(c, {pac, prueba:true, pres:'', nota, cp:id, por:currentUser.nombre});
+  if(fila) await bnSoltarPrueba(pac, id, c);
   if(!(pac in bnAlu)) await db.collection('bienestar').doc('_alumnos').set({l:{[pac]:''}}, {merge:true});
 }
 // Planilla Clases de prueba: si ya estaba cargada ese día, se usa esa
-async function bnPruebaEnPlanilla(c, alumno, notas){
+async function bnPruebaEnPlanilla(c, alumno, notas, fila){
   const s = await db.collection('clasesPrueba').where('fechaISO','==',c.fechaISO).where('alumno','==',alumno).get();
   if(!s.empty) return s.docs[0].id;
   const nom = CP_CLASES.find(x=> mayus(c.clase).startsWith(mayus(x))) || c.clase;
+  if(fila){ await db.collection('clasesPrueba').doc(fila.id).update({fechaISO:c.fechaISO, clase:nom, hora:bnHora(c.hora), vino:false, cancelada:false, cerrado:false, proxContacto:cpDiaSiguiente(c.fechaISO), notas:(notas || `REPROGRAMADA, ERA EL ${bnCorta(fila.fechaISO)}`).slice(0, CP_NOTAS_MAX)}); return fila.id; }
   const r = await db.collection('clasesPrueba').add({fechaISO:c.fechaISO, clase:nom, hora:bnHora(c.hora), alumno, vino:false, msjProf:false, compro:false, pack:'', msjPost:false, notas:notas.slice(0, CP_NOTAS_MAX), proxContacto:cpDiaSiguiente(c.fechaISO), creadoPor:currentUser.nombre, creadoEn:firebase.firestore.FieldValue.serverTimestamp()});
   return r.id;
 }
@@ -393,14 +462,19 @@ async function bnSacar(pac){
     if(a.cp && await ummConfirm('También está en la planilla Clases de prueba. ¿La saco de ahí?')) await borrarConCopia('clasesPrueba', a.cp);
   });
 }
+// clase cancelada por Ummana: sus clases de prueba no cuentan (los meses cerrados no se tocan)
+async function bnCpCancelada(c, anot, si){
+  if(c.fechaISO.slice(0,7) < hoyISO().slice(0,7)) return;
+  for(const a of anot||[]) if(a.cp) await db.collection('clasesPrueba').doc(a.cp).update({cancelada:si}).catch(e=> console.warn('clase de prueba', e));
+}
 async function bnCancelar(cancelar){
   const c = bnClaseCid(bnV.cid);
   if(cancelar && !await ummConfirm(`¿Cancelar ${c.clase} del ${bnLarga(c.fechaISO).toLowerCase()}?${c.anot.length ? ' Los créditos de los anotados vuelven a sus packs.' : ''}`)) return;
   if(!cancelar){ const l = bnClasesDe(c.fechaISO).filter(o=> o.cid!==c.cid && !o.cancelada && bnPisa(o, c)).map(o=> `${o.clase} (${bnRango(o)})`); if(l.length){ alert('No se puede reactivar. ' + bnMsgPisa(c.area, l)); return; } }
   await bnHacer(()=> bnMarcarCancelada(c, cancelar));
 }
-function bnMarcarCancelada(c, cancelar){
-  return db.runTransaction(async t=>{
+async function bnMarcarCancelada(c, cancelar){
+  await db.runTransaction(async t=>{
     const s = await t.get(bnRefC(c.cid)), anot = s.exists ? (s.data().anot||[]) : [], sin = [], ps = [];
     for(const a of anot) if(a.pk) ps.push([a, await t.get(bnRefP(a.pk))]);
     ps.forEach(([a, sp])=>{ if(!sp.exists) return; if(cancelar) t.update(bnRefP(a.pk), {['usos.'+c.cid]: DEL()}); else if(bnQuedan(sp.data())>0) t.update(bnRefP(a.pk), {['usos.'+c.cid]: true}); else sin.push(a.pac); });
@@ -408,6 +482,7 @@ function bnMarcarCancelada(c, cancelar){
     t.set(bnRefC(c.cid), {...bnBase(c), cancelada:cancelar}, {merge:true});
     t.set(bnRefL(c.cid), bnLugar({...c, cancelada:cancelar}));
   });
+  await bnCpCancelada(c, c.anot, cancelar);
 }
 
 /* ---------- lápiz: cambiar o cancelar una clase (solo un día, o esa y todas las que siguen) ----------
@@ -480,6 +555,7 @@ async function bnAplicar({movs=[], bajas=[], limpiar=[], horario}){
       const v = {...bnBase(c), cancelada:con, movida:!con}; t.set(bnRefC(c.cid), v, {merge:true}); t.set(bnRefL(c.cid), bnLugar(v)); });
     limpiar.forEach(x=>{ t.set(bnRefC(x.cid), {...bnBase(x), cancelada:false, movida:false, anot:[], pacs:[]}); t.set(bnRefL(x.cid), bnLugar(x)); });
   });
+  for(const c of bajas) await bnCpCancelada(c, c.anot, true);
   // la planilla Clases de prueba acompaña el cambio
   for(const [id, x, otroDia] of cps) await db.collection('clasesPrueba').doc(id).update({fechaISO:x.fechaISO, hora:bnHora(x.hora), clase:CP_CLASES.find(n=> x.clase.startsWith(mayus(n))) || x.clase, ...(otroDia ? {proxContacto:cpDiaSiguiente(x.fechaISO)} : {})}).catch(e=> console.warn('clase de prueba', e));
 }

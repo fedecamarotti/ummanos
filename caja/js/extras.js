@@ -636,7 +636,7 @@ function cpOrdenadas(){
 function renderResumenCp(){
   const mesTxt = `${MESES[mesActual.month-1].toLowerCase()}`;
   document.getElementById('cpTitResumen').textContent = `Resumen de ${mesTxt}`;
-  const lista = cpLista || [];
+  const lista = (cpLista || []).filter(x=> !x.cancelada);   // las canceladas por Ummana no cuentan
   const CLASES = cpClasesMes();
   const st = {}; CLASES.forEach(c=> st[c] = [0,0,0]);
   const packs = {}; CP_PACKS.forEach(p=> packs[p] = 0);
@@ -648,9 +648,10 @@ function renderResumenCp(){
   });
   const T = [0,0,0]; lista.forEach(x=>{ T[0]++; if(x.vino) T[1]++; if(x.compro) T[2]++; });
   const pct = (v,c)=> c ? Math.round(v/c*100)+'%' : '—';
+  const pctT = v=> v[0] ? (Math.floor(v[2]/v[0]*1000 + 1e-9)/10).toLocaleString('es-AR')+'%' : '—';   // con un decimal y sin redondear para arriba: el bonus se cobra desde 40%
   const fila = (lbl, f, cls='')=> `<tr><td class="l">${lbl}</td>${CLASES.map(c=> `<td class="${cls}">${f(st[c])}</td>`).join('')}<td class="tt ${cls}">${f(T)}</td></tr>`;
   document.getElementById('cpResumen').innerHTML = `<tr><th></th>${CLASES.map(c=> `<th>${c}</th>`).join('')}<th class="tt">Total</th></tr>`
-    + fila('Clases', v=> v[0]) + fila('Asistencias', v=> v[1]) + fila('Ventas', v=> v[2], 'g') + fila('No ventas', v=> v[0]-v[2]) + fila('% Conv.', v=> pct(v[2], v[0]), 'b');
+    + fila('Clases', v=> v[0]) + fila('Asistencias', v=> v[1]) + fila('Ventas', v=> v[2], 'g') + fila('No ventas', v=> v[0]-v[2]) + fila('% Conv.', v=> v===T && mesInicioISO()>='2027-01-01' ? pctT(v) : pct(v[2], v[0]), 'b');
   const totP = Object.values(packs).reduce((a,b)=> a+b, 0);
   document.getElementById('cpPacks').innerHTML = CP_PACKS.map(p=> `<div class="cp-pk"><span>${p}</span><b>${packs[p]}</b></div>`).join('') + `<div class="cp-pk tot"><span>Total</span><b>${totP}</b></div>`;
 }
@@ -665,7 +666,7 @@ function renderClasesPrueba(){
   if(!lista.length){ tb.innerHTML = '<tr><td colspan="12" class="empty-state">No hay clases de prueba cargadas este mes. ' + (cpSoloBienestar() ? 'Se cargan desde la clase, en Bienestar.' : 'Agregalas con "+ Nueva clase de prueba".') + '</td></tr>'; return; }
   const opts = (arr, val)=> `<option value="">—</option>` + arr.map(o=> `<option ${o===val?'selected':''}>${escHtml(o)}</option>`).join('') + (val && !arr.includes(val) ? `<option selected>${escHtml(val)}</option>` : '');
   const sw = (campo, on)=> `<button type="button" class="cp-sw ${on?'on':''}" data-campo="${campo}" aria-pressed="${on?'true':'false'}"><i></i></button>`;
-  tb.innerHTML = lista.map(x=> `<tr data-id="${x.id}" class="${x.cerrado ? 'cp-cerrado' : (x.compro ? 'cp-compro' : '')}">
+  tb.innerHTML = lista.map(x=> `<tr data-id="${x.id}" class="${x.cancelada ? 'cp-cerrado cp-cancelada' : x.cerrado ? 'cp-cerrado' : (x.compro ? 'cp-compro' : '')}"${x.cancelada ? ' title="Clase cancelada por Ummana: no cuenta"' : ''}>
       <td><input type="text" readonly class="cp-fc" data-campo="fechaISO" data-iso="${x.fechaISO||''}" value="${cpFechaCorta(x.fechaISO)}"></td>
       <td><select class="cp-pill ${x.clase?'':'vacio'}" data-campo="clase">${opts(cpClasesDe((x.fechaISO||'').slice(0,7)), x.clase)}</select></td>
       <td><select class="cp-pill ${x.hora?'':'vacio'}" data-campo="hora">${opts(CP_HORAS, x.hora)}</select></td>

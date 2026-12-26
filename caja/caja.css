@@ -341,6 +341,7 @@ body:has(.overlay.show) .fab-nuevo{display:none;}   /* que no quede arriba de la
 /* negocio cerrado: fila pálida, todo transparente salvo la tecla de Estado */
 .cp-tabla tr.cp-cerrado td>*{opacity:.38;} .cp-tabla tr.cp-cerrado td>.cp-sw-estado{opacity:1 !important;}
 .cp-tabla tr.cp-compro td{background:#e5f3e1;}
+.cp-tabla tr.cp-cancelada input[data-campo=alumno]{text-decoration:line-through;}
 /* filas pintadas: todo queda "detrás" del color salvo la tecla que se tocó (Compró pack en verde, Estado en oscuro) */
 .cp-tabla tr.cp-cerrado select, .cp-tabla tr.cp-compro select{background:transparent !important;opacity:.55;}
 .cp-tabla tr.cp-cerrado .cp-sw, .cp-tabla tr.cp-cerrado input[type=checkbox], .cp-tabla tr.cp-cerrado .cp-del,
