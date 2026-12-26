@@ -3,7 +3,7 @@
    Por ahora SOLO en el usuario de Fede (puedeVerBienestar en base.js).
 
    Colecciones
-   - bienestar/_config  {horario:[…], colores:{PROFESOR:'#…'}}  si no existe, valen BN_HORARIO y BN_COLORES de acá
+   - bienestar/_config  {horario:[…]}  si no existe, vale BN_HORARIO de acá. Colores: fijos por clase (BN_COLORES)
    - bienestar/_alumnos {l:{'APELLIDO, NOMBRE': 'AAAA-MM-DD' (último vencimiento, '' si solo clase de prueba)}}
    - bienPacks/{id}     id = el del movimiento (o mm + n° de pedido de Momoyoga)
        {pac, area, n (concepto), cred, total, desde, vence, usos:{cid:true}, fijas:{cid:importe}, log:[{t,m,q,en}], origen:'mov'|'momoyoga', anulado}
@@ -22,8 +22,11 @@ const BN_HOR_DESDE = '2027-01-01';      // desde acá vale el horario fijo; ante
 const BN_AREAS_MOV = ['BIENESTAR','ALFARERIA','ENCUADERNACION','PUNTILLISMO','CURSOS Y TALLERES'];
 const BN_TIPOS = {clase:'Clases', oficio:'Oficios', taller:'Talleres'};
 const BN_AREAS = {BIENESTAR:'clase', INDIVIDUAL:'clase', ALFARERIA:'oficio', ENCUADERNACION:'oficio', PUNTILLISMO:'oficio', INMERSION:'taller', 'GRUPO DE ESTUDIO':'taller'};
-const BN_COLORES = {'LABOMBARDA, MAXI':'#74b88c','HERRERO, MARIELA':'#c9564c','FERRETI, EUGENIA':'#a07fcf','BARBIERI, PEDRO':'#5b9bc4','MARELLI, LAURA':'#e08fb0','CRUPI, ANA':'#d6b23f',
-  'ORIGONE, PAULA':'#4fb0a8','BARBIERI, EUGENIA':'#c07a4f','RAGGI, MARIANA':'#7f86bb','VACAREZZA, ALMA':'#93a94e'};
+// Un color fijo por clase (Fede, 26/12/2026). Las variantes ("- GUIADA", "(ESPECIAL FERIADO)", "SERIE 01") van con el color de su clase
+const BN_COLORES = {'TAI CHI CHUAN':'#74b88c','MEDITACION':'#c9564c','ASHTANGA MYSORE':'#a07fcf','ASHTANGA VINYASA YOGA':'#5b9bc4','HATHA YOGA':'#d6b23f','YOGA SUAVE':'#e08fb0','CHI KUNG':'#4fb0a8','CLASE INDIVIDUAL':'#8a8f98',
+  'GRUPO DE ESTUDIO Y REFLEXION DE MINDFULNESS':'#b58f73','CERAMICA ESCULTORICA':'#c07a4f','ALFARERIA ESCULTORICA':'#c07a4f','ENCUADERNACION ARTESANAL':'#7f86bb','PUNTILLISMO DECORATIVO':'#93a94e','PUNTILLISMO':'#93a94e'};
+const BN_PROFES = ['LABOMBARDA, MAXI','HERRERO, MARIELA','FERRETI, EUGENIA','BARBIERI, PEDRO','MARELLI, LAURA','CRUPI, ANA','ORIGONE, PAULA','BARBIERI, EUGENIA','RAGGI, MARIANA','VACAREZZA, ALMA'];
+const BN_ESPACIOS = {sl:'Salón', co:'Cocina'};   // SL = clases y talleres; CO = oficios
 const BN_COLOR_LIBRE = ['#8a8f98','#b58f73','#6fa3a0','#b77fa0','#a39a55'];
 const _h = (dia, hora, hasta, clase, prof, area, cupo)=> ({dia, hora, hasta, clase, prof, area, cupo, desde:BN_HOR_DESDE, fin:''});
 const BN_HORARIO = [
@@ -46,18 +49,22 @@ const bnLarga = iso=>{ const d = bnF(iso); return `${BN_SEM[d.getDay()]} ${d.get
 const bnHora = h=> String(h||'').replace(/^0/,'');
 
 /* ---------- estado ---------- */
-let bnTab = 'cal', bnMes = hoyISO().slice(0,7), bnDia = hoyISO(), bnProf = '', bnFiltro = 'activo', bnQ = '';
+let bnTab = 'cal', bnMes = hoyISO().slice(0,7), bnDia = hoyISO(), bnEsp = 'sl', bnEnMes = [], bnFiltro = 'activo', bnQ = '';
 let bnCfg = null, bnAlu = {}, bnPacks = {}, bnMovs = {}, bnClases = {}, bnListos = {}, bnErr = '';
 let bnUnsub = [], bnUnsubMes = null, bnMesSus = '';
 let bnV = null;   // ventana abierta: {cid, …} o {pac, …}
 const bnHorario = ()=> (bnCfg && Array.isArray(bnCfg.horario) ? bnCfg.horario : BN_HORARIO);
-function bnColor(prof){
-  const c = (bnCfg && bnCfg.colores) || {}; if(c[prof]) return c[prof]; if(BN_COLORES[prof]) return BN_COLORES[prof];
-  let n = 0; for(const x of String(prof||'')) n = (n*31 + x.charCodeAt(0)) >>> 0; return BN_COLOR_LIBRE[n % BN_COLOR_LIBRE.length];
+const bnNomClase = c=>{ const n = mayus(c||'').replace(/\s*\(.*$/,'').replace(/\s+-\s.*$/,'').trim(); return n==='VINYASA YOGA' ? 'ASHTANGA VINYASA YOGA' : n; };   // clase sin sus variantes
+function bnColor(clase){
+  const k = bnNomClase(clase); if(BN_COLORES[k]) return BN_COLORES[k];
+  let n = 0; for(const x of k) n = (n*31 + x.charCodeAt(0)) >>> 0; return BN_COLOR_LIBRE[n % BN_COLOR_LIBRE.length];
 }
+const bnEspacio = area=> BN_AREAS[area]==='oficio' ? 'co' : 'sl';
+let bnOcultas = new Set(); try{ bnOcultas = new Set(JSON.parse(localStorage.getItem('bnOcultas')||'[]')); }catch(_){}
+const bnSeVe = c=> bnEspacio(c.area)===bnEsp && !bnOcultas.has(bnNomClase(c.clase));
 const bnSlug = s=> mayus(s||'').replace(/[^A-Z0-9Ñ]+/g,'_').replace(/^_|_$/g,'').replace(/Ñ/g,'N');
 const bnCid = (iso, hora, clase)=> `${iso}_${hora.replace(':','')}_${bnSlug(clase)}`;
-const bnProfes = ()=> [...new Set([...Object.keys(BN_COLORES), ...bnHorario().map(h=> h.prof)])].sort();
+const bnProfes = ()=> [...new Set([...BN_PROFES, ...bnHorario().map(h=> h.prof)])].sort();
 
 /* ---------- qué da cada concepto de la Lista de precios ---------- */
 function bnDefPack(prof, concepto){
@@ -159,7 +166,8 @@ function bnMostrar(){ bnSuscribir(); bnRender(); }
 let bnRT = null;
 function bnRender(){ if(!bnVer()) return; clearTimeout(bnRT); bnRT = setTimeout(bnRenderYa, 30); }
 function bnRenderYa(){
-  document.querySelectorAll('#bnTabs [data-bn]').forEach(b=> b.classList.toggle('active', b.dataset.bn===bnTab));
+  document.querySelectorAll('#bnTabs [data-bn]').forEach(b=> b.classList.toggle('active', b.dataset.bn===(bnTab==='cal' ? bnEsp : bnTab)));
+  document.getElementById('bnOjoW').classList.toggle('col-hidden', bnTab!=='cal');
   document.getElementById('bnNav').classList.toggle('invisible', bnTab!=='cal');
   const [y,m] = bnMes.split('-').map(Number); document.getElementById('bnPeriodo').textContent = `${MESES[m-1]} ${y}`;
   const av = document.getElementById('bnAviso');
@@ -174,24 +182,23 @@ function bnRenderYa(){
 }
 function bnCalHTML(){
   const [y,m] = bnMes.split('-').map(Number), ult = new Date(y, m, 0).getDate(), dias = []; for(let d=1; d<=ult; d++) dias.push(`${bnMes}-${String(d).padStart(2,'0')}`);
-  const por = {}; dias.forEach(i=> por[i] = bnClasesDe(i));
+  const por = {}; dias.forEach(i=> por[i] = bnClasesDe(i).filter(c=> bnEspacio(c.area)===bnEsp));
+  bnEnMes = [...new Set([...bnHorario().filter(h=> bnEspacio(h.area)===bnEsp && (!h.fin || h.fin>=hoyISO())).map(h=> bnNomClase(h.clase)), ...dias.flatMap(i=> por[i].map(c=> bnNomClase(c.clase)))])].sort();
+  document.getElementById('bnOjo').classList.toggle('con-ocultos', bnEnMes.some(n=> bnOcultas.has(n)));
   const finde = dias.some(i=> [0,6].includes(bnF(i).getDay()) && por[i].length), cols = finde ? 7 : 5;
-  const profes = [...new Set(dias.flatMap(i=> por[i].map(c=> c.prof)))].filter(Boolean).sort();
-  if(bnProf && !profes.includes(bnProf)) bnProf = '';
   const item = c=>{ const n = c.anot.length, lleno = n>=c.cupo && !c.cancelada;
-    return `<button type="button" class="bn-cl${c.cancelada?' can':''}${lleno?' lleno':''}" style="--c:${bnColor(c.prof)}" data-cid="${escHtml(c.cid)}" title="${escHtml(`${c.clase} · ${c.prof} · ${n} de ${c.cupo}${c.cancelada?' · cancelada':''}`)}"><span class="h">${bnHora(c.hora)}</span><span class="n">${escHtml(c.clase)}</span><span class="q">${c.cancelada ? '' : `${n}/${c.cupo}`}</span></button>`; };
+    return `<button type="button" class="bn-cl${c.cancelada?' can':''}${lleno?' lleno':''}" style="--c:${bnColor(c.clase)}" data-cid="${escHtml(c.cid)}" title="${escHtml(`${c.clase} · ${c.prof} · ${n} de ${c.cupo}${c.cancelada?' · cancelada':''}`)}"><span class="h">${bnHora(c.hora)}</span><span class="n">${escHtml(c.clase)}</span><span class="q">${c.cancelada ? '' : `${n}/${c.cupo}`}</span></button>`; };
   let primero = dias[0]; const w = (bnF(primero).getDay()+6)%7; primero = bnMas(primero, w>=cols ? 7-w : -w);
   let celdas = ''; let sem = 0;
   for(let x=primero; x<=dias[ult-1]; x=bnMas(x,7)){ sem++; for(let k=0; k<cols; k++){ const i = bnMas(x,k), fuera = !i.startsWith(bnMes);
-    celdas += `<div class="bn-dia${fuera?' fuera':''}${i===hoyISO()?' hoy':''}"><span class="ag-mes-num">${bnF(i).getDate()}</span>${fuera ? '' : por[i].filter(c=> !bnProf || c.prof===bnProf).map(item).join('')}</div>`; } }
-  const chips = `<div class="pf-hist-chips bn-chips"><button type="button" data-pf="" class="${bnProf?'':'on'}">Todos</button>${profes.map(p=> `<button type="button" data-pf="${escHtml(p)}" class="${bnProf===p?'on':''}"><i style="background:${bnColor(p)}"></i>${escHtml(p)}</button>`).join('')}</div>`;
+    celdas += `<div class="bn-dia${fuera?' fuera':''}${i===hoyISO()?' hoy':''}"><span class="ag-mes-num">${bnF(i).getDate()}</span>${fuera ? '' : por[i].filter(bnSeVe).map(item).join('')}</div>`; } }
   // celular: la semana del día elegido y las clases de ese día
   if(!bnDia.startsWith(bnMes)) bnDia = hoyISO().startsWith(bnMes) ? hoyISO() : dias[0];
   const lun = bnMas(bnDia, -((bnF(bnDia).getDay()+6)%7)), nd = finde ? 7 : 6;
   const tira = `<div class="bn-tira" style="--n:${nd}">${Array.from({length:nd}, (_,k)=>{ const i = bnMas(lun,k); return `<button type="button" data-dia="${i}" class="${i===bnDia?'on':''}${i===hoyISO()?' hoy':''}"><small>${BN_SEM[(k+1)%7].slice(0,3)}</small>${bnF(i).getDate()}</button>`; }).join('')}</div>
     <div class="bn-sem"><button type="button" data-sem="-7">‹ Semana</button><b>${bnLarga(bnDia)}</b><button type="button" data-sem="7">Semana ›</button></div>
-    <div class="bn-lista">${bnClasesDe(bnDia).filter(c=> !bnProf || c.prof===bnProf).map(item).join('') || '<div class="empty-state">No hay clases este día.</div>'}</div>`;
-  return `${chips}<div class="bn-scroll bn-pc"><div class="bn-mes" style="--cols:${cols};--sem:${sem}">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].slice(0,cols).map(d=> `<div class="ag-mes-cab">${d}</div>`).join('')}${celdas}</div></div><div class="bn-cel">${tira}</div>`;
+    <div class="bn-lista">${bnClasesDe(bnDia).filter(bnSeVe).map(item).join('') || '<div class="empty-state">No hay clases este día.</div>'}</div>`;
+  return `<div class="bn-scroll bn-pc"><div class="bn-mes" style="--cols:${cols};--sem:${sem}">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].slice(0,cols).map(d=> `<div class="ag-mes-cab">${d}</div>`).join('')}${celdas}</div></div><div class="bn-cel">${tira}</div>`;
 }
 
 /* ---------- Alumnos ---------- */
@@ -220,9 +227,8 @@ const bnPuntos = p=> p.cred>12 ? `<span class="pend">de ${p.cred}</span>` : `<sp
 function bnHorHTML(){
   const hoy = hoyISO(), L = bnHorario().map((h,i)=> ({...h, i})).filter(h=> !h.fin || h.fin>=hoy), ord = h=> ((h.dia+6)%7)*10000 + Number(h.hora.replace(':',''));
   const bloque = t=>{ const l = L.filter(h=> (BN_AREAS[h.area]||'clase')===t).sort((a,b)=> ord(a)-ord(b));
-    return `<h3 class="bn-tit">${BN_TIPOS[t]}</h3><div class="sheet-wrap bn-hoja"><table class="bn-tabla bn-hor"><thead><tr><th>${t==='clase'?'Clase':t==='oficio'?'Oficio':'Taller'}</th><th>Día</th><th>Horario</th><th>Profesor</th><th>Cupo</th><th></th></tr></thead><tbody>${l.map(h=> `<tr><td class="left"><i class="bn-pto" style="background:${bnColor(h.prof)}"></i>${escHtml(h.clase)}</td><td>${BN_SEM[h.dia]}</td><td>${bnHora(h.hora)} a ${bnHora(h.hasta)}</td><td><select data-hp="${h.i}" aria-label="Profesor">${[...new Set([...bnProfes(), h.prof])].map(p=> `<option ${p===h.prof?'selected':''}>${escHtml(p)}</option>`).join('')}</select></td><td><input type="number" min="1" max="60" data-hc="${h.i}" value="${h.cupo}" aria-label="Cupo"></td><td><button type="button" class="editbtn" data-hx="${h.i}" title="Dejar de dar este horario">✕</button></td></tr>`).join('') || `<tr><td colspan="6" class="empty-state">${t==='taller' ? 'No hay talleres fijos. Los de un solo día se cargan con “+ Clase”.' : 'No hay horarios cargados.'}</td></tr>`}</tbody></table></div>`; };
-  const cols = `<h3 class="bn-tit">Color de cada profesor</h3><div class="bn-cols">${bnProfes().map(p=> `<label><input type="color" data-col="${escHtml(p)}" value="${bnColor(p)}">${escHtml(p)}</label>`).join('')}</div>`;
-  return `<div class="bn-scroll bn-horw">${bloque('clase')}${bloque('oficio')}${bloque('taller')}${cols}</div>`;
+    return `<h3 class="bn-tit">${BN_TIPOS[t]}</h3><div class="sheet-wrap bn-hoja"><table class="bn-tabla bn-hor"><thead><tr><th>${t==='clase'?'Clase':t==='oficio'?'Oficio':'Taller'}</th><th>Día</th><th>Horario</th><th>Profesor</th><th>Cupo</th><th></th></tr></thead><tbody>${l.map(h=> `<tr><td class="left"><i class="bn-pto" style="background:${bnColor(h.clase)}"></i>${escHtml(h.clase)}</td><td>${BN_SEM[h.dia]}</td><td>${bnHora(h.hora)} a ${bnHora(h.hasta)}</td><td><select data-hp="${h.i}" aria-label="Profesor">${[...new Set([...bnProfes(), h.prof])].map(p=> `<option ${p===h.prof?'selected':''}>${escHtml(p)}</option>`).join('')}</select></td><td><input type="number" min="1" max="60" data-hc="${h.i}" value="${h.cupo}" aria-label="Cupo"></td><td><button type="button" class="editbtn" data-hx="${h.i}" title="Dejar de dar este horario">✕</button></td></tr>`).join('') || `<tr><td colspan="6" class="empty-state">${t==='taller' ? 'No hay talleres fijos. Los de un solo día se cargan con “+ Clase”.' : 'No hay horarios cargados.'}</td></tr>`}</tbody></table></div>`; };
+  return `<div class="bn-scroll bn-horw">${bloque('clase')}${bloque('oficio')}${bloque('taller')}</div>`;
 }
 const bnGuardarCfg = async c=>{ try{ await db.collection('bienestar').doc('_config').set(c, {merge:true}); }catch(e){ alert('No se pudo guardar: ' + e.message); } bnRender(); };
 async function bnCambiarHorario(i, campo, v){
@@ -249,7 +255,7 @@ function bnPintarVentana(deFondo){
 }
 function bnClaseHTML(){
   const c = bnClaseCid(bnV.cid); if(!c) return '<div class="empty-state">Esta clase ya no está.</div>';
-  return `<h2><i class="bn-pto" style="background:${bnColor(c.prof)}"></i>${escHtml(c.clase)}</h2><div class="modal-sub">${bnLarga(c.fechaISO)} · ${bnHora(c.hora)}${c.hasta ? ' a '+bnHora(c.hasta) : ''}</div>
+  return `<h2><i class="bn-pto" style="background:${bnColor(c.clase)}"></i>${escHtml(c.clase)}</h2><div class="modal-sub">${bnLarga(c.fechaISO)} · ${bnHora(c.hora)}${c.hasta ? ' a '+bnHora(c.hasta) : ''}</div>
   ${c.cancelada ? `<div class="bn-av mal"><b>Clase cancelada.</b> Los créditos de los anotados volvieron a sus packs. <button type="button" class="bn-lk" data-reac>Reactivar</button></div>` : ''}
   <div class="row2"><div class="field"><label>Profesor de este día</label><select id="bnProfDia">${[...new Set([...bnProfes(), c.prof])].filter(Boolean).map(p=> `<option ${p===c.prof?'selected':''}>${escHtml(p)}</option>`).join('')}</select></div><div class="field bn-cupo"><label>Cupo de este día</label><input type="number" id="bnCupoDia" min="1" max="60" value="${c.cupo}"></div></div>
   ${c.cancelada ? '' : `<div class="field"><label>Anotar alumno</label><div class="combo"><div class="ac-wrap" style="flex:1"><input type="text" id="bnPac" placeholder="Escribí el apellido…" autocomplete="off" data-ac-al-escribir value="${escHtml(bnV.al||'')}"></div><button type="button" class="addbtn" data-nuevopac title="Alumno nuevo">+</button></div></div><div id="bnConf"></div>`}
@@ -424,14 +430,21 @@ async function bnCrearClase(){
   await bnHacer(async ()=>{
     if(v('bnNR')==='s') await db.collection('bienestar').doc('_config').set({horario:[...bnHorario().map(h=> ({...h})), {dia:bnF(f).getDay(), hora, hasta, clase, prof, area, cupo, desde:f, fin:''}]}, {merge:true});
     else await bnRefC(bnCid(f, hora, clase)).set({fechaISO:f, hora, hasta, clase, area, prof, cupo, cancelada:false, suelta:true, anot:[], pacs:[]});
-    bnMes = f.slice(0,7); bnDia = f; bnTab = 'cal'; bnCerrar(); bnRender();
+    bnMes = f.slice(0,7); bnDia = f; bnTab = 'cal'; bnEsp = bnEspacio(area); bnOcultas.delete(bnNomClase(clase)); bnCerrar(); bnRender();
   });
 }
 
 /* ---------- eventos ---------- */
 (function(){
   const $ = id=> document.getElementById(id);
-  document.querySelectorAll('#bnTabs [data-bn]').forEach(b=> b.onclick = ()=>{ bnTab = b.dataset.bn; $('bnCont').innerHTML = ''; bnRender(); });
+  document.querySelectorAll('#bnTabs [data-bn]').forEach(b=> b.onclick = ()=>{ const v = b.dataset.bn; if(BN_ESPACIOS[v]){ bnTab = 'cal'; bnEsp = v; } else bnTab = v; $('bnOjoPop').classList.add('col-hidden'); $('bnCont').innerHTML = ''; bnRender(); });
+  // ojito: qué clases se ven (queda guardado en este navegador), igual que en la Agenda
+  const lista = ()=> $('bnOjoPop').innerHTML = `<div class="ag-ojo-acc"><button type="button" data-todo="ver">Ver todas</button><button type="button" data-todo="ocultar">Ocultar todas</button></div>${bnEnMes.map(n=> `<label class="ag-ojo-it"><input type="checkbox" value="${escHtml(n)}"${bnOcultas.has(n)?'':' checked'}><i style="background:${bnColor(n)};border-color:${bnColor(n)}"></i><span>${escHtml(n)}</span></label>`).join('')}`;
+  const guardar = ()=>{ try{ localStorage.setItem('bnOcultas', JSON.stringify([...bnOcultas])); }catch(_){} bnRender(); };
+  $('bnOjo').onclick = e=>{ e.stopPropagation(); const p = $('bnOjoPop'), abrir = p.classList.contains('col-hidden'); if(abrir) lista(); p.classList.toggle('col-hidden', !abrir); };
+  $('bnOjoPop').addEventListener('click', e=>{ e.stopPropagation(); const t = e.target.closest('[data-todo]'); if(!t) return; bnEnMes.forEach(n=> t.dataset.todo==='ver' ? bnOcultas.delete(n) : bnOcultas.add(n)); lista(); guardar(); });
+  $('bnOjoPop').addEventListener('change', e=>{ const i = e.target; if(i.checked) bnOcultas.delete(i.value); else bnOcultas.add(i.value); guardar(); });
+  document.addEventListener('click', ()=> $('bnOjoPop').classList.add('col-hidden'));
   const mover = n=>{ const [y,m] = bnMes.split('-').map(Number); bnMes = bnISO(new Date(y, m-1+n, 1)).slice(0,7); bnRender(); };
   $('bnPrev').onclick = ()=> mover(-1); $('bnNext').onclick = ()=> mover(1);
   $('bnHoy').onclick = ()=>{ bnDia = hoyISO(); bnMes = bnDia.slice(0,7); bnRender(); };
@@ -440,7 +453,6 @@ async function bnCrearClase(){
   cont.addEventListener('click', async e=>{
     const b = e.target.closest('button, tr[data-pac]'); if(!b) return; const d = b.dataset;
     if(d.cid) bnAbrir({cid:d.cid});
-    else if('pf' in d){ bnProf = d.pf; bnRender(); }
     else if(d.dia){ bnDia = d.dia; bnMes = d.dia.slice(0,7); bnRender(); }
     else if(d.sem){ bnDia = bnMas(bnDia, +d.sem); bnMes = bnDia.slice(0,7); bnRender(); }
     else if('momo' in d) bnImpAbrir();
@@ -452,8 +464,7 @@ async function bnCrearClase(){
   cont.addEventListener('change', e=>{ const t = e.target, d = t.dataset;
     if(t.id==='bnFiltro'){ bnFiltro = t.value; bnFilasAlumnos(); }
     else if(d.hp){ t.blur(); bnCambiarHorario(+d.hp, 'prof', t.value); }
-    else if(d.hc){ const n = Math.floor(+t.value); t.blur(); if(n>0) bnCambiarHorario(+d.hc, 'cupo', n); else bnRender(); }
-    else if(d.col){ t.blur(); bnGuardarCfg({colores:{[d.col]:t.value}}); } });
+    else if(d.hc){ const n = Math.floor(+t.value); t.blur(); if(n>0) bnCambiarHorario(+d.hc, 'cupo', n); else bnRender(); } });
   $('bnX').onclick = bnCerrar;
   const w = $('bnVent');
   w.addEventListener('click', async e=>{
