@@ -507,8 +507,8 @@ async function bnEspejoYa(){
     const W = [];
     Object.entries(debe).forEach(([id, t])=>{ const h = hay[id]; if(!h || Object.keys(t).some(k=> h[k]!==t[k])) W.push([id, t]); });
     Object.entries(hay).forEach(([id, h])=>{ if(!debe[id] && h.estado!=='cancelado') W.push([id, {...h, estado:'cancelado'}]); });
-    for(let i=0; i<W.length; i+=200){ const b = db.batch();
-      W.slice(i, i+200).forEach(([id, t])=>{ b.set(col.doc(id), {...t, modificadoPor:currentUser.nombre, modificadoEn:firebase.firestore.FieldValue.serverTimestamp()}); b.set(agLugares().doc(id), agLugarDe(t)); });
+    for(let i=0; i<W.length; i+=6){ const b = db.batch();   // de a 6: las reglas leen el lugar de cada turno y Firestore admite 20 lecturas por tanda
+      W.slice(i, i+6).forEach(([id, t])=>{ b.set(col.doc(id), {...t, modificadoPor:currentUser.nombre, modificadoEn:firebase.firestore.FieldValue.serverTimestamp()}); b.set(agLugares().doc(id), agLugarDe(t)); });
       b.set(agCandado(), {v:firebase.firestore.FieldValue.increment(1), por:currentUser.nombre}, {merge:true}); await b.commit(); }
   }catch(e){ console.error('bienestar: BL en la Agenda', e); alert('Las clases de BL no se pudieron marcar en la Agenda: ' + agTxtError(e)); }
 }
