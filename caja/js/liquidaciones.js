@@ -373,8 +373,19 @@ document.getElementById('lqNueva').onclick = ()=> lqAbrir(lqNueva('', lqKey(lqMe
 
 /* ---------- Gráficos ---------- */
 // Sueldos y clases: por período trabajado (= mes anterior a la liquidación), como la planilla de sueldos.
-// Los honorarios que Gaby y Victoria le pagan a Fede no son sueldo: no suman.
-// Personal: todo lo del personal + los sueldos fijos (ej. sueldo administración de Pedro); Profesores: el resto (clases, talleres, jornadas…)
+// Qué suma cada gráfico (regla de Fede, 24 y 26/12/2026):
+//   Personal   = sueldos (fijos o por horas, con viático) + aguinaldo + vacaciones + bonus clases
+//   Profesores = clases y talleres (incluye grupo de estudio)
+//   Alquileres = horas de alquiler + horas extras
+// Nada más: ni suplementación, ni % de jornadas o ventas, ni libros, geles, honorarios u "otros"
+function lqGrafDe(l, it){
+  const c = normBusqueda(String(it.c||'')).toUpperCase().trim(), an = it.anexo!=null ? ((l.anexos||[])[it.anexo] || {}).tipo : null;
+  if(an) return an==='horas' ? 'per' : (an==='clases' || an==='taller') ? 'prof' : '';
+  if(it.cat==='sueldo' || /^(SUELDO|HORAS SECRETARIA|HORAS MANTENIMIENTO|BONUS)/.test(c) || /\b(AGUINALDO|VACACIONES)\b/.test(c)) return 'per';
+  if(/^(CLASES?|TALLER(ES)?|GRUPO DE ESTUDIO)\b/.test(c)) return 'prof';
+  return '';
+}
+const lqEsAlquiler = it=> it.cat==='alq' || /^HORAS? EXTRAS?\b/i.test(String(it.c||'').trim());
 const lqMesSueldo = mesLiq=> lqSumMes(mesLiq, -1);
 function lqSerieSueldos(){
   const ks = new Set(Object.keys(LQ_HIST_SUELDOS));
@@ -382,8 +393,7 @@ function lqSerieSueldos(){
   return [...ks].sort().map(k=>{
     if(LQ_HIST_SUELDOS[k]) return {k, per: LQ_HIST_SUELDOS[k][0], prof: LQ_HIST_SUELDOS[k][1]};
     let per = 0, prof = 0;
-    lqTodas.filter(l=> lqMesSueldo(l.mes)===k).forEach(l=>{ const p = lqPersona(l.persona), personal = p && p.grupo==='personal';
-      (l.prof||[]).forEach(it=>{ if(lqHonDe(l.persona, 'prof', it)) return; const v = lqItemImporte(l, it); if(personal || it.cat==='sueldo') per += v; else prof += v; }); });
+    lqTodas.filter(l=> lqMesSueldo(l.mes)===k).forEach(l=> (l.prof||[]).forEach(it=>{ const g = lqGrafDe(l, it), v = lqItemImporte(l, it); if(g==='per') per += v; else if(g==='prof') prof += v; }));
     return {k, per, prof};
   });
 }
@@ -392,7 +402,7 @@ const lqMesAlq = mesLiq=> mesLiq;
 function lqSerieAlq(){
   const m = {...LQ_HIST_ALQ};
   lqTodas.forEach(l=>{ if(LQ_HIST_ALQ[l.mes]) return;
-    m[l.mes] = (m[l.mes]||0) + (l.ummana||[]).filter(it=> it.cat==='alq').reduce((s,it)=> s + lqItemImporte(l, it), 0); });
+    m[l.mes] = (m[l.mes]||0) + (l.ummana||[]).filter(lqEsAlquiler).reduce((s,it)=> s + lqItemImporte(l, it), 0); });
   return Object.keys(m).sort().map(k=> ({k, v: m[k]}));
 }
 function lqGraficos(sel){
