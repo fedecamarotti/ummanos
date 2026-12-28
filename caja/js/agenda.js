@@ -5,7 +5,7 @@
    Regla de semana: cada día se cuenta por su ocurrencia en el mes
    (1er lunes = semana 1, ...). La 5ª ocurrencia repite la semana 1.
    Bloques:
-   - plantilla (agendaBloques/_plan): los bloques fijos de Semana 1–4
+   - ocupación por mes (agendaBloques/_planMeses y, hasta 2026, _plan): los bloques fijos de Semana 1–4
    - cambios de un día (agendaBloques con fechaISO): tipo 'agrega' o 'quita'
    ===================================================================== */
 const AG_INI = 8, AG_FIN = 20;          // horario del centro
@@ -147,7 +147,13 @@ let agVista = window.matchMedia('(max-width: 760px)').matches ? 'dia' : 'semana'
 let agTurnos = [];
 let agSeries = [];                      // bloqueos que se repiten (recurrente:true)
 let agUnsubSeries = null;
-let agPlan = agPlanDefecto();          // mapa de Ocupación (agendaBloques/_plan): solo de referencia
+/* Mapa de Ocupación, solo de referencia. Es por mes (28/12/2026): agendaBloques/_planMeses = {meses:{'2027-01': semanas}}; cada mes usa la última
+   versión cargada hasta ese mes, y si no hay ninguna, _plan (lo que había hasta diciembre 2026, ya no se modifica).
+   Un cambio vale desde el mes que se está viendo en adelante; los anteriores quedan como estaban. */
+let agPlan = agPlanDefecto(), agPlanMeses = {};
+const agYM = (d = agFecha)=> agISO(d).slice(0,7);
+const agMesTxt = ym=> `${AG_MESES[Number(ym.slice(5))-1]} ${ym.slice(0,4)}`;
+const agPlanDe = (ym, meses = agPlanMeses)=>{ const k = Object.keys(meses).filter(x=> x<=ym).sort().pop(); return k ? meses[k] : agPlan; };
 let agCal = agUnirSueros(agPlanDefecto());           // plantilla del Calendario (agendaBloques/_calendario): independiente del mapa
 let agUnsubCal = null;
 let agCambios = [];                     // bloques de un día (semana visible)
@@ -232,7 +238,7 @@ function agDiasVisibles(){
 function agTodasLasAgendas(){
   if(agEsp) return agProfsEsp().filter(agPermitido);
   const s = new Set();
-  [agPlan, agCal].forEach(pl=> Object.values(pl).forEach(sem=> Object.values(sem).forEach(l=> (l||[]).forEach(b=>{ if(!agEsBloqueDeEsp(b)) s.add(b.p); }))));
+  [agPlanDe(agYM()), agCal].forEach(pl=> Object.values(pl).forEach(sem=> Object.values(sem).forEach(l=> (l||[]).forEach(b=>{ if(!agEsBloqueDeEsp(b)) s.add(b.p); }))));
   agCambios.forEach(x=> { if(x.tipo==='agrega' && x.estado!=='anulado' && !agEsBloqueDeEsp(x)) s.add(x.p); });
   return [...s].filter(agPermitido).sort((a,b)=> a.localeCompare(b));
 }
@@ -262,6 +268,7 @@ function agOirTurnos(filtrar, alLlegar, donde){
 }
 function agSuscribir(){
   if(!agUnsubPlan){
+    db.collection('agendaBloques').doc('_planMeses').onSnapshot(s=>{ agPlanMeses = (s.exists && s.data().meses) || {}; if(vistaActual==='agenda') agRender(); }, e=> console.error('agenda plan por mes', e));
     agUnsubPlan = db.collection('agendaBloques').doc('_plan').onSnapshot(s=>{
       if(s.exists && s.data().semanas) agPlan = s.data().semanas;
       if(vistaActual==='agenda') agRender();
@@ -732,18 +739,14 @@ function agRenderOcup(){
   agOcPintados = [];
   document.getElementById('agPeriodo').textContent = agPeriodoTxt();
   const cont = document.getElementById('agOcup');
-  const y = agFecha.getFullYear(), m = agFecha.getMonth();
-  // qué fechas del mes caen en cada semana
-  const fechasDe = {1:{},2:{},3:{},4:{}};
-  const ult = new Date(y, m+1, 0).getDate();
-  for(let d=1; d<=ult; d++){ const f = new Date(y,m,d), w = f.getDay(); if(w<1||w>5) continue; const s = agSemanaDe(f); (fechasDe[s][w] = fechasDe[s][w] || []).push(d); }
+  const plan = agPlanDe(agYM());   // siempre 4 semanas, sin fechas
   const filasN = (AG_FIN-AG_INI);   // filas de 60 min
   const total = 5*2*(AG_FIN-AG_INI)*60;
   let html = '';
   for(let s=1; s<=4; s++){
     let ocupadas = 0;
     const celda = {}; // `${w}|${c}|${fila}` -> bloque
-    for(let w=1; w<=5; w++) ((agPlan[s]||{})[w]||[]).forEach(b=>{
+    for(let w=1; w<=5; w++) ((plan[s]||{})[w]||[]).forEach(b=>{
       ocupadas += agMin(b.h)-agMin(b.d);
       if(!agVisible(b.p)) return;
       for(let f=Math.floor((agMin(b.d)-AG_INI*60)/60); f<Math.ceil((agMin(b.h)-AG_INI*60)/60); f++){ if(f>=0 && !celda[`${w}|${b.c}|${f}`]) celda[`${w}|${b.c}|${f}`] = b; }
@@ -766,7 +769,7 @@ function agRenderOcup(){
     const pct = Math.round(ocupadas/total*100);
     const libres = Math.round((total-ocupadas)/60*10)/10;
     html += `<div class="ag-oc-sem"><div class="ag-oc-cab"><b>Semana ${s}</b><span>${pct}% ocupado · ${String(libres).replace('.',',')} h libres</span></div>
-      <div class="ag-oc-scroll"><table class="ag-oc-tab"><thead><tr><th></th>${AG_DIAS.map((dn,i)=> `<th colspan="2">${dn}<small>${(fechasDe[s][i+1]||[]).join(' · ')}</small></th>`).join('')}</tr>
+      <div class="ag-oc-scroll"><table class="ag-oc-tab"><thead><tr><th></th>${AG_DIAS.map(dn=> `<th colspan="2">${dn}</th>`).join('')}</tr>
       <tr class="sub"><th></th>${AG_DIAS.map(()=> '<th>C1</th><th class="c2">C2</th>').join('')}</tr></thead><tbody>${filas}</tbody></table></div></div>`;
   }
   cont.innerHTML = `<div class="ag-oc-semanas">${html}</div>`;
@@ -1168,11 +1171,11 @@ let agBloqueModo = 'dia', agBloqueSW = null;   // en modo plan: {s, w}
 function agAbrirBloque(b, pre, modo='dia'){
   agBloqueEdit = b || null; agBloqueModo = modo;
   const d = b || pre || {fechaISO: agISO(agFecha), c:'C1', d:'08:00', h:'12:00', p:''};
-  agBloqueSW = modo==='plan' ? {s: d._sem, w: d._w} : null;
+  agBloqueSW = modo==='plan' ? {s: d._sem, w: d._w, ym: agYM()} : null;
   document.getElementById('agbTitulo').textContent = (b ? 'Modificar bloque' : 'Nuevo bloque') + (modo==='plan' ? ' · mapa de ocupación' : (agEsp ? ' · ' + agEsp : ''));
   document.getElementById('agbFechaWrap').classList.toggle('col-hidden', modo==='plan');
   document.getElementById('agbDonde').classList.toggle('col-hidden', modo!=='plan');
-  if(modo==='plan') document.getElementById('agbDondeTxt').textContent = `Semana ${d._sem} · ${AG_DIAS[d._w-1]}`;
+  if(modo==='plan') document.getElementById('agbDondeTxt').textContent = `Semana ${d._sem} · ${AG_DIAS[d._w-1]} · desde ${agMesTxt(agBloqueSW.ym)}`;
   else document.getElementById('agbFecha').value = d.fechaISO;
   document.querySelectorAll('#agbCons [data-c]').forEach(x=> x.classList.toggle('on', (d.c||'C1')==='ambos' || x.dataset.c===(d.c||'C1')));
   document.getElementById('agbCons').closest('.field').classList.toggle('col-hidden', !!agEsp);   // en C3 el bloque es de C3
@@ -1183,7 +1186,7 @@ function agAbrirBloque(b, pre, modo='dia'){
   document.getElementById('agbHasta').innerHTML = agOpcionesHasta(d.d, d.h, paso);
   document.getElementById('agbQuitar').classList.toggle('col-hidden', !b);
   document.getElementById('agbAviso').textContent = modo==='plan'
-    ? 'Cambia el mapa de ocupación. El calendario no se toca.'
+    ? `Vale desde ${agMesTxt(agBloqueSW.ym)} en adelante; los meses anteriores quedan como están. El calendario no se toca.`
     : 'Cambia el calendario. El mapa de ocupación no se toca.';
   document.getElementById('agbAlcanceWrap').classList.toggle('col-hidden', modo==='plan');
   document.getElementById('agbAlcance').value = 'dia';
@@ -1192,9 +1195,27 @@ function agAbrirBloque(b, pre, modo='dia'){
   if(!b) setTimeout(()=> document.getElementById('agbProf').focus(), 50);
 }
 const agCerrarBloque = ()=> document.getElementById('overlayAgBloque').classList.remove('show');
+// Ocupación: aplica el cambio en el mes ym y, si ya hay meses posteriores con cambios propios, también en ellos (salvo donde ese bloque ya se había cambiado)
+async function agGuardarPlanMes({s, w, ym}, orig, nuevo){
+  const ref = db.collection('agendaBloques').doc('_planMeses');
+  const meses = await db.runTransaction(async t=>{
+    const d = await t.get(ref), m = JSON.parse(JSON.stringify((d.exists && d.data().meses) || {}));
+    if(!m[ym]) m[ym] = JSON.parse(JSON.stringify(agPlanDe(ym, m)));
+    Object.keys(m).filter(k=> k>=ym).forEach(k=>{
+      const sem = m[k][s] = m[k][s] || {}, l = sem[w] = sem[w] || [], i = orig ? l.findIndex(x=> agMismo(x, orig)) : -1;
+      if(k>ym && orig && i<0) return;
+      if(i>=0) l.splice(i, 1);
+      if(nuevo && !(k>ym && l.some(x=> (x.c===nuevo.c || x.c==='ambos' || nuevo.c==='ambos') && agMin(x.d) < agMin(nuevo.h) && agMin(nuevo.d) < agMin(x.h)))) l.push(agLimpio(nuevo));
+      else if(nuevo && i>=0) l.push(agLimpio(orig));   // en un mes posterior no entra: queda como estaba
+    });
+    t.set(ref, {meses:m, modificadoPor: currentUser.nombre, modificadoEn: firebase.firestore.FieldValue.serverTimestamp()});
+    return m;
+  });
+  agPlanMeses = meses;
+}
 async function agGuardarPlantilla(doc, nuevo){
   await db.collection('agendaBloques').doc(doc).set({semanas: nuevo, modificadoPor: currentUser.nombre, modificadoEn: firebase.firestore.FieldValue.serverTimestamp()});
-  if(doc==='_plan') agPlan = nuevo; else agCal = nuevo;
+  agCal = nuevo;
 }
 // Aplica (desplegable, 15/12/2026): solo este día / siempre el 1er (2do…) miércoles / todos los miércoles
 function agPintarAlcance(){
@@ -1236,11 +1257,11 @@ async function agGuardarBloque(quitar){
     if(modo==='dia' && !fechaISO){ alert('Elegí la fecha.'); return; }
     if(!p || !(agEsp ? agProfsEsp() : agProfs()).includes(p)){ alert(agEsp ? `Elegí la profesional de la lista de ${agEsp}.` : 'Elegí el profesional / área de la lista (como está cargado en el sistema).'); return; }
     if(agMin(nuevo.h) <= agMin(nuevo.d)){ alert('El "hasta" tiene que ser después del "desde".'); return; }
-    const otros = modo==='plan' ? ((agPlan[agBloqueSW.s]||{})[agBloqueSW.w]||[]) : agBloquesDe(agDeISO(fechaISO));
+    const otros = modo==='plan' ? ((agPlanDe(agBloqueSW.ym)[agBloqueSW.s]||{})[agBloqueSW.w]||[]) : agBloquesDe(agDeISO(fechaISO));
     const pisa = otros.filter(x=> (modo==='plan' ? (x.c===nuevo.c || x.c==='ambos' || nuevo.c==='ambos') : agSeCruzan(agLugaresBloque(x), agLugaresBloque(nuevo))) && !(orig && agMismo(x,orig)) && agMin(x.d) < agMin(nuevo.h) && agMin(nuevo.d) < agMin(x.h));
     if(pisa.length && !await ummConfirm(`Se pisa con ${pisa.map(x=> x.p+' '+agHoraTxt(x.d)+'–'+agHoraTxt(x.h)).join(', ')} en ${nuevo.c==="ambos"?"C1 y C2":nuevo.c}. ¿Guardar igual?`, {si:'Guardar igual', no:'Volver'})) return;
   } else {
-    if(!await ummConfirm(modo==='plan' ? 'Se quita el bloque del mapa de ocupación. ¿Seguir?' : siempre ? 'Se quita el bloque del calendario todas las semanas que corresponden. ¿Seguir?' : 'Se quita el bloque solo de este día del calendario. ¿Seguir?', {si:'Quitar', no:'Volver'})) return;
+    if(!await ummConfirm(modo==='plan' ? `Se quita el bloque del mapa de ocupación desde ${agMesTxt(agBloqueSW.ym)} en adelante. ¿Seguir?` : siempre ? 'Se quita el bloque del calendario todas las semanas que corresponden. ¿Seguir?' : 'Se quita el bloque solo de este día del calendario. ¿Seguir?', {si:'Quitar', no:'Volver'})) return;
   }
   if(nuevo && modo==='dia'){
     // turnos de otros profesionales que ya están dados en ese lugar y horario
@@ -1254,12 +1275,7 @@ async function agGuardarBloque(quitar){
   const btn = document.getElementById('agbGuardar'); btn.disabled = true;
   try{
     if(modo==='plan'){
-      const {s, w} = agBloqueSW;
-      const plan = JSON.parse(JSON.stringify(agPlan));
-      plan[s] = plan[s] || {}; plan[s][w] = plan[s][w] || [];
-      if(orig){ const i = plan[s][w].findIndex(x=> agMismo(x, orig)); if(i>=0) plan[s][w].splice(i,1); }
-      if(nuevo) plan[s][w].push(agLimpio(nuevo));
-      await agGuardarPlantilla('_plan', plan);
+      await agGuardarPlanMes(agBloqueSW, orig, nuevo);
     } else if(siempre){
       const d = agDeISO(fechaISO), s = agSemanaDe(d), w = d.getDay();
       const cal = JSON.parse(JSON.stringify(agCal));
