@@ -68,7 +68,7 @@ function agUnirSueros(plan){
   Object.values(out).forEach(sem=> Object.keys(sem).forEach(w=>{
     const l = sem[w] || [];
     l.filter(b=> b.p===AG_SUE && b.c==='C1').forEach(b1=>{
-      const i2 = l.findIndex(b2=> b2.p===AG_SUE && b2.c==='C2' && b2.d===b1.d && b2.h===b1.h);
+      const i2 = l.findIndex(b2=> b2.p===AG_SUE && b2.c==='C2' && b2.d===b1.d && b2.h===b1.h && (b2.ini||'')===(b1.ini||'') && (b2.fin||'')===(b1.fin||''));
       if(i2>=0){ l.splice(i2,1); b1.c = 'ambos'; }
     });
   }));
@@ -221,13 +221,25 @@ function agIniciarProf(){
   agOcultos = new Set();   // el ojito arranca mostrando todo lo que tiene habilitado
 }
 
+// bloques fijos del calendario: ini / fin = desde y hasta qué día valen (vacío = siempre). Un cambio vale desde la fecha elegida; lo anterior queda como estaba (28/12/2026)
+const agVigente = (b, iso)=> !(b.ini && iso < b.ini) && !(b.fin && iso > b.fin);
+function agCambiarFijo(cal, s, w, orig, nuevo, F){
+  const sem = cal[s] = cal[s] || {}, l = sem[w] = sem[w] || []; let puesto = false;
+  if(orig) [...l].forEach(x=>{
+    if(!agMismo(x, orig) || (x.fin && x.fin < F)) return;
+    const ini = x.ini && x.ini > F ? x.ini : F, fin = x.fin;
+    if(x.ini && x.ini >= F) l.splice(l.indexOf(x), 1); else x.fin = agISO(agSumar(agDeISO(F), -1));
+    if(nuevo){ l.push({...agLimpio(nuevo), ini, ...(fin ? {fin} : {})}); puesto = true; }
+  });
+  if(nuevo && !puesto && !l.some(x=> agMismo(x, nuevo) && (x.e||'')===(nuevo.e||'') && !x.fin && !(x.ini && x.ini > F))) l.push({...agLimpio(nuevo), ini:F});
+}
 function agBloquesDe(d, cambios = agCambios){
   const w = d.getDay();   // sábado y domingo: solo hay si se cargó un bloque (BL)
   const iso = agISO(d), sem = agSemanaDe(d);
   const delDia = cambios.filter(x=> x.fechaISO===iso && x.estado!=='anulado');
   const quitas = delDia.filter(x=> x.tipo==='quita');
   const base = ((agCal[sem]||{})[w] || []).map((b,i)=> ({...b, _src:'cal', _sem:sem, _w:w, _i:i}))
-    .filter(b=> !quitas.some(q=> agMismo(q,b)));
+    .filter(b=> agVigente(b, iso) && !quitas.some(q=> agMismo(q,b)));
   const agrega = delDia.filter(x=> x.tipo==='agrega').map(x=> ({c:x.c, p:x.p, d:x.d, h:x.h, e:x.e||'', col:x.col||'', _src:'dia', _id:x.id}));
   return [...base, ...agrega];
 }
@@ -1187,7 +1199,7 @@ function agAbrirBloque(b, pre, modo='dia'){
   document.getElementById('agbQuitar').classList.toggle('col-hidden', !b);
   document.getElementById('agbAviso').textContent = modo==='plan'
     ? `Vale desde ${agMesTxt(agBloqueSW.ym)} en adelante; los meses anteriores quedan como están. El calendario no se toca.`
-    : 'Cambia el calendario. El mapa de ocupación no se toca.';
+    : 'Los cambios valen desde la fecha elegida; lo anterior queda como estaba. El mapa de ocupación no se toca.';
   document.getElementById('agbAlcanceWrap').classList.toggle('col-hidden', modo==='plan');
   document.getElementById('agbAlcance').value = 'dia';
   if(modo!=='plan') agPintarAlcance();
@@ -1224,8 +1236,8 @@ function agPintarAlcance(){
   const sel = document.getElementById('agbAlcance');
   const dia = ok ? ['domingo',...AG_DIAS.map(x=> x.toLowerCase()),'sábado'][w] : '';
   const ord = ok ? ['1er','2do','3er','4to'][agSemanaDe(d)-1] : '';
-  sel.querySelector('[value="siempre"]').textContent = ok ? `Siempre el ${ord} ${dia} del mes` : 'Siempre';
-  sel.querySelector('[value="todas"]').textContent = ok ? `Todos los ${dia}${w%6 ? '' : 's'}` : 'Todas las semanas';
+  sel.querySelector('[value="siempre"]').textContent = ok ? `Siempre el ${ord} ${dia} del mes, desde el ${d.getDate()}/${d.getMonth()+1}` : 'Siempre';
+  sel.querySelector('[value="todas"]').textContent = ok ? `Todos los ${dia}${w%6 ? '' : 's'}, desde el ${d.getDate()}/${d.getMonth()+1}` : 'Todas las semanas';
   sel.querySelectorAll('[value="siempre"],[value="todas"]').forEach(o=> o.disabled = !ok);
   if(!ok) sel.value = 'dia';
 }
@@ -1261,7 +1273,7 @@ async function agGuardarBloque(quitar){
     const pisa = otros.filter(x=> (modo==='plan' ? (x.c===nuevo.c || x.c==='ambos' || nuevo.c==='ambos') : agSeCruzan(agLugaresBloque(x), agLugaresBloque(nuevo))) && !(orig && agMismo(x,orig)) && agMin(x.d) < agMin(nuevo.h) && agMin(nuevo.d) < agMin(x.h));
     if(pisa.length && !await ummConfirm(`Se pisa con ${pisa.map(x=> x.p+' '+agHoraTxt(x.d)+'–'+agHoraTxt(x.h)).join(', ')} en ${nuevo.c==="ambos"?"C1 y C2":nuevo.c}. ¿Guardar igual?`, {si:'Guardar igual', no:'Volver'})) return;
   } else {
-    if(!await ummConfirm(modo==='plan' ? `Se quita el bloque del mapa de ocupación desde ${agMesTxt(agBloqueSW.ym)} en adelante. ¿Seguir?` : siempre ? 'Se quita el bloque del calendario todas las semanas que corresponden. ¿Seguir?' : 'Se quita el bloque solo de este día del calendario. ¿Seguir?', {si:'Quitar', no:'Volver'})) return;
+    if(!await ummConfirm(modo==='plan' ? `Se quita el bloque del mapa de ocupación desde ${agMesTxt(agBloqueSW.ym)} en adelante. ¿Seguir?` : siempre ? `Se quita el bloque del calendario en todas las semanas que corresponden, desde el ${agDeISO(fechaISO).getDate()}/${agDeISO(fechaISO).getMonth()+1} en adelante. Lo anterior queda como estaba. ¿Seguir?` : 'Se quita el bloque solo de este día del calendario. ¿Seguir?', {si:'Quitar', no:'Volver'})) return;
   }
   if(nuevo && modo==='dia'){
     // turnos de otros profesionales que ya están dados en ese lugar y horario
@@ -1280,10 +1292,10 @@ async function agGuardarBloque(quitar){
       const d = agDeISO(fechaISO), s = agSemanaDe(d), w = d.getDay();
       const cal = JSON.parse(JSON.stringify(agCal));
       const semanas = alcance==='todas' ? [1,2,3,4] : [s];   // "todos los miércoles": las 4 semanas del mes
-      if(orig && orig._src==='cal'){ const l = cal[orig._sem][orig._w]; const i = l.findIndex(x=> agMismo(x, orig)); if(i>=0) l.splice(i,1); }
-      if(orig && alcance==='todas') semanas.forEach(k=>{ const l = (cal[k]||{})[w]; if(l){ const i = l.findIndex(x=> agMismo(x, orig)); if(i>=0) l.splice(i,1); } });
+      const mismoLugar = orig && orig._src==='cal' && orig._w===w && (alcance==='todas' || orig._sem===s);
+      if(orig && orig._src==='cal' && !mismoLugar) agCambiarFijo(cal, orig._sem, orig._w, orig, null, orig.fechaISO || fechaISO);   // se pasó a otro día: el viejo termina ahí
+      semanas.forEach(k=> agCambiarFijo(cal, k, w, mismoLugar || (orig && orig._src==='dia' && alcance==='todas') ? orig : null, nuevo, fechaISO));
       if(orig && orig._src==='dia') await db.collection('agendaBloques').doc(orig._id).update({estado:'anulado', anuladoPor: currentUser.nombre});
-      if(nuevo) semanas.forEach(k=>{ cal[k] = cal[k] || {}; cal[k][w] = cal[k][w] || []; if(!cal[k][w].some(x=> agMismo(x, nuevo) && (x.e||'')===(nuevo.e||''))) cal[k][w].push(agLimpio(nuevo)); });
       await agGuardarPlantilla('_calendario', cal);
       agFecha = d;
     } else {
