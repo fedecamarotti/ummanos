@@ -666,12 +666,13 @@ function renderClasesPrueba(){
   if(!lista.length){ tb.innerHTML = '<tr><td colspan="12" class="empty-state">No hay clases de prueba cargadas este mes. ' + (cpSoloBienestar() ? 'Se cargan desde la clase, en Bienestar.' : 'Agregalas con "+ Nueva clase de prueba".') + '</td></tr>'; return; }
   const opts = (arr, val)=> `<option value="">—</option>` + arr.map(o=> `<option ${o===val?'selected':''}>${escHtml(o)}</option>`).join('') + (val && !arr.includes(val) ? `<option selected>${escHtml(val)}</option>` : '');
   const sw = (campo, on)=> `<button type="button" class="cp-sw ${on?'on':''}" data-campo="${campo}" aria-pressed="${on?'true':'false'}"><i></i></button>`;
-  tb.innerHTML = lista.map(x=> `<tr data-id="${x.id}" class="${x.cancelada ? 'cp-cerrado cp-cancelada' : x.cerrado ? 'cp-cerrado' : (x.compro ? 'cp-compro' : '')}"${x.cancelada ? ' title="Clase cancelada por Ummana: no cuenta"' : ''}>
-      <td><input type="text" readonly class="cp-fc" data-campo="fechaISO" data-iso="${x.fechaISO||''}" value="${cpFechaCorta(x.fechaISO)}"></td>
-      <td><select class="cp-pill ${x.clase?'':'vacio'}" data-campo="clase">${opts(cpClasesDe((x.fechaISO||'').slice(0,7)), x.clase)}</select></td>
-      <td><select class="cp-pill ${x.hora?'':'vacio'}" data-campo="hora">${opts(CP_HORAS, x.hora)}</select></td>
-      <td class="left"><input type="text" data-campo="alumno" value="${escHtml(x.alumno||'')}" placeholder="Apellido, nombre"></td>
-      <td>${sw('vino', !!x.vino)}</td>
+  const fijo = x=> x.movCP ? 'disabled title="Se cambia desde la clase, en Bienestar"' : '';   // unida a Movimientos y al calendario
+  tb.innerHTML = lista.map(x=> `<tr data-id="${x.id}" class="${x.cancelada ? 'cp-cerrado cp-cancelada' : x.cerrado ? 'cp-cerrado' : (x.compro ? 'cp-compro' : '')}${x.movCP ? ' cp-uni' : ''}"${x.cancelada ? ' title="Clase cancelada por Ummana: no cuenta"' : ''}>
+      <td><input type="text" readonly ${fijo(x)} class="cp-fc" data-campo="fechaISO" data-iso="${x.fechaISO||''}" value="${cpFechaCorta(x.fechaISO)}"></td>
+      <td><select class="cp-pill ${x.clase?'':'vacio'}" data-campo="clase" ${fijo(x)}>${opts(cpClasesDe((x.fechaISO||'').slice(0,7)), x.clase)}</select></td>
+      <td><select class="cp-pill ${x.hora?'':'vacio'}" data-campo="hora" ${fijo(x)}>${opts(CP_HORAS, x.hora)}</select></td>
+      <td class="left"><input type="text" data-campo="alumno" ${fijo(x)} value="${escHtml(x.alumno||'')}" placeholder="Apellido, nombre"></td>
+      <td>${x.ausente && !x.vino ? '<button type="button" class="cp-sw aus" data-campo="vino" aria-pressed="false" title="No vino (tocá si vino)">Ausente</button>' : sw('vino', !!x.vino)}</td>
       <td><input type="checkbox" data-campo="msjProf" ${x.msjProf?'checked':''}></td>
       <td>${sw('compro', !!x.compro)}</td>
       <td><select class="cp-pill ${x.pack?'':'vacio'}" data-campo="pack">${opts(CP_PACKS, x.pack)}</select></td>
@@ -734,6 +735,7 @@ cpBody.addEventListener('change', e=>{
 function plTextoCelda(td){
   const el = td.querySelector('input:not([type=checkbox]), textarea, select, .cp-sw, .cp-sw-estado, input[type=checkbox]');
   if(!el) return td.textContent || '';
+  if(el.classList.contains('aus')) return 'ausente';
   if(el.classList.contains('cp-sw')) return el.classList.contains('on') ? 'si' : 'no';
   if(el.classList.contains('cp-sw-estado')) return el.classList.contains('ok') ? 'concretado' : (el.classList.contains('cerrado') ? 'cerrado' : 'abierto');
   if(el.type==='checkbox') return el.checked ? 'si' : 'no';
@@ -777,6 +779,7 @@ cpBody.addEventListener('click', async e=>{
     const x = (cpLista||[]).find(y=> y.id===id); if(x) x[campo] = on;
     const cambios = {[campo]: on};
     if(campo==='compro' && on){ cambios.proxContacto = ''; if(x) x.proxContacto = ''; }   // compró: no hay que volver a contactar
+    if(campo==='vino'){ cambios.ausente = false; if(x) x.ausente = false; if(sw.classList.contains('aus')) renderClasesPrueba(); cpmVino(x, on); }
     if(campo==='compro') renderClasesPrueba();   // la fila se pone verde (o vuelve a la normalidad)
     cpGuardar(id, cambios); renderResumenCp();
     return;
@@ -801,8 +804,9 @@ cpBody.addEventListener('click', async e=>{
   const del = e.target.closest('.cp-del');
   if(del){
     const tr = del.closest('tr'), x = (cpLista||[]).find(y=> y.id===tr.dataset.id);
-    if(!await ummConfirm(`¿Eliminar la clase de prueba${x && x.alumno ? ' de ' + x.alumno : ''}?`)) return;
-    try{ await borrarConCopia('clasesPrueba', tr.dataset.id); }catch(err){ alert('No se pudo eliminar: ' + err.message); }
+    if(x && x.movCP && !esFede()){ alert('Las clases de prueba solo las puede borrar Fede. Si canceló o faltó, tiene que quedar como ausente.'); return; }
+    if(!await ummConfirm(`¿Eliminar la clase de prueba${x && x.alumno ? ' de ' + x.alumno : ''}?${x && x.movCP ? ' Se borra también de Movimientos y de la clase.' : ''}`)) return;
+    try{ if(x && x.movCP) await cpmBorrar(x.id, x.movCP); else await borrarConCopia('clasesPrueba', tr.dataset.id); }catch(err){ alert('No se pudo eliminar: ' + err.message); }
   }
 });
 // Enter guarda y sale del casillero (como al hacer clic afuera)

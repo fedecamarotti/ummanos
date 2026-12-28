@@ -356,7 +356,7 @@ function bnPintarLista(){
     const p = a.pk && bnPacks[a.pk], db_ = a.pk ? bnDebe(a.pk) : 0, k = escHtml(a.pac);
     const sub = a.prueba ? '<span class="bn-verde">Clase de prueba</span>' : p ? `Quedan ${bnQuedan(p)} de ${p.cred} · vence ${bnCorta(p.vence)}${db_ ? ` · <span class="bn-rojo">debe ${fmtPesos(db_)}</span>` : ''}` : (a.op ? escHtml(a.op) : '');
     return `<div class="bn-an"><button type="button" class="bn-nom" data-ficha="${k}"><b>${k}</b><small>${sub}</small></button><div class="bn-pa"><button type="button" class="${a.pres==='P'?'p':''}" data-pres="P" data-k="${k}">Presente</button><button type="button" class="${a.pres==='A'?'a':''}" data-pres="A" data-k="${k}">Ausente</button></div><button type="button" class="editbtn" data-sacar="${k}" title="Sacar de la clase">✕</button>
-    ${bnV.nota===a.pac ? `<div class="bn-nota"><input type="text" id="bnNotaTxt" maxlength="150" value="${escHtml(a.nota||'')}" placeholder="Nota para el profesor"><button type="button" class="bn-lk" data-notaok="${k}">Guardar</button></div>` : a.nota ? `<button type="button" class="bn-nota" data-nota="${k}"><b>Nota:</b> ${escHtml(a.nota)}</button>` : `<button type="button" class="bn-lk bn-mas" data-nota="${k}">Agregar nota</button>`}</div>`; }).join('');
+    ${bnV.nota===a.pac ? `<div class="bn-nota"><input type="text" id="bnNotaTxt" maxlength="150" value="${escHtml(a.nota||'')}" placeholder="Nota para el profesor"><button type="button" class="bn-lk" data-notaok="${k}">Guardar</button></div>` : a.nota ? `<button type="button" class="bn-nota" data-nota="${k}"><b>Nota:</b> ${escHtml(a.nota)}</button>` : `<button type="button" class="bn-lk bn-mas" data-nota="${k}">Agregar nota</button>`}${a.prueba && a.cp && a.pres!=='P' && cpmActivo(hoyISO()>c.fechaISO ? hoyISO() : c.fechaISO) ? `<button type="button" class="bn-lk bn-mas" data-mover="${k}">Cambiar de clase</button>` : ''}</div>`; }).join('');
 }
 function bnPintarConf(){
   const el = document.getElementById('bnConf'); if(!el) return; const c = bnClaseCid(bnV.cid), n = bnV.al;
@@ -383,7 +383,7 @@ const bnRefC = cid=> db.collection('bienClases').doc(cid), bnRefP = id=> db.coll
 const bnPacs = a=> [...new Set(a.map(x=> x.pac))];
 const DEL = ()=> firebase.firestore.FieldValue.delete();
 const bnHacer = async f=>{ if(bnHacer.oc) return; bnHacer.oc = true; try{ return await f(); }catch(e){ alert(e.code==='permission-denied' ? 'Falta publicar las reglas de Firebase de Bienestar.' : e.code==='unavailable' ? 'No hay conexión: probá de nuevo.' : e.message); }finally{ bnHacer.oc = false; } };
-async function bnAnotarEn(c, reg, pkId){
+async function bnAnotarEn(c, reg, pkId, ademas){
   await db.runTransaction(async t=>{
     const rc = bnRefC(c.cid), sc = await t.get(rc), sp = pkId ? await t.get(bnRefP(pkId)) : null, d = sc.exists ? sc.data() : {}, anot = d.anot || [];
     if(d.cancelada || d.movida) throw new Error(d.movida ? 'La clase cambió de día.' : 'La clase está cancelada.');
@@ -392,6 +392,7 @@ async function bnAnotarEn(c, reg, pkId){
     const n = [...anot, reg];
     t.set(rc, {...bnBase(c), ...(c.suelta && c.prof ? {prof:c.prof} : {}), anot:n, pacs:bnPacs(n)}, {merge:true});
     if(pkId) t.update(bnRefP(pkId), {['usos.'+c.cid]: true});
+    if(ademas) ademas(t);
   });
 }
 async function bnAnotar(){
@@ -400,7 +401,7 @@ async function bnAnotar(){
   await bnHacer(async ()=>{
     if(prueba){
       const rep = await bnPruebaRepetida(pac, c); if(!rep) return;
-      await bnGuardarPrueba(c, pac, nota, rep.fila);
+      await bnGuardarPrueba(c, pac, nota, rep.fila, rep);
     } else {
       const veces = Number((document.querySelector('[name=bnRep]:checked')||{}).value || 1), p = bnElegir(pac, c.area, c.fechaISO); let ok = 0, i = c.fechaISO; const k = c.h || c;
       for(let v=0; ok<veces && i<=p.vence && v<60; v++, i=bnMas(i,7)){
@@ -431,16 +432,16 @@ const bnAnotarPrueba = ()=> bnHacer(async ()=>{
     const r = await db.collection('pacientes').add({...d, creadoEn:firebase.firestore.FieldValue.serverTimestamp(), ...marcaPac()});
     if(!pacientesFullList.some(p=> p.id===r.id)) pacientesFullList.push({id:r.id, ...d}); pacienteRegistry = pacientesFullList.map(p=> p.nombreCompleto);
   }
-  await bnGuardarPrueba(c, n, mayus((f.nt||'').trim()), rep.fila);
+  await bnGuardarPrueba(c, n, mayus((f.nt||'').trim()), rep.fila, rep);
   bnV = {cid:c.cid}; document.activeElement.blur(); bnPintarVentana();
 });
 // ¿ya tiene otra clase de prueba? Devuelve null (no seguir), {} (fila nueva) o {fila} (se reprograma: la misma fila pasa al día nuevo)
 async function bnPruebaRepetida(pac, c){
-  const mes = hoyISO().slice(0,7), f = (await db.collection('clasesPrueba').where('alumno','==',pac).get()).docs.map(d=> ({id:d.id, ...d.data()})).filter(x=> x.fechaISO!==c.fechaISO && !x.ventaOtroMes).sort((a,b)=> b.fechaISO.localeCompare(a.fechaISO)), o = f[0];
-  if(!o) return {};
+  const mes = hoyISO().slice(0,7), f = (await db.collection('clasesPrueba').where('alumno','==',pac).get()).docs.map(d=> ({id:d.id, ...d.data()})).filter(x=> !x.ventaOtroMes).sort((a,b)=> b.fechaISO.localeCompare(a.fechaISO)), o = f[0];
+  if(!o || f.some(x=> x.fechaISO===c.fechaISO && !x.movCP)) return {};   // cargada a mano ese día: se usa esa fila
   const cual = `${o.clase} el ${bnCorta(o.fechaISO)}`;
   if(!o.vino && !o.compro && o.fechaISO.slice(0,7)>=mes) return await ummConfirm(o.cancelada ? `${pac} tenía una clase de prueba de ${cual}, que se canceló. ¿La paso a esta?` : o.fechaISO>hoyISO() ? `${pac} ya tiene una clase de prueba de ${cual}. ¿La paso a esta? Se saca de la otra y cuenta una sola.` : `${pac} tenía una clase de prueba de ${cual} y no figura que haya venido. ¿La reprogramo para esta? En la planilla cuenta una sola, la de este día.`, {si:'Reprogramar'}) ? {fila:o} : null;
-  return await ummConfirm(`${pac} ya ${o.vino ? 'tomó' : 'tuvo'} una clase de prueba de ${cual}. ¿Anotar otra igual?`, {si:'Anotar'}) ? {} : null;
+  return await ummConfirm(`${pac} ya ${o.vino ? 'tomó' : 'tuvo'} una clase de prueba de ${cual}. ¿Anotar otra igual?`, {si:'Anotar'}) ? {mov:!o.vino && !o.compro ? o.movCP : ''} : null;
 }
 // la reserva vieja deja de apuntar a la planilla: si ya pasó queda como ausente; si no, se saca de esa clase
 async function bnSoltarPrueba(pac, id, c){
@@ -448,20 +449,26 @@ async function bnSoltarPrueba(pac, id, c){
   for(const d of l) await db.runTransaction(async t=>{ const x = (await t.get(d.ref)).data(), fut = x.fechaISO>hoyISO() && !x.cancelada;
     const anot = fut ? x.anot.filter(a=> a.cp!==id) : x.anot.map(a=> a.cp===id ? {...a, cp:'', pres:a.pres || (x.cancelada ? '' : 'A')} : a); t.update(d.ref, {anot, pacs:bnPacs(anot)}); });
 }
-async function bnGuardarPrueba(c, pac, nota, fila){
-  const id = await bnPruebaEnPlanilla(c, pac, nota, fila);
-  await bnAnotarEn(c, {pac, prueba:true, pres:'', nota, cp:id, por:currentUser.nombre});
-  if(fila) await bnSoltarPrueba(pac, id, c);
-  if(!(pac in bnAlu)) await db.collection('bienestar').doc('_alumnos').set({l:{[pac]:''}}, {merge:true});
-}
-// Planilla Clases de prueba: si ya estaba cargada ese día, se usa esa
-async function bnPruebaEnPlanilla(c, alumno, notas, fila){
-  const s = await db.collection('clasesPrueba').where('fechaISO','==',c.fechaISO).where('alumno','==',alumno).get();
-  if(!s.empty) return s.docs[0].id;
-  const nom = CP_CLASES.find(x=> mayus(c.clase).startsWith(mayus(x))) || c.clase;
-  if(fila){ await db.collection('clasesPrueba').doc(fila.id).update({fechaISO:c.fechaISO, clase:nom, hora:bnHora(c.hora), vino:false, cancelada:false, cerrado:false, proxContacto:cpDiaSiguiente(c.fechaISO), notas:(notas || `REPROGRAMADA, ERA EL ${bnCorta(fila.fechaISO)}`).slice(0, CP_NOTAS_MAX)}); return fila.id; }
-  const r = await db.collection('clasesPrueba').add({fechaISO:c.fechaISO, clase:nom, hora:bnHora(c.hora), alumno, vino:false, msjProf:false, compro:false, pack:'', msjPost:false, notas:notas.slice(0, CP_NOTAS_MAX), proxContacto:cpDiaSiguiente(c.fechaISO), creadoPor:currentUser.nombre, creadoEn:firebase.firestore.FieldValue.serverTimestamp()});
-  return r.id;
+// Escribe todo junto: anotado en la clase, fila de la planilla y movimiento (ver pruebas.js). Devuelve true si ya tenía movimiento.
+async function bnGuardarPrueba(c, pac, nota, fila, o={}){
+  const cps = db.collection('clasesPrueba'), nom = CP_CLASES.find(x=> mayus(c.clase).startsWith(mayus(x))) || c.clase, une = cpmActivo(c.fechaISO);
+  // si ya estaba cargada a mano en la planilla ese día, se usa esa
+  const prev = fila || (await cps.where('fechaISO','==',c.fechaISO).get()).docs.map(d=> ({id:d.id, ...d.data()})).filter(x=> !x.movCP && !x.ventaOtroMes && bnMismo(x.alumno, pac)).sort((a,b)=> (b.alumno===pac)-(a.alumno===pac) || (b.clase===nom)-(a.clase===nom))[0];
+  const rf = prev ? cps.doc(prev.id) : cps.doc();
+  let movId = (prev && prev.movCP) || o.mov || ''; if(movId && !(await db.collection('movimientos').doc(movId).get()).exists) movId = '';
+  const ya = !!movId, rm = une || ya ? (ya ? db.collection('movimientos').doc(movId) : db.collection('movimientos').doc()) : null;
+  if(rm && !ya && soloLectura()) throw new Error('Para cargar una clase de prueba tiene que estar abierta la caja.');
+  const base = {fechaISO:c.fechaISO, clase:nom, hora:bnHora(c.hora), alumno:pac, ...(rm ? {movCP:rm.id} : {})}, txt = n=> String(n).slice(0, CP_NOTAS_MAX);
+  await bnAnotarEn(c, {pac, prueba:true, pres:'', nota, cp:rf.id, por:currentUser.nombre}, null, t=>{
+    if(fila) t.update(rf, {...base, vino:false, ausente:false, cancelada:false, cerrado:false, proxContacto:cpDiaSiguiente(c.fechaISO), notas:txt(nota || `REPROGRAMADA, ERA EL ${bnCorta(fila.fechaISO)}`)});
+    else if(prev) t.update(rf, base);
+    else t.set(rf, {...base, vino:false, msjProf:false, compro:false, pack:'', msjPost:false, notas:txt(nota), proxContacto:cpDiaSiguiente(c.fechaISO), creadoPor:currentUser.nombre, creadoEn:firebase.firestore.FieldValue.serverTimestamp()});
+    if(ya) t.update(rm, {notas:cpmTexto(c.fechaISO), cpId:rf.id}); else if(rm) t.set(rm, cpmMov(pac, c.fechaISO, rf.id, o.fecha || hoyISO()));
+  });
+  if(fila) await bnSoltarPrueba(pac, rf.id, c);
+  const rl = db.collection('bienestar').doc('_alumnos'), alu = bnListos.alu ? bnAlu : ((await rl.get()).data()||{}).l || {};
+  if(!(pac in alu)) await rl.set({l:{[pac]:''}}, {merge:true});
+  return ya;
 }
 const bnCambiarAnot = (pac, f)=> bnHacer(async ()=>{
   const c = bnClaseCid(bnV.cid); let reg;
@@ -470,6 +477,13 @@ const bnCambiarAnot = (pac, f)=> bnHacer(async ()=>{
 });
 async function bnSacar(pac){
   const c = bnClaseCid(bnV.cid), a = c.anot.find(x=> x.pac===pac); if(!a) return;
+  if(a.cp && cpmActivo(c.fechaISO)){   // canceló: sale de la clase, pero en la planilla queda ausente
+    if(!await ummConfirm(`¿${pac} canceló su clase de prueba? Sale de esta clase y en la planilla queda como ausente. Si la quiere tomar otro día, usá “Cambiar de clase”.`, {si:'Sí, canceló'})) return;
+    return bnHacer(async ()=>{
+      const r = db.collection('clasesPrueba').doc(a.cp), s = await r.get();
+      await db.runTransaction(async t=>{ const x = await t.get(bnRefC(c.cid)), anot = (x.data().anot||[]).filter(y=> y.pac!==pac); t.update(bnRefC(c.cid), {anot, pacs:bnPacs(anot)}); if(s.exists) t.update(r, {vino:false, ausente:true, ...(s.data().notas ? {} : {notas:'CANCELO'})}); });
+    });
+  }
   if(!await ummConfirm(`¿Sacar a ${pac} de esta clase?${a.pk ? ' El crédito vuelve a su pack.' : ''}`)) return;
   await bnHacer(async ()=>{
     await db.runTransaction(async t=>{ const s = await t.get(bnRefC(c.cid)), sp = a.pk ? await t.get(bnRefP(a.pk)) : null, anot = (s.data().anot||[]).filter(x=> x.pac!==pac); t.update(bnRefC(c.cid), {anot, pacs:bnPacs(anot)}); if(sp && sp.exists) t.update(bnRefP(a.pk), {['usos.'+c.cid]: DEL()}); });
@@ -619,7 +633,7 @@ async function bnAplicar({movs=[], bajas=[], limpiar=[], horario}){
   for(const c of bajas) await bnCpCancelada(c, c.anot, true);
   if(horario || [...movs.map(m=> m.c), ...bajas].some(c=> bnEspacio(c.area)==='bl')) bnEspejo();
   // la planilla Clases de prueba acompaña el cambio
-  for(const [id, x, otroDia] of cps) await db.collection('clasesPrueba').doc(id).update({fechaISO:x.fechaISO, hora:bnHora(x.hora), clase:CP_CLASES.find(n=> x.clase.startsWith(mayus(n))) || x.clase, ...(otroDia ? {proxContacto:cpDiaSiguiente(x.fechaISO)} : {})}).catch(e=> console.warn('clase de prueba', e));
+  for(const [id, x, otroDia] of cps) await db.collection('clasesPrueba').doc(id).update({fechaISO:x.fechaISO, hora:bnHora(x.hora), clase:CP_CLASES.find(n=> x.clase.startsWith(mayus(n))) || x.clase, ...(otroDia ? {proxContacto:cpDiaSiguiente(x.fechaISO)} : {})}).then(()=> otroDia && cpmCambioFecha(id, x.fechaISO)).catch(e=> console.warn('clase de prueba', e));
 }
 /* cambia una sola clase */
 function bnMovUna(c, x, cupo, D){
@@ -864,8 +878,10 @@ document.getElementById('bnTabsProf').addEventListener('click', e=>{ const b = e
     else if('noconf' in d){ bnV = {cid:bnV.cid}; $('bnPac').value = ''; bnPintarConf(); }
     else if('anotar' in d) bnAnotar();
     else if('cargar' in d){ const c = bnV.cid && bnClaseCid(bnV.cid); bnIrAMovimiento(bnV.al || bnV.pac, c ? c.area : ''); }
-    else if(d.pres){ const r = await bnCambiarAnot(d.k, a=> ({...a, pres:a.pres===d.pres ? '' : d.pres})); if(r && r.cp) cpGuardar(r.cp, {vino:r.pres==='P'}); }
+    else if(d.pres){ const r = await bnCambiarAnot(d.k, a=> ({...a, pres:a.pres===d.pres ? '' : d.pres})); if(r && r.cp) cpGuardar(r.cp, {vino:r.pres==='P', ausente:r.pres==='A'}); }
     else if(d.sacar) bnSacar(d.sacar);
+    else if(d.mover) cpmAbrirMover(d.mover);
+    else if('okmover' in d) cpmMover();
     else if(d.nota){ bnV.nota = d.nota; bnPintarLista(); $('bnNotaTxt').focus(); }
     else if(d.notaok){ const n = mayus($('bnNotaTxt').value.trim()); bnV.nota = null; b.blur(); document.activeElement.blur(); await bnCambiarAnot(d.notaok, a=> ({...a, nota:n})); bnPintarLista(); }
     else if('cancelar' in d) bnCancelar(true);

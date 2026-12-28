@@ -2988,3 +2988,9 @@ body.tipo-v2 .modal label.bn-op{display:flex;align-items:center;gap:7px;font-siz
   .bn-alu-bar select{min-width:130px;}
 }
 .bn-cl.ajena{background:#ecebe7;border-left-color:#c9c7c0;color:#8d8a82;cursor:default;} .bn-cl.ajena .h{color:#a19e96;} .bn-cl.ajena .n{font-weight:500;} .bn-cl.ajena .q{font-weight:500;font-size:.9em;} #bnAcc.invisible{visibility:hidden;}
+
+/* ---------- Clase de prueba en Movimientos (pruebas.js) ---------- */
+#overlay.cpm .cpm-no, #overlay.cpm #deudasPacienteBox{display:none;}
+.cpm-txt{font-size:10.5px;line-height:1.5;color:var(--text-dim,#7d7464);margin:0 0 12px;}
+.cp-tabla .cp-sw.aus{width:auto;height:auto;background:none;font-size:9.5px;font-weight:600;color:#b8433d;padding:3px 0;}
+.cp-tabla tr.cp-uni td :is(select,input):disabled{opacity:1;color:inherit;-webkit-text-fill-color:currentColor;cursor:default;}

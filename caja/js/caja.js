@@ -939,6 +939,7 @@ const esConceptoGuardaGrande = c => String(c||'').trim().toLowerCase() === 'guar
 function actualizarSoloConceptos(){
   const actualConc = modo==='editar' ? selConcepto.value : null;   // productos ocultos (ya no los tenemos): no se ofrecen, salvo el que ya tenía
   let opts = (CONCEPTOS[selProfesional.value] || []).filter(c=> tipoConcepto(selProfesional.value, c.concepto)===movTipo && (conceptoEnCaja(c) || c.concepto===actualConc) && (!c.oculto || c.concepto===actualConc));
+  if(!puedeVerBienestar()) opts = opts.filter(c=> !cpmEsConcepto(selProfesional.value, c.concepto) || c.concepto===actualConc);   // CLASE DE PRUEBA: hasta que tengan Bienestar no se conecta con la planilla ni la clase
   if(puedeVerBienestar()) opts = opts.filter(c=> !esConceptoMiembros(selProfesional.value, c.concepto) || c.concepto===actualConc);   // MIEMBROS pasó a ser un descuento
   if(movTipo==='egreso' && !nombrePuedeGuardar(document.getElementById('inpDestinatario').value)){
     const actual = modo==='editar' ? selConcepto.value : null;
@@ -1078,6 +1079,7 @@ function actualizarCampoPacienteSegunTipo(){
     refreshDeudasPaciente();
   }
   sugerirTotalMov(false);
+  if(typeof cpmForm==='function') cpmForm();   // clase de prueba: día y clase en lugar de total y pagos
 }
 selConcepto.addEventListener('input', actualizarCampoPacienteSegunTipo);
 selConcepto.addEventListener('input', ()=> sugerirTotalMov(true));
@@ -1182,6 +1184,7 @@ function abrirEdicion(id){
   { const ind = (cremasExtra[m.id] && cremasExtra[m.id].indica) || m.indicaCrema || 'PARTICULAR';
     document.getElementById('selIndica').innerHTML = [...new Set([...INDICA_OPCIONES, ind])].map(o=> `<option ${o===ind?'selected':''}>${o}</option>`).join('');
     actualizarIndicaVisible(); }
+  cpmForm();
   overlay.classList.add('show');
 }
 window.abrirEdicion = abrirEdicion;
@@ -1247,13 +1250,17 @@ function resetModal(){
   modo = 'nuevo'; editingId = null; document.getElementById('movCargadoPor').classList.add('col-hidden');
   modalTitle.textContent = "Nuevo movimiento";
   btnGuardarMov.textContent = "Guardar movimiento";
+  if(typeof cpmForm==='function') cpmForm();
   btnEliminar.classList.add('col-hidden');
 }
 
 btnEliminar.onclick = async ()=>{
   if(editingId===null) return;
-  if(await ummConfirm("¿Está seguro de eliminar este registro? Esta opción no tiene vuelta atrás.")){
+  const cpm = cpmMovEd();
+  if(cpm && !esFede()){ alert('Las clases de prueba solo las puede borrar Fede.'); return; }
+  if(await ummConfirm(cpm ? '¿Eliminar esta clase de prueba? Se borra de Movimientos, de la planilla y de la clase. Si la persona canceló o faltó, no hay que borrarla.' : "¿Está seguro de eliminar este registro? Esta opción no tiene vuelta atrás.")){
     try{
+      if(cpm){ await cpmBorrar(cpm.cpId, null); }
       const ref = db.collection('movimientos').doc(editingId);
       const snap = await ref.get();
       const datos = snap.exists ? snap.data() : null;
@@ -1422,6 +1429,8 @@ inpValor.addEventListener('input', ()=>{
 
 
 btnGuardarMov.onclick = async ()=>{
+  if(cpmNuevo()) return cpmGuardar();
+  if(modo==='editar' && puedeVerBienestar() && cpmEsConcepto(selProfesional.value, selConcepto.value) && !cpmEsConcepto((movimientos.find(m=> m.id===editingId)||{}).prof, (movimientos.find(m=> m.id===editingId)||{}).concepto)){ alert('Una clase de prueba se carga como movimiento nuevo, para elegir el día y la clase.'); return; }
   const egreso = esEgreso(selProfesional.value, selConcepto.value);
   const pacValor = egreso ? document.getElementById('inpDestinatario').value.trim() : selPaciente.value;
   if(!pacValor){ alert(egreso ? "Ingresá un nombre." : "Elegí un nombre de la lista."); return; }
