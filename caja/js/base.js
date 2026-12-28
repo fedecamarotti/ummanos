@@ -573,7 +573,7 @@ function aplicarRolUIPanel(){
   mostrarVista('estprof');
 }
 function puedeVerLiq(){ return esFede() || (!!currentUser && currentUser.rol==='admin' && /\bpedro\b/i.test((currentUser.nombre||'').trim())); }
-function puedeVerBienestar(){ return esFede(); }   // BIENESTAR en prueba (26/12/2026): solo Fede. Al lanzarlo, sumar Pedro y recepción acá y en las reglas
+function puedeVerBienestar(){ return esFedeOPedro(); }   // BIENESTAR en prueba: Fede y, desde el 28/12/2026, Pedro. Al lanzarlo, sumar recepción acá y en las reglas
 function puedeVerVictoria(){ return esFede() || esVictoria(); }
 /* Profesionales: solo la Agenda (los calendarios y agendas del ojito que tienen habilitados), sin caja ni menú.
    Arriba a la derecha: Glosario y Salir. No se leen movimientos, cajas ni la lista entera de pacientes. */

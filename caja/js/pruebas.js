@@ -91,7 +91,7 @@ const cpmMover = ()=> bnHacer(async ()=>{
   const f = {id:s.id, ...s.data()};
   if(f.fechaISO.slice(0,7) < hoyISO().slice(0,7)){   // el mes viejo ya cerró: ahí queda ausente, y arranca una fila en el mes nuevo
     await bnGuardarPrueba(c, m.pac, m.nota, null, {mov:f.movCP});
-    await bnSoltarPrueba(m.pac, f.id, c); await cpGuardar(f.id, {ausente:true, proxContacto:''});
+    await bnSoltarPrueba(m.pac, f.id, c); await cpGuardar(f.id, {...(esFede() && !f.vino ? {ausente:true} : {}), proxContacto:''});
   } else await bnGuardarPrueba(c, m.pac, m.nota, f);
   bnDia = c.fechaISO; bnMes = bnDia.slice(0,7); bnCerrar(); bnRender();
   ummAviso(`${m.pac} pasó al ${bnLarga(c.fechaISO).toLowerCase()}, ${bnHora(c.hora)}.`);

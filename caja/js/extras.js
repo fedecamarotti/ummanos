@@ -574,6 +574,9 @@ const CP_HORAS = ['8:00','8:30','10:30','12:00','14:00','17:00','18:30'];
 const CP_NOTAS_MAX = 70;   // lo que entra en el casillero de notas (igual en PC y celular)
 const CP_PACKS = ['1 / 2 clases','4 clases','8 clases','12 clases'];
 let movSub = 'diarios';
+// Terminado el mes, la planilla queda congelada (Fede, 28/12/2026): solo Fede la cambia; el resto, solo el seguimiento (próx. contacto, notas y estado). También está en las reglas de Firebase
+const cpCongelado = iso=> !esFede() && !!iso && iso.slice(0,7) < hoyISO().slice(0,7);
+const CP_MSG_CONG = 'Ese mes ya cerró: las clases de prueba no se pueden modificar.';
 // Próximo contacto automático: el día después de la clase de prueba
 function cpDiaSiguiente(iso){
   const d = new Date(iso+'T12:00:00'); d.setDate(d.getDate()+1);
@@ -635,7 +638,7 @@ function cpOrdenadas(){
 }
 function renderResumenCp(){
   const mesTxt = `${MESES[mesActual.month-1].toLowerCase()}`;
-  document.getElementById('cpTitResumen').textContent = `Resumen de ${mesTxt}`;
+  document.getElementById('cpTitResumen').textContent = `Resumen de ${mesTxt}` + (cpCongelado(mesInicioISO()) ? ' · mes cerrado' : '');
   const lista = (cpLista || []).filter(x=> !x.cancelada);   // las canceladas por Ummana no cuentan
   const CLASES = cpClasesMes();
   const st = {}; CLASES.forEach(c=> st[c] = [0,0,0]);
@@ -665,21 +668,22 @@ function renderClasesPrueba(){
   const lista = cpOrdenadas();
   if(!lista.length){ tb.innerHTML = '<tr><td colspan="12" class="empty-state">No hay clases de prueba cargadas este mes. ' + (cpSoloBienestar() ? 'Se cargan desde la clase, en Bienestar.' : 'Agregalas con "+ Nueva clase de prueba".') + '</td></tr>'; return; }
   const opts = (arr, val)=> `<option value="">—</option>` + arr.map(o=> `<option ${o===val?'selected':''}>${escHtml(o)}</option>`).join('') + (val && !arr.includes(val) ? `<option selected>${escHtml(val)}</option>` : '');
-  const sw = (campo, on)=> `<button type="button" class="cp-sw ${on?'on':''}" data-campo="${campo}" aria-pressed="${on?'true':'false'}"><i></i></button>`;
-  const fijo = x=> x.movCP ? 'disabled title="Se cambia desde la clase, en Bienestar"' : '';   // unida a Movimientos y al calendario
-  tb.innerHTML = lista.map(x=> `<tr data-id="${x.id}" class="${x.cancelada ? 'cp-cerrado cp-cancelada' : x.cerrado ? 'cp-cerrado' : (x.compro ? 'cp-compro' : '')}${x.movCP ? ' cp-uni' : ''}"${x.cancelada ? ' title="Clase cancelada por Ummana: no cuenta"' : ''}>
+  const cong = cpCongelado(mesInicioISO()), no = cong ? 'disabled' : '';
+  const sw = (campo, on)=> `<button type="button" ${no} class="cp-sw ${on?'on':''}" data-campo="${campo}" aria-pressed="${on?'true':'false'}"><i></i></button>`;
+  const fijo = x=> cong ? 'disabled title="Mes cerrado"' : x.movCP ? 'disabled title="Se cambia desde la clase, en Bienestar"' : '';   // unida a Movimientos y al calendario
+  tb.innerHTML = lista.map(x=> `<tr data-id="${x.id}" class="${x.cancelada ? 'cp-cerrado cp-cancelada' : x.cerrado ? 'cp-cerrado' : (x.compro ? 'cp-compro' : '')}${x.movCP || cong ? ' cp-uni' : ''}"${x.cancelada ? ' title="Clase cancelada por Ummana: no cuenta"' : ''}>
       <td><input type="text" readonly ${fijo(x)} class="cp-fc" data-campo="fechaISO" data-iso="${x.fechaISO||''}" value="${cpFechaCorta(x.fechaISO)}"></td>
       <td><select class="cp-pill ${x.clase?'':'vacio'}" data-campo="clase" ${fijo(x)}>${opts(cpClasesDe((x.fechaISO||'').slice(0,7)), x.clase)}</select></td>
       <td><select class="cp-pill ${x.hora?'':'vacio'}" data-campo="hora" ${fijo(x)}>${opts(CP_HORAS, x.hora)}</select></td>
       <td class="left"><input type="text" data-campo="alumno" ${fijo(x)} value="${escHtml(x.alumno||'')}" placeholder="Apellido, nombre"></td>
-      <td>${x.ausente && !x.vino ? '<button type="button" class="cp-sw aus" data-campo="vino" aria-pressed="false" title="No vino (tocá si vino)">Ausente</button>' : sw('vino', !!x.vino)}</td>
-      <td><input type="checkbox" data-campo="msjProf" ${x.msjProf?'checked':''}></td>
+      <td>${x.ausente && !x.vino ? '<button type="button" ' + no + ' class="cp-sw aus" data-campo="vino" aria-pressed="false" title="No vino (tocá si vino)">Ausente</button>' : sw('vino', !!x.vino)}</td>
+      <td><input type="checkbox" ${no} data-campo="msjProf" ${x.msjProf?'checked':''}></td>
       <td>${sw('compro', !!x.compro)}</td>
-      <td><select class="cp-pill ${x.pack?'':'vacio'}" data-campo="pack">${opts(CP_PACKS, x.pack)}</select></td>
+      <td><select class="cp-pill ${x.pack?'':'vacio'}" data-campo="pack" ${no}>${opts(CP_PACKS, x.pack)}</select></td>
       <td><input type="text" readonly data-campo="proxContacto" data-iso="${x.proxContacto||''}" value="${cpFechaCorta(x.proxContacto)}" placeholder="—" class="cp-fc cp-prox ${x.proxContacto && x.proxContacto<=hoyISO() ? 'cp-vencido' : ''}"></td>
       <td><button type="button" class="cp-sw-estado ${x.cerrado?'cerrado':''}" title="${x.cerrado?'Negocio cerrado':'Abierto'} (tocá para cambiar)" aria-pressed="${x.cerrado?'true':'false'}"><i></i></button></td>
       <td class="left"><input type="text" class="cp-notas" data-campo="notas" maxlength="${CP_NOTAS_MAX}" value="${escHtml(x.notas||'')}"></td>
-      <td><button type="button" class="cp-del" title="Eliminar">✕</button></td>
+      <td>${cong ? '' : '<button type="button" class="cp-del" title="Eliminar">✕</button>'}</td>
     </tr>`).join('');
 }
 // Mini ventana para finalizar un seguimiento: motivo obligatorio, máx. 50 caracteres
@@ -718,7 +722,7 @@ cpBody.addEventListener('change', e=>{
   const id = el.closest('tr').dataset.id, campo = el.dataset.campo;
   let v = el.type==='checkbox' ? el.checked : el.value;
   if(campo==='alumno' || campo==='notas') v = mayus(String(v).trim());
-  if(campo==='fechaISO' && !v){ renderClasesPrueba(); return; }
+  if(campo==='fechaISO' && (!v || cpCongelado(v))){ if(v) alert(CP_MSG_CONG); renderClasesPrueba(); return; }
   if(campo==='proxContacto') el.classList.toggle('cp-vencido', !!v && v<=hoyISO());
   if(el.classList.contains('cp-fc')) el.dataset.iso = v;
   if(el.tagName==='SELECT') el.classList.toggle('vacio', !v);
@@ -869,6 +873,7 @@ document.getElementById('cpnGuardar').onclick = async ()=>{
   const clase = document.getElementById('cpnClase').value, hora = document.getElementById('cpnHora').value;
   const alumno = mayus(document.getElementById('cpnAlumno').value.trim());
   if(!fechaISO){ alert('Elegí la fecha de la clase de prueba.'); return; }
+  if(cpCongelado(fechaISO)){ alert(CP_MSG_CONG); return; }
   if(!clase || !hora || !alumno){ alert('Completá clase, hora y alumno/a.'); return; }
   const btn = document.getElementById('cpnGuardar'); btn.disabled = true;
   try{

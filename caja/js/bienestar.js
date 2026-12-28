@@ -1,6 +1,6 @@
 /* =====================================================================
    BIENESTAR (26/12/2026) — reemplaza a Momoyoga: clases, oficios y talleres, alumnos, packs y presentes.
-   Por ahora SOLO en el usuario de Fede (puedeVerBienestar en base.js).
+   Por ahora solo Fede y Pedro (puedeVerBienestar en base.js).
 
    Colecciones
    - bienestar/_config  {horario:[…]}  si no existe, vale BN_HORARIO de acá. Colores: fijos por clase (BN_COLORES)
@@ -196,6 +196,7 @@ async function bnVentasPrueba(){
     if(!nuevas.length) return;
     const desde = nuevas.map(p=> p.desde).sort()[0], filas = (await db.collection('clasesPrueba').where('fechaISO','>=', bnMesAnt(desde.slice(0,7))+'-01').get()).docs.map(d=> ({id:d.id, ...d.data()}));
     for(const p of nuevas.sort((a,b)=> a.desde.localeCompare(b.desde))){
+      if(cpCongelado(p.desde)) continue;   // venta de un mes cerrado: la completa el usuario de Fede
       const ym = p.desde.slice(0,7), suyas = filas.filter(f=> bnMismo(f.alumno, p.pac)), exactas = suyas.filter(f=> mayus(f.alumno)===mayus(p.pac)), mias = exactas.length ? exactas : suyas;
       const tipo = a=> BN_AREAS[a]==='oficio' ? a : BN_AREAS[a], pr = mias.filter(f=> !f.cancelada && !f.ventaOtroMes && f.fechaISO<=p.desde && f.fechaISO.slice(0,7)>=bnMesAnt(ym) && tipo(bnCpArea(f.clase))===tipo(p.area)).sort((a,b)=> b.fechaISO.localeCompare(a.fechaISO))[0];
       let cp = '-', fila = null, cambio = null;
@@ -451,6 +452,7 @@ async function bnSoltarPrueba(pac, id, c){
 }
 // Escribe todo junto: anotado en la clase, fila de la planilla y movimiento (ver pruebas.js). Devuelve true si ya tenía movimiento.
 async function bnGuardarPrueba(c, pac, nota, fila, o={}){
+  if(cpCongelado(c.fechaISO)) throw new Error(CP_MSG_CONG);
   const cps = db.collection('clasesPrueba'), nom = CP_CLASES.find(x=> mayus(c.clase).startsWith(mayus(x))) || c.clase, une = cpmActivo(c.fechaISO);
   // si ya estaba cargada a mano en la planilla ese día, se usa esa
   const prev = fila || (await cps.where('fechaISO','==',c.fechaISO).get()).docs.map(d=> ({id:d.id, ...d.data()})).filter(x=> !x.movCP && !x.ventaOtroMes && bnMismo(x.alumno, pac)).sort((a,b)=> (b.alumno===pac)-(a.alumno===pac) || (b.clase===nom)-(a.clase===nom))[0];
@@ -481,7 +483,7 @@ async function bnSacar(pac){
     if(!await ummConfirm(`¿${pac} canceló su clase de prueba? Sale de esta clase y en la planilla queda como ausente. Si la quiere tomar otro día, usá “Cambiar de clase”.`, {si:'Sí, canceló'})) return;
     return bnHacer(async ()=>{
       const r = db.collection('clasesPrueba').doc(a.cp), s = await r.get();
-      await db.runTransaction(async t=>{ const x = await t.get(bnRefC(c.cid)), anot = (x.data().anot||[]).filter(y=> y.pac!==pac); t.update(bnRefC(c.cid), {anot, pacs:bnPacs(anot)}); if(s.exists) t.update(r, {vino:false, ausente:true, ...(s.data().notas ? {} : {notas:'CANCELO'})}); });
+      await db.runTransaction(async t=>{ const x = await t.get(bnRefC(c.cid)), anot = (x.data().anot||[]).filter(y=> y.pac!==pac); t.update(bnRefC(c.cid), {anot, pacs:bnPacs(anot)}); if(s.exists && !cpCongelado(s.data().fechaISO)) t.update(r, {vino:false, ausente:true, ...(s.data().notas ? {} : {notas:'CANCELO'})}); });
     });
   }
   if(!await ummConfirm(`¿Sacar a ${pac} de esta clase?${a.pk ? ' El crédito vuelve a su pack.' : ''}`)) return;
@@ -623,7 +625,7 @@ async function bnAplicar({movs=[], bajas=[], limpiar=[], horario}){
         if(!d.cancelada) anot.forEach(a=>{ const p = a.pk && pk[a.pk]; if(!p) return; const u = {['usos.'+c.cid]:DEL(), ['usos.'+cid]:true}; if(p.fijas && p.fijas[c.cid]!=null){ u['fijas.'+c.cid] = DEL(); u['fijas.'+cid] = p.fijas[c.cid]; } t.update(bnRefP(a.pk), u); });
       }
       t.set(bnRefL(cid), bnLugar(base));
-      if(x.fechaISO!==c.fechaISO || x.hora!==c.hora || x.clase!==c.clase) anot.forEach(a=>{ if(a.cp) cps.push([a.cp, x, x.fechaISO!==c.fechaISO]); });
+      if(x.fechaISO!==c.fechaISO || x.hora!==c.hora || x.clase!==c.clase) anot.forEach(a=>{ if(a.cp && !cpCongelado(c.fechaISO) && !cpCongelado(x.fechaISO)) cps.push([a.cp, x, x.fechaISO!==c.fechaISO]); });
     });
     bajas.forEach(c=>{ const d = dd[c.cid], anot = d.anot || [], con = anot.length>0;
       if(!d.cancelada) anot.forEach(a=>{ if(a.pk && pk[a.pk]) t.update(bnRefP(a.pk), {['usos.'+c.cid]:DEL()}); });
@@ -878,7 +880,7 @@ document.getElementById('bnTabsProf').addEventListener('click', e=>{ const b = e
     else if('noconf' in d){ bnV = {cid:bnV.cid}; $('bnPac').value = ''; bnPintarConf(); }
     else if('anotar' in d) bnAnotar();
     else if('cargar' in d){ const c = bnV.cid && bnClaseCid(bnV.cid); bnIrAMovimiento(bnV.al || bnV.pac, c ? c.area : ''); }
-    else if(d.pres){ const r = await bnCambiarAnot(d.k, a=> ({...a, pres:a.pres===d.pres ? '' : d.pres})); if(r && r.cp) cpGuardar(r.cp, {vino:r.pres==='P', ausente:r.pres==='A'}); }
+    else if(d.pres){ const r = await bnCambiarAnot(d.k, a=> ({...a, pres:a.pres===d.pres ? '' : d.pres})); if(r && r.cp && !cpCongelado(bnV.cid.slice(0,10))) cpGuardar(r.cp, {vino:r.pres==='P', ausente:r.pres==='A'}); }
     else if(d.sacar) bnSacar(d.sacar);
     else if(d.mover) cpmAbrirMover(d.mover);
     else if('okmover' in d) cpmMover();
