@@ -350,17 +350,47 @@ function agMostrar(){
 }
 
 function agPeriodoTxt(){
-  if(agSub==='ocup'){ const m = AG_MESES[agFecha.getMonth()]; return `${m[0].toUpperCase()+m.slice(1)} ${agFecha.getFullYear()}`; }
-  if(agVista==='mes'){ const m = AG_MESES[agFecha.getMonth()]; return `${m[0].toUpperCase()+m.slice(1)} ${agFecha.getFullYear()}`; }
-  if(agMovil() || agVista==='dia'){
-    const d = agFecha;
+  return agTxtPeriodo(agFecha, agSub==='ocup' ? 'mes' : agVista, agConFinde());
+}
+// texto de la fecha de arriba: el mismo para la Agenda y para Bienestar
+function agTxtPeriodo(d, vista, finde){
+  if(vista==='mes'){ const m = AG_MESES[d.getMonth()]; return `${m[0].toUpperCase()+m.slice(1)} ${d.getFullYear()}`; }
+  if(agMovil() || vista==='dia'){
     const dn = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][d.getDay()];
     return agMovil() ? `${AG_DIAS_C[(d.getDay()+6)%7]} ${d.getDate()} de ${AG_MESES[d.getMonth()]}` : `${dn} ${d.getDate()} de ${AG_MESES[d.getMonth()]} ${d.getFullYear()}`;
   }
-  const l = agLunes(agFecha), v = agSumar(l, agConFinde() ? 6 : 4);
+  const l = agLunes(d), v = agSumar(l, finde ? 6 : 4);
   return l.getMonth()===v.getMonth()
     ? `${l.getDate()} – ${v.getDate()} de ${AG_MESES[v.getMonth()]} ${v.getFullYear()}`
     : `${l.getDate()} ${AG_MESES[l.getMonth()].slice(0,3)} – ${v.getDate()} ${AG_MESES[v.getMonth()].slice(0,3)} ${v.getFullYear()}`;
+}
+/* piezas de la grilla que también usa el calendario de Bienestar, para que los dos se vean igual */
+const agTiraDias = (d, sel, finde)=>{ const l = agLunes(d), hoy = agISO(new Date());   // celular: los días de la semana, arriba
+  return `<div class="ag-diatabs">${(finde ? [0,1,2,3,4,5,6] : [0,1,2,3,4,5]).map(i=>{ const x = agSumar(l,i), iso = agISO(x);
+    return `<button type="button" class="ag-diatab${iso===sel?' on':''}${iso===hoy?' hoy':''}" data-f="${iso}"><span>${AG_DIAS_C[i]}</span><b>${x.getDate()}</b></button>`; }).join('')}</div>`; };
+function agFondo(ini = AG_INI, fin = AG_FIN){   // columna de horas y renglones
+  let horas = ''; const filas = (fin-ini)*60/AG_SLOT;
+  for(let i=0;i<filas;i++){ const m = ini*60 + i*AG_SLOT; if(agEsCorte(m)) horas += `<div class="ag-hora-banda"></div>`; horas += `<div class="ag-hora${m%60?' media':''}">${m%60 ? '' : agHora(m)}</div>`; }
+  const cortes = [ini*60, ...AG_CORTES.filter(c=> c > ini*60 && c < fin*60)];
+  const tramos = cortes.map((c, i)=> [c, cortes[i+1] || fin*60]).map(([a, b], i)=>
+    `<div class="ag-banda" style="--t:${(a-ini*60)/AG_SLOT};--bt:${i}"></div><div class="ag-tramo" style="--t:${(a-ini*60)/AG_SLOT};--bt:${i+1};--h:${(b-a)/AG_SLOT}"></div>`).join('');
+  return {horas, tramos, filas};
+}
+function agAltoFilas(cont, filas){   // las filas se estiran para que entre todo el día sin scroll
+  const grid = cont.querySelector('.ag-grid');
+  const cab = grid.querySelector('.ag-horas').getBoundingClientRect().top - cont.getBoundingClientRect().top + cont.scrollTop; const bandV = parseFloat(getComputedStyle(grid).getPropertyValue('--band')), band = isNaN(bandV) ? 14 : bandV;
+  const hf = Math.max(16, Math.min(agMovil() ? 30 : 999, Math.floor((cont.clientHeight - cab - 2 - band*AG_CORTES.length)/filas))); /* mínimo 16 (15/12/2026): de 8 a 20 entra sin scrollear */ const dpr = window.devicePixelRatio || 1, hfP = Math.floor(hf*dpr)/dpr; /* alto justo en píxeles de pantalla: así todas las líneas se ven iguales (con zoom 125% las de 9 y 11 salían más gruesas) */
+  grid.style.setProperty('--hf', hfP+'px'); grid.style.setProperty('--lp', (1/dpr)+'px');
+}
+// celular: pasar de día (o de mes) con el dedo
+function agDeslizar(el, activo, mover){
+  let x0 = null, y0 = null;
+  el.addEventListener('touchstart', e=>{ x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, {passive:true});
+  el.addEventListener('touchend', e=>{
+    if(x0===null || !agMovil() || !activo()) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if(Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)*1.5) mover(dx < 0 ? 1 : -1);
+  }, {passive:true});
 }
 
 /* ---------- ver / ocultar agendas (ojito) ---------- */
@@ -456,7 +486,7 @@ function agAjustarTextos(cont){
     el.style.webkitLineClamp = lineas; el.style.lineClamp = lineas;
   });
 }
-window.addEventListener('resize', ()=>{ const c = document.querySelector('.ag-grid'); if(c) agAjustarTextos(c.parentElement); });
+window.addEventListener('resize', ()=> document.querySelectorAll('.ag-grid').forEach(c=>{ if(c.offsetParent) agAjustarTextos(c.parentElement); }));
 
 const agNumBloque = (i, nom=true)=> `<span class="ag-b-num">BLOQUE ${i+1}</span>${nom?' - ':''}`;
 // barra vertical del bloque partida por tramo: la primera parte con el nombre, las siguientes solo "BLOQUE N" (mismo profesional)
@@ -501,19 +531,13 @@ function agRenderCal(){
   agBloquesPintados = []; agPintados = [];
   let tabsDia = '';
   if(movil){
-    const l = agLunes(agFecha);
-    tabsDia = `<div class="ag-diatabs">${(agConFinde() ? [0,1,2,3,4,5,6] : [0,1,2,3,4,5]).map(i=>{ const d = agSumar(l,i), iso = agISO(d);
-      return `<button type="button" class="ag-diatab${iso===agISO(agFecha)?' on':''}${iso===hoy?' hoy':''}" data-f="${iso}"><span>${AG_DIAS_C[i]}</span><b>${d.getDate()}</b></button>`; }).join('')}</div>`;
+    tabsDia = agTiraDias(agFecha, agISO(agFecha), agConFinde());
   }
   const consCols = agEsp ? [agEsp] : ['C1','C2'];
   const cabDias = dias.map(d=>{ const iso = agISO(d);
     return `<div class="ag-cabdia${iso===hoy?' hoy':''}" data-f="${iso}" title="Ver solo este día" style="grid-column:span ${consCols.length}"><span class="ag-cd-n">${AG_DIAS_C[(d.getDay()+6)%7]} <b>${d.getDate()}</b></span></div>`; }).join('');
   const cabCons = dias.map(()=> consCols.map(c=> `<div class="ag-cabc">${c}</div>`).join('')).join('');
-  let horas = '';
-  for(let i=0;i<filas;i++){ const m = AG_INI*60 + i*AG_SLOT; if(agEsCorte(m)) horas += `<div class="ag-hora-banda"></div>`; horas += `<div class="ag-hora${m%60?' media':''}">${m%60 ? '' : agHora(m)}</div>`; }
-  // fondo de la grilla por tramos (entre franjas de título)
-  const tramos = AG_CORTES.map((c, i)=> [c, AG_CORTES[i+1] || AG_FIN*60]).filter(([a])=> a < AG_FIN*60).map(([a, b], i)=>
-    `<div class="ag-banda" style="--t:${(a-AG_INI*60)/AG_SLOT};--bt:${i}"></div><div class="ag-tramo" style="--t:${(a-AG_INI*60)/AG_SLOT};--bt:${i+1};--h:${(b-a)/AG_SLOT}"></div>`).join('');
+  const {horas, tramos} = agFondo();
   const cols = dias.map(d=>{
     const iso = agISO(d);
     return consCols.map(c=>{
@@ -584,10 +608,7 @@ function agRenderCal(){
     <div class="ag-horas">${horas}</div>
     <div class="ag-cuerpo">${tramos}${cols}${ahora}</div>
   </div>`;
-  // en PC las filas se estiran para que entre todo el día sin scroll
-  const grid = cont.querySelector('.ag-grid');
-  { const cab = grid.querySelector('.ag-horas').getBoundingClientRect().top - cont.getBoundingClientRect().top; const bandV = parseFloat(getComputedStyle(grid).getPropertyValue('--band')), band = isNaN(bandV) ? 14 : bandV;
-    const hf = Math.max(16, Math.min(movil ? 30 : 999, Math.floor((cont.clientHeight - cab - 2 - band*AG_CORTES.length)/filas))); /* mínimo 16 (15/12/2026): de 8 a 20 entra sin scrollear */ const dpr = window.devicePixelRatio || 1, hfP = Math.floor(hf*dpr)/dpr; /* alto justo en píxeles de pantalla: así todas las líneas se ven iguales (con zoom 125% las de 9 y 11 salían más gruesas) */ grid.style.setProperty('--hf', hfP+'px'); grid.style.setProperty('--lp', (1/dpr)+'px'); }
+  agAltoFilas(cont, filas);
   agAjustarTextos(cont);
   cont.querySelectorAll('.ag-cabdia[data-f]').forEach(h=> h.onclick = ()=>{ agFecha = agDeISO(h.dataset.f); agVista = agVista==='dia' ? 'semana' : 'dia'; agMostrar(); });
   cont.querySelectorAll('.ag-diatab').forEach(b=> b.onclick = ()=>{ agFecha = agDeISO(b.dataset.f); agMostrar(); });
@@ -1408,13 +1429,7 @@ async function agGuardarBloque(quitar){
   document.querySelectorAll('#agbCons [data-c]').forEach(b=> b.onclick = ()=> b.classList.toggle('on'));   // C1, C2 o los dos
   attachAutocomplete($('agbProf'), ()=> agEsp ? agProfsEsp() : agProfs());
   // swipe en celular
-  let x0 = null, y0 = null;
-  $('agCal').addEventListener('touchstart', e=>{ x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, {passive:true});
-  $('agCal').addEventListener('touchend', e=>{
-    if(x0===null || !agMovil()) return;
-    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
-    if(Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)*1.5) mover(dx < 0 ? 1 : -1);
-  }, {passive:true});
+  agDeslizar($('agCal'), ()=> true, mover);
   let ancho = agMovil();
   window.addEventListener('resize', ()=>{ if(agMovil()!==ancho){ ancho = agMovil(); if(vistaActual==='agenda') agMostrar(); } });
   setInterval(()=>{ if(vistaActual==='agenda' && agSub==='agenda' && !document.querySelector('#overlayAgTurno.show, #overlayAgBloque.show')) agRenderCal(); }, 5*60*1000);

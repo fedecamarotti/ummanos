@@ -64,7 +64,7 @@ const bnLarga = iso=>{ const d = bnF(iso); return `${BN_SEM[d.getDay()]} ${d.get
 const bnHora = h=> String(h||'').replace(/^0/,'');
 
 /* ---------- estado ---------- */
-let bnTab = 'cal', bnMes = hoyISO().slice(0,7), bnDia = hoyISO(), bnEsp = 'sl', bnEnMes = [], bnFiltro = 'activo', bnQ = '';
+let bnTab = 'cal', bnMes = hoyISO().slice(0,7), bnDia = hoyISO(), bnVista = agMovil() ? 'dia' : 'semana', bnEsp = 'sl', bnEnMes = [], bnFiltro = 'activo', bnQ = '';
 let bnCfg = null, bnAlu = {}, bnPacks = {}, bnMovs = {}, bnClases = {}, bnListos = {}, bnErr = '';
 let bnUnsub = [], bnUnsubMes = null, bnMesSus = '';
 let bnLugares = {};
@@ -256,41 +256,85 @@ function bnRenderYa(){
   document.getElementById('bnOjoW').classList.toggle('col-hidden', bnTab!=='cal');
   bnTabsProfe();
   document.getElementById('bnNav').classList.toggle('invisible', bnTab!=='cal');
-  const [y,m] = bnMes.split('-').map(Number); document.getElementById('bnPeriodo').textContent = `${MESES[m-1]} ${y}`;
   const av = document.getElementById('bnAviso');
   av.classList.toggle('col-hidden', !bnErr);
   if(bnErr) av.textContent = bnErr==='permiso' ? 'Falta publicar las reglas de Firebase de Bienestar: por ahora se ve el horario, pero no se puede anotar ni guardar.' : 'No se pudo leer: ' + bnErr;
   const cont = document.getElementById('bnCont');
   if(bnTab==='alu' && cont.querySelector('#bnBuscar')){ bnFilasAlumnos(); return; }   // no perder el cursor del buscador
-  if(bnTab==='cal'){ bnSuscribirMes(); const s = cont.querySelector('.bn-scroll'), t = s ? s.scrollTop : 0; cont.innerHTML = bnCalHTML(); const s2 = cont.querySelector('.bn-scroll'); if(s2) s2.scrollTop = t; }
+  if(bnTab==='cal'){ bnSuscribirMes(); const s = cont.querySelector('.bn-scroll'), t = s ? s.scrollTop : 0; bnPintarCal(cont); const s2 = cont.querySelector('.bn-scroll'); if(s2) s2.scrollTop = t; }
   else if(bnTab==='alu'){ cont.innerHTML = bnAluHTML(); bnFilasAlumnos(); }
   else cont.innerHTML = bnHorHTML();
 }
-function bnCalHTML(){
+/* Calendario: la misma cabecera y la misma grilla que la Agenda (28/12/2026). bnVista: 'semana' | 'dia' | 'mes'; en el celular, siempre de a un día o el mes.
+   bnDia es el día de referencia y bnMes el mes que se escucha: en semana y día salen de bnDia */
+const bnConFinde = dias=> bnEsp!=='co' || dias.some(i=> [0,6].includes(bnF(i).getDay()) && bnDelEsp(i).length);   // CO: sábado y domingo solo si hay algo
+const bnDelEsp = i=> bnClasesDe(i).filter(c=> bnEspacio(c.area)===bnEsp);
+const bnSemDe = i=>{ const l = bnMas(i, -((bnF(i).getDay()+6)%7)); return Array.from({length:7}, (_,k)=> bnMas(l,k)); };
+const bnAjena = c=> !!bnMio() && c.prof!==bnMio().prof;   // profesores: las clases de otros, en gris y sin alumnos
+// lo que se ve en un día: clases + (en BL) lo que hay en la Agenda
+function bnItems(i){
+  return [...bnDelEsp(i).filter(bnSeVe).map(c=> ({c, hora:c.hora, desde:c.hora, hasta:bnHastaBL(c)})),
+    ...(bnEsp==='bl' && bnBL.d ? bnOcupaBL(i, bnBL.d).map(o=> ({o, hora:o.hora, desde:o.hora, hasta:o.hasta})) : [])].sort((a,b)=> a.hora.localeCompare(b.hora));
+}
+function bnPintarCal(cont){
+  const movil = agMovil(); if(movil && bnVista==='semana') bnVista = 'dia';
   const [y,m] = bnMes.split('-').map(Number), ult = new Date(y, m, 0).getDate(), dias = []; for(let d=1; d<=ult; d++) dias.push(`${bnMes}-${String(d).padStart(2,'0')}`);
-  const por = {}; dias.forEach(i=> por[i] = bnClasesDe(i).filter(c=> bnEspacio(c.area)===bnEsp));
-  bnEnMes = [...new Set([...bnHorario().filter(h=> bnEspacio(h.area)===bnEsp && (!h.fin || h.fin>=hoyISO())).map(h=> bnNomClase(h.clase)), ...dias.flatMap(i=> por[i].map(c=> bnNomClase(c.clase)))])].sort();
+  if(bnVista==='mes' && !bnDia.startsWith(bnMes)) bnDia = hoyISO().startsWith(bnMes) ? hoyISO() : dias[0];
+  bnEnMes = [...new Set([...bnHorario().filter(h=> bnEspacio(h.area)===bnEsp && (!h.fin || h.fin>=hoyISO())).map(h=> bnNomClase(h.clase)), ...dias.flatMap(i=> bnDelEsp(i).map(c=> bnNomClase(c.clase)))])].sort();
   document.getElementById('bnOjo').classList.toggle('con-ocultos', bnEnMes.some(n=> bnOcultas.has(n)));
-  const finde = bnEsp!=='co' || dias.some(i=> [0,6].includes(bnF(i).getDay()) && por[i].length), cols = finde ? 7 : 5;
+  if(bnEsp==='bl') bnTraerBL(bnMas(dias[0],-6), bnMas(dias[ult-1],6));
+  const finde = bnConFinde(bnVista==='mes' ? dias : bnSemDe(bnDia));
+  document.getElementById('bnPeriodo').textContent = agTxtPeriodo(bnF(bnVista==='mes' ? dias[0] : bnDia), bnVista, finde);
+  document.querySelectorAll('#bnVistas [data-v]').forEach(b=> b.classList.toggle('active', b.dataset.v===bnVista));
+  document.getElementById('bnHoy').classList.toggle('active', bnVista==='dia' && bnDia===hoyISO());
+  if(bnVista==='mes') cont.innerHTML = movil ? bnMesCel(dias) : bnMesHTML(dias, finde);
+  else bnGrilla(cont, movil || bnVista==='dia' ? [bnDia] : bnSemDe(bnDia).slice(0, finde ? 7 : 5), finde);
+}
+// semana o día: cada clase ocupa su horario
+function bnGrilla(cont, dias, finde){
+  const movil = agMovil(), hoy = hoyISO(), unDia = dias.length===1 && !movil, por = dias.map(bnItems), todos = por.flat();
+  const ini = Math.min(AG_INI, ...todos.map(x=> Math.floor(agMin(x.desde)/60))), fin = Math.max(AG_FIN, ...todos.map(x=> Math.ceil(agMin(x.hasta)/60)));
+  const {horas, tramos, filas} = agFondo(ini, fin), pos = min=> (min-ini*60)/AG_SLOT;
+  const cols = dias.map((i, k)=> `<div class="ag-col" data-f="${i}">${agLanes(por[k]).map(x=>{
+    const a = agMin(x.desde), b = agMin(x.hasta), st = `--t:${pos(a)};--h:${Math.max(b-a,15)/AG_SLOT};--l:${x._lane};--n:${x._n}`, corto = b-a<=30 ? ' corto' : '', c = x.c;
+    if(!c || bnAjena(c)){ const que = c ? c.clase : x.o.que; return `<div class="ag-turno ag-bloqueo bn-gris${corto}${c && c.cancelada?' bn-can':''}" style="${st};--c:#8b8d88" title="${escHtml(`${que}${c ? ' · '+c.prof : ''} · ${bnHora(x.desde)} a ${bnHora(x.hasta)}${c ? (c.cancelada?' · cancelada':'') : ' (Agenda)'}`)}"><span class="ag-t-pac">${escHtml(que)} <span class="ag-t-ex ag-t-hs">${x.desde} hs</span></span></div>`; }
+    const n = c.anot.length, lleno = n>=c.cupo && !c.cancelada;
+    return `<div class="ag-turno ag-clase bn-tu${corto}${c.cancelada?' bn-can':''}" role="button" tabindex="0" data-cid="${escHtml(c.cid)}" style="${st};--c:${bnColor(c.clase)}" title="${escHtml(`${c.clase} · ${c.prof} · ${bnHora(x.desde)} a ${bnHora(x.hasta)} · ${n} de ${c.cupo}${c.cancelada?' · cancelada':''}`)}"><span class="ag-t-pac">${escHtml(c.clase)} <span class="ag-t-ex ag-t-hs">${c.hora} hs</span></span><span class="ag-t-h bn-t2">${c.cancelada ? 'Cancelada' : `<b class="${lleno?'bn-rojo':''}">${n}/${c.cupo}</b> · ${escHtml(c.prof)}`}</span></div>`; }).join('')}<div class="ag-fantasma"></div></div>`).join('');
+  const n = new Date(), mn = n.getHours()*60+n.getMinutes(), ix = dias.indexOf(hoy);
+  const ahora = ix>=0 && mn>=ini*60 && mn<=fin*60 ? `<div class="ag-ahora" style="--t:${pos(mn)};--i:${ix};--k:${dias.length}"></div>` : '';
+  cont.innerHTML = `<div class="ag-cal bn-scroll bn-cal">${movil ? agTiraDias(bnF(bnDia), bnDia, finde) : ''}<div class="ag-grid esp sin-bar${unDia?' un-dia':''}${finde?' finde':''}" style="--cpd:1;--dias:${dias.length};--filas:${filas};--nb:3">
+    <div class="ag-esq"></div>${dias.map(i=> `<div class="ag-cabdia${i===hoy?' hoy':''}" data-verdia="${i}" title="${unDia ? 'Ver la semana' : 'Ver solo este día'}"><span class="ag-cd-n">${AG_DIAS_C[(bnF(i).getDay()+6)%7]} <b>${bnF(i).getDate()}</b></span></div>`).join('')}
+    <div class="ag-esq2"></div>${dias.map(()=> `<div class="ag-cabc">${bnEsp.toUpperCase()}</div>`).join('')}
+    <div class="ag-horas">${horas}</div><div class="ag-cuerpo">${tramos}${cols}${ahora}</div></div></div>`;
+  const cal = cont.firstElementChild; agAltoFilas(cal, filas); agAjustarTextos(cal);
+}
+// mes en la compu: las clases de cada día con su nombre
+function bnMesHTML(dias, finde){
+  const ult = dias.length, cols = finde ? 7 : 5;
   const item = c=>{
-    if(bnMio() && c.prof!==bnMio().prof) return `<div class="bn-cl ajena${c.cancelada?' can':''}" title="${escHtml(`${c.clase} · ${c.prof}${c.cancelada?' · cancelada':''}`)}"><span class="h">${bnHora(c.hora)}</span><span class="n">${escHtml(c.clase)}</span><span class="q"></span></div>`;
+    if(bnAjena(c)) return `<div class="bn-cl ajena${c.cancelada?' can':''}" title="${escHtml(`${c.clase} · ${c.prof}${c.cancelada?' · cancelada':''}`)}"><span class="h">${bnHora(c.hora)}</span><span class="n">${escHtml(c.clase)}</span><span class="q"></span></div>`;
     const n = c.anot.length, lleno = n>=c.cupo && !c.cancelada;
     return `<button type="button" class="bn-cl${c.cancelada?' can':''}${lleno?' lleno':''}" style="--c:${bnColor(c.clase)}" data-cid="${escHtml(c.cid)}" title="${escHtml(`${c.clase} · ${c.prof} · ${n} de ${c.cupo}${c.cancelada?' · cancelada':''}`)}"><span class="h">${bnHora(c.hora)}</span><span class="n">${escHtml(c.clase)}</span><span class="q">${c.cancelada ? '' : `${n}/${c.cupo}`}</span></button>`; };
-  // BL: lo que hay en la Agenda, en gris, ordenado por hora con las clases
-  if(bnEsp==='bl') bnTraerBL(bnMas(dias[0],-6), bnMas(dias[ult-1],6));
   const gris = o=> `<div class="bn-cl ajena" title="${escHtml(`${o.que} · ${bnHora(o.hora)} a ${bnHora(o.hasta)} (Agenda)`)}"><span class="h">${bnHora(o.hora)}</span><span class="n">${escHtml(o.que)}</span><span class="q">a ${bnHora(o.hasta)}</span></div>`;
-  const delDia = (i, l)=> [...l.filter(bnSeVe).map(c=> [c.hora, item(c)]), ...(bnEsp==='bl' && bnBL.d ? bnOcupaBL(i, bnBL.d).map(o=> [o.hora, gris(o)]) : [])].sort((a,b)=> a[0].localeCompare(b[0])).map(x=> x[1]).join('');
   let primero = dias[0]; const w = (bnF(primero).getDay()+6)%7; primero = bnMas(primero, w>=cols ? 7-w : -w);
   let celdas = ''; let sem = 0;
   for(let x=primero; x<=dias[ult-1]; x=bnMas(x,7)){ sem++; for(let k=0; k<cols; k++){ const i = bnMas(x,k), fuera = !i.startsWith(bnMes);
-    celdas += `<div class="bn-dia${fuera?' fuera':''}${i===hoyISO()?' hoy':''}"><span class="ag-mes-num">${bnF(i).getDate()}</span>${fuera ? '' : delDia(i, por[i])}</div>`; } }
-  // celular: la semana del día elegido y las clases de ese día
-  if(!bnDia.startsWith(bnMes)) bnDia = hoyISO().startsWith(bnMes) ? hoyISO() : dias[0];
-  const lun = bnMas(bnDia, -((bnF(bnDia).getDay()+6)%7)), nd = finde ? 7 : 6;
-  const tira = `<div class="bn-tira" style="--n:${nd}">${Array.from({length:nd}, (_,k)=>{ const i = bnMas(lun,k); return `<button type="button" data-dia="${i}" class="${i===bnDia?'on':''}${i===hoyISO()?' hoy':''}"><small>${BN_SEM[(k+1)%7].slice(0,3)}</small>${bnF(i).getDate()}</button>`; }).join('')}</div>
-    <div class="bn-sem"><button type="button" data-sem="-7">‹ Semana</button><b>${bnLarga(bnDia)}</b><button type="button" data-sem="7">Semana ›</button></div>
-    <div class="bn-lista">${delDia(bnDia, bnClasesDe(bnDia)) || '<div class="empty-state">No hay clases este día.</div>'}</div>`;
-  return `<div class="bn-scroll bn-pc"><div class="bn-mes" style="--cols:${cols};--sem:${sem}">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].slice(0,cols).map(d=> `<div class="ag-mes-cab">${d}</div>`).join('')}${celdas}</div></div><div class="bn-cel">${tira}</div>`;
+    celdas += `<div class="bn-dia${fuera?' fuera':''}${i===hoyISO()?' hoy':''}"><button type="button" class="ag-mes-num" data-verdia="${i}" title="Ver este día">${bnF(i).getDate()}</button>${fuera ? '' : bnItems(i).map(x=> x.c ? item(x.c) : gris(x.o)).join('')}</div>`; } }
+  return `<div class="bn-scroll"><div class="bn-mes" style="--cols:${cols};--sem:${sem}">${AG_DIAS_C.slice(0,cols).map(d=> `<div class="ag-mes-cab">${d}</div>`).join('')}${celdas}</div></div>`;
+}
+// mes en el celular: un cuadradito por clase, como en la Agenda; al tocar un día se abre
+function bnMesCel(dias){
+  const ini = bnSemDe(dias[0])[0], sem = Math.ceil((dias.length + (bnF(dias[0]).getDay()+6)%7)/7); let celdas = '';
+  for(let k=0; k<sem*7; k++){ const i = bnMas(ini,k);
+    celdas += `<div class="ag-mes-celda${i.startsWith(bnMes)?'':' fuera'}${i===hoyISO()?' hoy':''}" data-verdia="${i}"><span class="ag-mes-num">${bnF(i).getDate()}</span><div class="ag-mes-cons"><div>${bnItems(i).filter(x=> !x.c || !x.c.cancelada).map(x=>{ const g = !x.c || bnAjena(x.c), c = g ? '#b9bab5' : bnColor(x.c.clase); return `<i style="background:color-mix(in srgb,${c} 45%,#fff);border-color:${c}"></i>`; }).join('')}</div></div></div>`; }
+  return `<div class="ag-cal bn-scroll"><div class="ag-mes" style="--sem:${sem}">${AG_DIAS_C.map(x=> `<div class="ag-mes-cab">${x.toUpperCase()}</div>`).join('')}${celdas}</div></div>`;
+}
+const bnVerDia = (i, vista)=>{ bnDia = i; bnMes = i.slice(0,7); if(vista) bnVista = vista; bnRender(); };
+function bnMover(n){
+  if(bnVista==='mes'){ const [y,m] = bnMes.split('-').map(Number); bnMes = bnISO(new Date(y, m-1+n, 1)).slice(0,7); bnRender(); return; }
+  if(bnVista==='semana') return bnVerDia(bnMas(bnDia, 7*n));
+  let d = bnMas(bnDia, n); while(bnEsp==='co' && bnF(d).getDay()===0 && !bnDelEsp(d).length) d = bnMas(d, n);   // CO: el domingo se saltea si no hay nada
+  bnVerDia(d);
 }
 
 /* ---------- Alumnos ---------- */
@@ -788,7 +832,7 @@ function bnIrAMovimiento(pac, area){
 }
 
 /* ---------- + Clase (fija o de un solo día) ---------- */
-function bnNuevaClase(){
+function bnNuevaClase(pre){
   bnV = {nueva:true};
   document.getElementById('bnVent').innerHTML = `<h2>Nueva clase, oficio o taller</h2><div class="modal-sub"></div>
     <div class="field"><label>Nombre</label><input type="text" id="bnN" autocomplete="off" placeholder="Ej: INMERSION AL ASHTANGA"></div>
@@ -797,6 +841,7 @@ function bnNuevaClase(){
     <div class="row2"><div class="field"><label>Desde</label><input type="text" id="bnNH" placeholder="18:30" autocomplete="off"></div><div class="field"><label>Hasta</label><input type="text" id="bnNT" placeholder="20:00" autocomplete="off"></div><div class="field"><label>Cupo</label><input type="number" id="bnNC" min="1" max="60" value="12"></div></div>
     <div class="modal-actions"><button type="button" class="btn" data-cerrar>Cancelar</button><button type="button" class="btn btn-primary" data-crear>Crear</button></div>`;
   attachAutocomplete(document.getElementById('bnNP'), ()=> [...new Set([...bnProfes(), ...profesionalesFullList.map(p=> p.nombre)])].filter(Boolean).sort());
+  if(pre){ document.getElementById('bnNF').value = pre.f; document.getElementById('bnNH').value = pre.hora; }
   bnOv().classList.add('show'); bnTxtMes();
 }
 // "Una vez por mes (el 1er sábado)", según la fecha elegida
@@ -842,21 +887,33 @@ document.getElementById('bnTabsProf').addEventListener('click', e=>{ const b = e
   $('bnOjoPop').addEventListener('click', e=>{ e.stopPropagation(); const t = e.target.closest('[data-todo]'); if(!t) return; bnEnMes.forEach(n=> t.dataset.todo==='ver' ? bnOcultas.delete(n) : bnOcultas.add(n)); lista(); guardar(); });
   $('bnOjoPop').addEventListener('change', e=>{ const i = e.target; if(i.checked) bnOcultas.delete(i.value); else bnOcultas.add(i.value); guardar(); });
   document.addEventListener('click', ()=> $('bnOjoPop').classList.add('col-hidden'));
-  const mover = n=>{ const [y,m] = bnMes.split('-').map(Number); bnMes = bnISO(new Date(y, m-1+n, 1)).slice(0,7); bnRender(); };
-  $('bnPrev').onclick = ()=> mover(-1); $('bnNext').onclick = ()=> mover(1);
-  $('bnHoy').onclick = ()=>{ bnDia = hoyISO(); bnMes = bnDia.slice(0,7); bnRender(); };
-  $('bnNueva').onclick = bnNuevaClase;
+  $('bnPrev').onclick = ()=> bnMover(-1); $('bnNext').onclick = ()=> bnMover(1);
+  $('bnHoy').onclick = ()=> bnVerDia(hoyISO(), 'dia');
+  document.querySelectorAll('#bnVistas [data-v]').forEach(b=> b.onclick = ()=>{ if(bnVista==='mes') bnVerDia(bnDia, b.dataset.v); else { bnVista = b.dataset.v; bnMes = bnDia.slice(0,7); bnRender(); } });
+  $('bnPeriodo').onclick = ()=>{ const i = $('bnSalto'); i.value = bnDia; try{ i.showPicker(); }catch(_){ i.focus(); i.click(); } };
+  $('bnSalto').onchange = e=>{ if(e.target.value) bnVerDia(e.target.value); };
+  agDeslizar($('bnCont'), ()=> bnTab==='cal', bnMover);
+  let ancho = agMovil(); window.addEventListener('resize', ()=>{ if(agMovil()!==ancho){ ancho = agMovil(); if(!ancho && bnVista==='dia') bnVista = 'semana'; bnRender(); } });
+  $('bnNueva').onclick = ()=> bnNuevaClase();
   const cont = $('bnCont');
   cont.addEventListener('click', async e=>{
-    const b = e.target.closest('button, tr[data-pac]'); if(!b) return; const d = b.dataset;
+    const b = e.target.closest('button, tr[data-pac], [data-cid], [data-verdia]');
+    if(!b){ const col = e.target.closest('.bn-cal .ag-col'); if(col && !bnMio() && !e.target.closest('.ag-turno')) bnNuevaClase({f:col.dataset.f, hora:agHHMM(bnMinDe(col, e))}); return; }   // tocar un lugar libre: clase nueva ahí, como en la Agenda
+    const d = b.dataset;
     if(d.cid) bnAbrir({cid:d.cid});
-    else if(d.dia){ bnDia = d.dia; bnMes = d.dia.slice(0,7); bnRender(); }
-    else if(d.sem){ bnDia = bnMas(bnDia, +d.sem); bnMes = bnDia.slice(0,7); bnRender(); }
+    else if(d.f) bnVerDia(d.f);
+    else if(d.verdia) bnVerDia(d.verdia, bnVista==='dia' ? 'semana' : 'dia');
     else if('momo' in d) bnImpAbrir();
     else if('todos' in d){ bnFiltro = 'todos'; $('bnFiltro').value = 'todos'; bnFilasAlumnos(); }
     else if(d.pac) bnAbrir({pac:d.pac});
     else if(d.lapiz) bnEditarHorario(+d.lapiz);
   });
+  const bnMinDe = (col, e)=>{ const g = col.closest('.ag-grid'), hf = parseFloat(getComputedStyle(g).getPropertyValue('--hf')) || 24, i0 = agMin((g.querySelector('.ag-hora').textContent || '8:00')); return i0 + Math.max(0, Math.floor((e.clientY - col.getBoundingClientRect().top)/hf))*AG_SLOT; };
+  cont.addEventListener('mousemove', e=>{ const col = e.target.closest('.bn-cal .ag-col'); cont.querySelectorAll('.ag-fantasma').forEach(f=> f.style.display = 'none');
+    if(!col || bnMio() || agMovil() || e.target.closest('.ag-turno')) return; const f = col.querySelector('.ag-fantasma'), g = col.closest('.ag-grid'), mi = bnMinDe(col, e);
+    f.style.display = 'block'; f.style.setProperty('--t', (mi - agMin(g.querySelector('.ag-hora').textContent))/AG_SLOT); f.textContent = '+ ' + agHora(mi); });
+  cont.addEventListener('mouseleave', ()=> cont.querySelectorAll('.ag-fantasma').forEach(f=> f.style.display = 'none'));
+  cont.addEventListener('keydown', e=>{ if(e.key==='Enter' && e.target.dataset.cid && !e.target.matches('button')) bnAbrir({cid:e.target.dataset.cid}); });
   cont.addEventListener('input', e=>{ if(e.target.id==='bnBuscar'){ bnQ = e.target.value; bnFilasAlumnos(); } });
   cont.addEventListener('change', e=>{ const t = e.target, d = t.dataset;
     if(t.id==='bnFiltro'){ bnFiltro = t.value; bnFilasAlumnos(); } });
