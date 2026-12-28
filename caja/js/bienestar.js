@@ -226,10 +226,17 @@ function bnArmar(iso, h, doc){
   const d = doc || {}, x = {fechaISO:iso, hora:d.hora || h.hora, hasta:d.hasta || (h && h.hasta) || '', clase:d.clase || h.clase, area:d.area || h.area, prof:d.prof || (h && h.prof) || '', cupo:d.cupo || (h && h.cupo) || 12, cancelada:!!d.cancelada, anot:d.anot || [], suelta:!h, h:h||null};
   x.cid = d.cid || bnCid(iso, x.hora, x.clase); return x;
 }
+// ¿el horario h cae ese día? Semanal, o una vez por mes si tiene h.mes (1 a 4 = 1er a 4to de ese día; 5 = el último)
+const BN_ORD = ['','1er','2do','3er','4to','Último'];
+const bnOrdDe = iso=> Math.ceil(+iso.slice(8)/7);
+const bnCae = (h, iso)=> bnF(iso).getDay()===h.dia && iso>=h.desde && (!h.fin || iso<=h.fin) && (!h.mes || (h.mes===5 ? bnMas(iso,7).slice(0,7)!==iso.slice(0,7) : bnOrdDe(iso)===h.mes));
+const bnCuando = h=> h.mes ? `${BN_ORD[h.mes]} ${BN_SEM[h.dia].toLowerCase()} del mes` : BN_SEM[h.dia];
+const bnDelMes = (ym, dia, mes)=>{ let f = ym+'-01'; f = bnMas(f, (dia - bnF(f).getDay() + 7) % 7); if(mes<5) return bnMas(f, (mes-1)*7); while(bnMas(f,7).slice(0,7)===ym) f = bnMas(f,7); return f; };
+const bnOcurr = (h, sem=60)=>{ const r = []; let f = bnMas(h.desde, (h.dia - bnF(h.desde).getDay() + 7) % 7); for(let n=0; n<sem && (!h.fin || f<=h.fin); n++, f=bnMas(f,7)) if(bnCae(h, f)) r.push(f); return r; };
 function bnClasesDe(iso, docs){
-  const dia = bnF(iso).getDay(), r = [], vistos = {};
+  const r = [], vistos = {};
   const D = docs || (bnMio() ? {...bnLugares, ...bnClases} : bnClases);
-  bnHorario().forEach(h=>{ if(h.dia!==dia || iso<h.desde || (h.fin && iso>h.fin)) return; const cid = bnCid(iso, h.hora, h.clase); if(vistos[cid]) return; vistos[cid] = 1; if(D[cid] && D[cid].movida) return; r.push(bnArmar(iso, h, D[cid])); });
+  bnHorario().forEach(h=>{ if(!bnCae(h, iso)) return; const cid = bnCid(iso, h.hora, h.clase); if(vistos[cid]) return; vistos[cid] = 1; if(D[cid] && D[cid].movida) return; r.push(bnArmar(iso, h, D[cid])); });
   Object.values(D).forEach(c=>{ if(c.fechaISO===iso && !vistos[c.cid] && !c.movida) r.push(bnArmar(iso, null, c)); });
   return r.sort((a,b)=> a.hora.localeCompare(b.hora) || a.clase.localeCompare(b.clase));
 }
@@ -311,7 +318,7 @@ const bnPuntos = p=> p.cred>12 ? `<span class="pend">de ${p.cred}</span>` : `<sp
 function bnHorHTML(){
   const hoy = hoyISO(), L = bnHorario().map((h,i)=> ({...h, i})).filter(h=> !h.fin || h.fin>=hoy), ord = h=> ((h.dia+6)%7)*10000 + Number(h.hora.replace(':',''));
   const bloque = t=>{ const l = L.filter(h=> (BN_AREAS[h.area]||'clase')===t).sort((a,b)=> ord(a)-ord(b));
-    return `<h3 class="bn-tit">${BN_TIPOS[t]}</h3><div class="sheet-wrap bn-hoja"><table class="bn-tabla bn-hor"><thead><tr><th>${t==='clase'?'Clase':t==='oficio'?'Oficio':'Taller'}</th><th>Día</th><th>Horario</th><th>Profesor</th><th>Cupo</th><th></th></tr></thead><tbody>${l.map(h=> `<tr><td class="left"><i class="bn-pto" style="background:${bnColor(h.clase)}"></i>${escHtml(h.clase)}${h.fin || (h.desde>hoy && h.desde!==BN_HOR_DESDE) ? `<br><small>${[h.desde>hoy && h.desde!==BN_HOR_DESDE ? `Desde el ${bnCorta(h.desde)}` : '', h.fin ? `Hasta el ${bnCorta(h.fin)}` : ''].filter(Boolean).join(' · ')}</small>` : ''}</td><td>${BN_SEM[h.dia]}</td><td>${bnHora(h.hora)} a ${bnHora(h.hasta)}</td><td>${escHtml(h.prof)}</td><td>${h.cupo}</td><td><button type="button" class="editbtn" data-lapiz="${h.i}" title="Editar o cancelar" aria-label="Editar ${escHtml(h.clase)}">&#9998;</button></td></tr>`).join('') || `<tr><td colspan="6" class="empty-state">${t==='taller' ? 'No hay talleres fijos. Los de un solo día se cargan con “+ Clase”.' : 'No hay horarios cargados.'}</td></tr>`}</tbody></table></div>`; };
+    return `<h3 class="bn-tit">${BN_TIPOS[t]}</h3><div class="sheet-wrap bn-hoja"><table class="bn-tabla bn-hor"><thead><tr><th>${t==='clase'?'Clase':t==='oficio'?'Oficio':'Taller'}</th><th>Día</th><th>Horario</th><th>Profesor</th><th>Cupo</th><th></th></tr></thead><tbody>${l.map(h=> `<tr><td class="left"><i class="bn-pto" style="background:${bnColor(h.clase)}"></i>${escHtml(h.clase)}${h.fin || (h.desde>hoy && h.desde!==BN_HOR_DESDE) ? `<br><small>${[h.desde>hoy && h.desde!==BN_HOR_DESDE ? `Desde el ${bnCorta(h.desde)}` : '', h.fin ? `Hasta el ${bnCorta(h.fin)}` : ''].filter(Boolean).join(' · ')}</small>` : ''}</td><td>${bnCuando(h)}</td><td>${bnHora(h.hora)} a ${bnHora(h.hasta)}</td><td>${escHtml(h.prof)}</td><td>${h.cupo}</td><td><button type="button" class="editbtn" data-lapiz="${h.i}" title="Editar o cancelar" aria-label="Editar ${escHtml(h.clase)}">&#9998;</button></td></tr>`).join('') || `<tr><td colspan="6" class="empty-state">${t==='taller' ? 'No hay talleres fijos. Los de un solo día se cargan con “+ Clase”.' : 'No hay horarios cargados.'}</td></tr>`}</tbody></table></div>`; };
   return `<div class="bn-scroll bn-horw">${bloque('clase')}${bloque('oficio')}${bloque('taller')}</div>`;
 }
 /* ---------- ventana: clase y alumno ---------- */
@@ -366,7 +373,7 @@ function bnPintarConf(){
   if(!p && !bnV.prueba){ el.innerHTML = `<div class="bn-av mal"><b>${escHtml(n)}</b> no tiene créditos de ${escHtml(c.area)} para el ${bnCorta(c.fechaISO)}.<div class="bn-acc"><button type="button" class="bn-lk fuerte" data-cargar>Cargar pack en Movimientos</button><button type="button" class="bn-lk" data-prueba>Es clase de prueba</button><button type="button" class="bn-lk" data-noconf>Cancelar</button></div></div>`; return; }
   const q = p ? bnQuedan(p) : 0, dn = BN_SEM[bnF(c.fechaISO).getDay()].toLowerCase(), pl = /s$/.test(dn) ? dn : dn+'s';
   el.innerHTML = `<div class="bn-av">${lleno}<b>${escHtml(n)}</b> · ${bnV.prueba ? 'clase de prueba (pasa sola a la planilla Clases de prueba)' : `${escHtml(p.n)}, quedan ${q}, vence ${bnCorta(p.vence)}`}
-    ${!bnV.prueba && q>1 && c.h ? `<label class="bn-op"><input type="radio" name="bnRep" value="1" checked>Solo esta clase</label><label class="bn-op"><input type="radio" name="bnRep" value="${q}">Todos los ${pl} seguidos, hasta usar los ${q} créditos</label>` : ''}
+    ${!bnV.prueba && q>1 && c.h ? `<label class="bn-op"><input type="radio" name="bnRep" value="1" checked>Solo esta clase</label><label class="bn-op"><input type="radio" name="bnRep" value="${q}">${c.h.mes ? 'Todos los meses' : `Todos los ${pl} seguidos`}, hasta usar los ${q} créditos</label>` : ''}
     <div class="field"><label>Nota para el profesor <span class="opt">(opcional)</span></label><input type="text" id="bnNotaNueva" maxlength="150" autocomplete="off"></div>
     <div class="bn-acc"><button type="button" class="bn-lk fuerte" data-anotar>${lleno ? 'Anotar igual' : 'Anotar'}</button>${bnV.prueba ? '' : '<button type="button" class="bn-lk" data-prueba>Es clase de prueba</button>'}<button type="button" class="bn-lk" data-noconf>Cancelar</button></div></div>`;
 }
@@ -398,7 +405,7 @@ async function bnAnotar(){
       const veces = Number((document.querySelector('[name=bnRep]:checked')||{}).value || 1), p = bnElegir(pac, c.area, c.fechaISO); let ok = 0, i = c.fechaISO; const k = c.h || c;
       for(let v=0; ok<veces && i<=p.vence && v<60; v++, i=bnMas(i,7)){
         const cid = v ? bnCid(i, k.hora, k.clase) : c.cid; let x = v ? bnClaseCid(cid) : c;
-        if(!x || (v && i.slice(0,7)!==bnMes)){ const s = await bnRefC(cid).get(), h = bnHorario().find(h=> h.dia===bnF(i).getDay() && h.hora===k.hora && h.clase===k.clase && i>=h.desde && (!h.fin || i<=h.fin)); if((!h && !s.exists) || (s.exists && s.data().movida)) continue; x = bnArmar(i, h, s.exists ? {cid, ...s.data()} : null); }
+        if(!x || (v && i.slice(0,7)!==bnMes)){ const s = await bnRefC(cid).get(), h = bnHorario().find(h=> h.hora===k.hora && h.clase===k.clase && bnCae(h, i)); if((!h && !s.exists) || (s.exists && s.data().movida)) continue; x = bnArmar(i, h, s.exists ? {cid, ...s.data()} : null); }
         if(x.cancelada || x.anot.some(a=> a.pac===pac)) continue;
         await bnAnotarEn(x, {pac, pk:p.id, pres:'', nota: ok ? '' : nota, por}, p.id); ok++;
       }
@@ -535,7 +542,7 @@ async function bnAgendaBL(area, l){
     r.push(`${c.que==='sueros' ? 'SUEROTERAPIA' : c.prof || c.detalle || 'otro turno'} el ${bnCorta(c.iso)} de ${bnHora(c.desde)} a ${bnHora(c.hasta)}`); }));
   const u = [...new Set(r)]; return u.length ? `BL ya está ocupado en la Agenda: ${u.slice(0,3).join(' · ')}${u.length>3 ? ` y ${u.length-3} más` : ''}. No se puede poner la clase ahí.` : '';
 }
-const bnSemanas = N=>{ const r = []; for(let f=N.desde, i=0; i<53 && (!N.fin || f<=N.fin); i++, f=bnMas(f,7)) r.push({fechaISO:f, hora:N.hora, hasta:N.hasta, prof:N.prof}); return r; };
+const bnSemanas = N=> bnOcurr(N, 53).map(f=> ({fechaISO:f, hora:N.hora, hasta:N.hasta, prof:N.prof}));
 // desde la Agenda: abre la clase en Bienestar
 function bnVerClase(cid){ bnTab = 'cal'; bnMes = cid.slice(0,7); bnDia = cid.slice(0,10); bnEsp = 'bl'; mostrarVista('bienestar'); let n = 0; const ir = ()=>{ if(bnClaseCid(cid)) bnAbrir({cid}); else if(n++<20) setTimeout(ir, 200); }; setTimeout(ir, 200); }
 
@@ -545,10 +552,10 @@ function bnVerClase(cid){ bnTab = 'cal'; bnMes = cid.slice(0,7); bnDia = cid.sli
    - Esa y las que siguen: el horario fijo se corta el día anterior y arranca uno nuevo; las clases que ya tenían algo cargado pasan con él.
      Lo que un día puntual ya tenía distinto (un reemplazo, otro cupo) se respeta. */
 const bnDesdeDocs = async iso=>{ const o = {}; (await db.collection('bienClases').where('fechaISO','>=',iso).get()).docs.forEach(d=> o[d.id] = {cid:d.id, ...d.data()}); return o; };
-const bnEsDe = (h, x)=> x.cid===bnCid(x.fechaISO, h.hora, h.clase) && bnF(x.fechaISO).getDay()===h.dia && x.fechaISO>=h.desde && (!h.fin || x.fechaISO<=h.fin);
+const bnEsDe = (h, x)=> x.cid===bnCid(x.fechaISO, h.hora, h.clase) && bnCae(h, x.fechaISO);
 function bnFechas(h, D, desde, hasta, max){   // próximas clases vivas de ese horario
   let i = desde>h.desde ? desde : h.desde; i = bnMas(i, (h.dia - bnF(i).getDay() + 7) % 7); const r = [];
-  for(let n=0; n<60 && r.length<max && (!hasta || i<=hasta) && (!h.fin || i<=h.fin); n++, i=bnMas(i,7)){ const d = D[bnCid(i, h.hora, h.clase)]; if(!d || (!d.movida && !d.cancelada)) r.push(i); }
+  for(let n=0; n<(h.mes ? 80 : 60) && r.length<max && (!hasta || i<=hasta) && (!h.fin || i<=h.fin); n++, i=bnMas(i,7)){ if(!bnCae(h, i)) continue; const d = D[bnCid(i, h.hora, h.clase)]; if(!d || (!d.movida && !d.cancelada)) r.push(i); }
   return r;
 }
 const bnRango = x=> `${bnHora(x.hora)} a ${bnHora(x.hasta)}`;
@@ -556,12 +563,12 @@ const bnNombres = a=>{ const n = [...new Set(a)].sort((x,y)=> x.localeCompare(y,
 const bnCuantos = n=> `${n} ${n===1?'anotado':'anotados'}`;
 function bnCamposEd(v, porFecha){
   return `<div class="row2"><div class="field"><label>Nombre</label><input type="text" id="bnN" autocomplete="off" value="${escHtml(v.clase)}"></div><div class="field"><label>Profesor</label><select id="bnNP">${[...new Set([...bnProfes(), v.prof])].filter(Boolean).map(p=> `<option ${p===v.prof?'selected':''}>${escHtml(p)}</option>`).join('')}</select></div></div>
-    <div class="row2 bn-fila4">${porFecha ? `<div class="field bn-f2"><label>Fecha</label><input type="date" id="bnNF" value="${v.fechaISO}"></div>` : `<div class="field bn-f2"><label>Día</label><select id="bnND">${[1,2,3,4,5,6,0].map(d=> `<option value="${d}" ${d===v.dia?'selected':''}>${BN_SEM[d]}</option>`).join('')}</select></div>`}<div class="field"><label>Desde</label><input type="text" id="bnNH" autocomplete="off" value="${v.hora}"></div><div class="field"><label>Hasta</label><input type="text" id="bnNT" autocomplete="off" value="${v.hasta}"></div><div class="field"><label>Cupo</label><input type="number" id="bnNC" min="1" max="60" value="${v.cupo}"></div></div><div class="bn-rojo bn-err" id="bnErrEd"></div>`;
+    <div class="row2 bn-fila4">${porFecha ? `<div class="field bn-f2"><label>Fecha</label><input type="date" id="bnNF" value="${v.fechaISO}"></div>` : `${v.mes ? `<div class="field"><label>Del mes</label><select id="bnNM">${[1,2,3,4,5].map(n=> `<option value="${n}" ${n===v.mes?'selected':''}>${BN_ORD[n]}</option>`).join('')}</select></div>` : ''}<div class="field bn-f2"><label>Día</label><select id="bnND">${[1,2,3,4,5,6,0].map(d=> `<option value="${d}" ${d===v.dia?'selected':''}>${BN_SEM[d]}</option>`).join('')}</select></div>`}<div class="field"><label>Desde</label><input type="text" id="bnNH" autocomplete="off" value="${v.hora}"></div><div class="field"><label>Hasta</label><input type="text" id="bnNT" autocomplete="off" value="${v.hasta}"></div><div class="field"><label>Cupo</label><input type="number" id="bnNC" min="1" max="60" value="${v.cupo}"></div></div><div class="bn-rojo bn-err" id="bnErrEd"></div>`;
 }
 const bnHr = x=>{ const m = String(x).trim().match(/^(\d{1,2})[:.]?(\d{2})?$/); return m && +m[1]<24 && +(m[2]||0)<60 ? m[1].padStart(2,'0')+':'+(m[2]||'00') : ''; };
 function bnLeerEd(){
   const $ = id=> document.getElementById(id), v = {clase:mayus($('bnN').value.trim()), prof:$('bnNP').value, hora:bnHr($('bnNH').value), hasta:bnHr($('bnNT').value), cupo:Math.floor(+$('bnNC').value)};
-  if($('bnNF')) v.fechaISO = $('bnNF').value; if($('bnND')) v.dia = +$('bnND').value;
+  if($('bnNF')) v.fechaISO = $('bnNF').value; if($('bnND')) v.dia = +$('bnND').value; if($('bnNM')) v.mes = +$('bnNM').value;
   const e = !v.clase ? 'Falta el nombre.' : !v.hora || !v.hasta ? 'Revisá el horario (ej. 18:30).' : v.hasta<=v.hora ? 'El horario de fin tiene que ser posterior al de inicio.' : !(v.cupo>0 && v.cupo<=60) ? 'Revisá el cupo.' : 'fechaISO' in v && !v.fechaISO ? 'Falta la fecha.' : '';
   $('bnErrEd').textContent = e; return e ? null : v;
 }
@@ -571,8 +578,8 @@ const bnMsgPisa = (area, l)=> `${bnEspacio(area).toUpperCase()} ya está ocupado
 const bnPisa = (a, b)=> bnEspacio(a.area)===bnEspacio(b.area) && a.hora<b.hasta && b.hora<(a.hasta||a.hora);
 // horario semanal N contra los demás horarios fijos y las clases de un solo día (h = el horario que se está cambiando)
 function bnChoques(N, D, h){
-  const cruza = o=> !(o.fin && o.fin<N.desde) && !(N.fin && N.fin<o.desde), otros = bnHorario().filter(o=> o.dia===N.dia && !(h && bnIgualH(o, h)) && cruza(o));
-  const dias = Object.values(D).filter(x=> !x.movida && !x.cancelada && x.fechaISO>=N.desde && (!N.fin || x.fechaISO<=N.fin) && bnF(x.fechaISO).getDay()===N.dia && !(h && bnEsDe(h, x)));
+  const fs = bnOcurr(N), otros = bnHorario().filter(o=> o.dia===N.dia && !(h && bnIgualH(o, h)) && fs.some(f=> bnCae(o, f)));
+  const dias = Object.values(D).filter(x=> !x.movida && !x.cancelada && bnCae(N, x.fechaISO) && !(h && bnEsDe(h, x)));
   const fijos = otros.filter(o=> bnPisa(o, N));
   return {ya: otros.some(o=> o.hora===N.hora && o.clase===N.clase) || dias.some(x=> x.cid===bnCid(x.fechaISO, N.hora, N.clase)),
     pisa: [...fijos.map(o=> `${o.clase} (${bnRango(o)})`), ...dias.filter(x=> bnPisa(x, N) && !fijos.some(o=> bnEsDe(o, x))).map(x=> `${x.clase} del ${bnCorta(x.fechaISO)} (${bnRango(x)})`)]};
@@ -653,36 +660,39 @@ const bnEditarHorario = i=> bnHacer(async ()=>{
 });
 function bnPintarEdHor(){
   const {h, v} = bnV; bnV.alc = '';
-  document.getElementById('bnVent').innerHTML = `<h2><i class="bn-pto" style="background:${bnColor(h.clase)}"></i>${escHtml(h.clase)}</h2><div class="modal-sub">${BN_SEM[h.dia]} · ${bnRango(h)} · ${escHtml(h.prof)}</div>${bnCamposEd(v, false)}
+  document.getElementById('bnVent').innerHTML = `<h2><i class="bn-pto" style="background:${bnColor(h.clase)}"></i>${escHtml(h.clase)}</h2><div class="modal-sub">${bnCuando(h)} · ${bnRango(h)} · ${escHtml(h.prof)}</div>${bnCamposEd(v, false)}
     <div class="modal-actions between"><button type="button" class="btn btn-eliminar" data-bajahor>Cancelar clase</button><span class="bn-der"><button type="button" class="btn" data-cerrar>Cerrar</button><button type="button" class="btn btn-primary" data-seguir>Guardar</button></span></div>`;
 }
 // qué pasa con cada opción, para la fecha elegida
 function bnPlanes(){
   const {h, D, F, v, baja} = bnV, hoy = hoyISO(), c = bnClasesDe(F, D).find(x=> x.cid===bnCid(F, h.hora, h.clase));
-  let off = baja ? 0 : ((v.dia+6)%7) - ((h.dia+6)%7); if(bnMas(F, off)<hoy) off += 7;
+  // a qué fecha pasa cada clase: semanal, el mismo corrimiento de días; una vez por mes, el día que corresponde de ese mes (si ya pasó, desde el siguiente)
+  let off = baja ? 0 : ((v.dia+6)%7) - ((h.dia+6)%7), sig = 0, nueva = f=> bnMas(f, off);
+  if(h.mes && !baja){ off = v.dia!==h.dia || v.mes!==h.mes; nueva = f=> off ? bnDelMes(bnMasMes(f.slice(0,7)+'-01', sig).slice(0,7), v.dia, v.mes) : f; if(nueva(F)<hoy) sig = 1; }
+  else if(nueva(F)<hoy) off += 7;
   const camb = ['clase','prof','hora','hasta'].filter(k=> v[k]!==h[k]), serie = Object.values(D).filter(x=> x.fechaISO>=F && bnEsDe(h, x)).map(x=> ({...bnArmar(x.fechaISO, h, x), movida:!!x.movida, a:x.a}));
   if(baja){ const vivas = serie.filter(x=> !x.movida), mov = serie.filter(x=> x.movida && D[x.a] && !D[x.a].movida).map(x=> bnArmar(D[x.a].fechaISO, null, D[x.a])); return {c, serie:[...vivas, ...mov], off}; }
-  const x1 = {fechaISO:bnMas(F, off)}; ['clase','prof','hora','hasta'].forEach(k=> x1[k] = camb.includes(k) ? v[k] : c[k]);
+  const x1 = {fechaISO:nueva(F)}; ['clase','prof','hora','hasta'].forEach(k=> x1[k] = camb.includes(k) ? v[k] : c[k]);
   const uno = {x:x1, cupo:v.cupo!==h.cupo ? v.cupo : c.cupo, ...bnRevisar(c, x1, D)};
-  const movs = serie.map(s=>{ const x = {fechaISO:bnMas(s.fechaISO, off), area:h.area}; ['clase','prof','hora','hasta'].forEach(k=> x[k] = camb.includes(k) && s[k]===h[k] ? v[k] : s[k]);
+  const movs = serie.map(s=>{ const x = {fechaISO:nueva(s.fechaISO), area:h.area}; ['clase','prof','hora','hasta'].forEach(k=> x[k] = camb.includes(k) && s[k]===h[k] ? v[k] : s[k]);
     const dc = D[s.cid].cupo; return {c:s, cid:bnCid(x.fechaISO, v.hora, v.clase), x, cupo: dc && dc!==h.cupo ? dc : dc ? v.cupo : 0, suelta:false}; });
-  const N = {dia:v.dia, hora:v.hora, hasta:v.hasta, clase:v.clase, prof:v.prof, area:h.area, cupo:v.cupo, desde:bnMas(F, off), fin:h.fin ? bnMas(h.fin, off) : ''};
+  const N = {dia:v.dia, hora:v.hora, hasta:v.hasta, clase:v.clase, prof:v.prof, area:h.area, cupo:v.cupo, desde:nueva(F), fin: !h.fin ? '' : h.mes ? nueva(bnOcurr({...h, desde:F}).pop() || F) : bnMas(h.fin, off), ...(h.mes ? {mes:v.mes} : {})};
   const ch = bnChoques(N, D, h), rev = movs.map(m=> bnRevisar(m.c, m.x, D)), cambiaHora = off || camb.includes('hora') || camb.includes('hasta');
   const todas = {N, movs, ya:ch.ya, pisa: cambiaHora ? [...ch.pisa, ...(ch.pisa.length ? [] : rev.flatMap(r=> r.pisa))] : [], venc:rev.flatMap(r=> r.venc)};
   return {c, uno, todas, serie, off};
 }
-const bnIgualH = (a, b)=> ['dia','hora','hasta','clase','prof','area','cupo','desde','fin'].every(k=> (a[k]||'')===(b[k]||''));
+const bnIgualH = (a, b)=> ['dia','hora','hasta','clase','prof','area','cupo','desde','fin','mes'].every(k=> (a[k]||'')===(b[k]||''));
 function bnPintarAlcance(){
   const {h, v, F, fechas, baja, alc} = bnV, P = bnPlanes(), viva = P.serie.filter(x=> !x.movida && !x.cancelada), todos = viva.flatMap(x=> x.anot.map(a=> a.pac)), uno = P.c.anot.map(a=> a.pac), mueve = !baja && (P.off || v.hora!==h.hora || v.hasta!==h.hasta);
-  const dif = baja ? [] : [['Nombre', h.clase, v.clase], ['Día', BN_SEM[h.dia], BN_SEM[v.dia]], ['Horario', bnRango(h), bnRango(v)], ['Profesor', h.prof, v.prof], ['Cupo', h.cupo, v.cupo]].filter(([,a,b])=> a!==b);
+  const dif = baja ? [] : [['Nombre', h.clase, v.clase], ['Día', bnCuando(h), bnCuando(v)], ['Horario', bnRango(h), bnRango(v)], ['Profesor', h.prof, v.prof], ['Cupo', h.cupo, v.cupo]].filter(([,a,b])=> a!==b);
   const av = p=> [p.venc.length ? bnTxtVenc(p.venc) : '', p.pisa.length ? escHtml(bnMsgPisa(h.area, p.pisa)) : ''].filter(Boolean).map(t=> `<small class="bn-rojo">${t}</small>`).join('');
   const gente = l=> l.length ? (baja ? `Vuelve el crédito a: ${bnNombres(l)}.` : mueve ? `Pasan con la clase: ${bnNombres(l)}.` : '') : '';
   const op = (val, tit, det, extra)=> `<label class="bn-alc"><input type="radio" name="bnAlc" value="${val}" ${alc===val?'checked':''}><span><b>${tit}</b>${det.filter(Boolean).map(t=> `<small>${t}</small>`).join('')}${extra||''}</span></label>`;
-  document.getElementById('bnVent').innerHTML = `<h2><i class="bn-pto" style="background:${bnColor(h.clase)}"></i>${baja ? 'Cancelar' : 'Cambiar'} ${escHtml(h.clase)}</h2><div class="modal-sub">${BN_SEM[h.dia]} · ${bnRango(h)} · ${escHtml(h.prof)}</div>
+  document.getElementById('bnVent').innerHTML = `<h2><i class="bn-pto" style="background:${bnColor(h.clase)}"></i>${baja ? 'Cancelar' : 'Cambiar'} ${escHtml(h.clase)}</h2><div class="modal-sub">${bnCuando(h)} · ${bnRango(h)} · ${escHtml(h.prof)}</div>
     ${dif.length ? `<div class="bn-av">${dif.map(([k,a,b])=> `<div>${k}: ${escHtml(String(a))} → <b>${escHtml(String(b))}</b></div>`).join('')}</div>` : ''}
     <div class="field"><label>¿Qué clase?</label><select id="bnF">${fechas.map(f=> `<option value="${f}" ${f===F?'selected':''}>${bnLarga(f)}</option>`).join('')}</select></div>
     ${op('una', 'Solo esa clase', [!baja && P.off ? `Pasa al ${bnLarga(P.uno.x.fechaISO).toLowerCase()}. Las demás quedan igual.` : 'Las demás quedan igual.', gente(uno)], baja ? '' : av(P.uno))}
-    ${op('todas', 'Esa y todas las que siguen', [baja ? `Desde el ${bnLarga(F).toLowerCase()} no se da más. Las anteriores quedan.` : `Desde el ${bnLarga(P.todas.N.desde).toLowerCase()}, todas las semanas${P.todas.N.fin ? ` hasta el ${bnCorta(P.todas.N.fin)}` : ''}. Las anteriores quedan igual.`, gente(todos)], baja ? '' : av(P.todas))}
+    ${op('todas', 'Esa y todas las que siguen', [baja ? `Desde el ${bnLarga(F).toLowerCase()} no se da más. Las anteriores quedan.` : `Desde el ${bnLarga(P.todas.N.desde).toLowerCase()}, ${h.mes ? 'todos los meses' : 'todas las semanas'}${P.todas.N.fin ? ` hasta el ${bnCorta(P.todas.N.fin)}` : ''}. Las anteriores quedan igual.`, gente(todos)], baja ? '' : av(P.todas))}
     <div class="bn-rojo bn-err" id="bnErrEd"></div>
     <div class="modal-actions"><button type="button" class="btn" data-atras>Volver</button><button type="button" class="btn ${baja?'btn-eliminar':'btn-primary'}" data-okalc>${baja ? 'Cancelar clase' : 'Guardar'}</button></div>`;
 }
@@ -767,19 +777,21 @@ function bnNuevaClase(){
   document.getElementById('bnVent').innerHTML = `<h2>Nueva clase, oficio o taller</h2><div class="modal-sub"></div>
     <div class="field"><label>Nombre</label><input type="text" id="bnN" autocomplete="off" placeholder="Ej: INMERSION AL ASHTANGA"></div>
     <div class="row2"><div class="field"><label>Con qué pack se usa</label><select id="bnNA">${Object.keys(BN_AREAS).map(a=> `<option>${a}</option>`).join('')}</select></div><div class="field"><label>Profesor</label><div class="ac-wrap"><input type="text" id="bnNP" autocomplete="off" placeholder="Escribí para buscar…"></div></div></div>
-    <div class="row2"><div class="field"><label>Fecha</label><input type="date" id="bnNF" value="${bnDia>=hoyISO()?bnDia:hoyISO()}"></div><div class="field"><label>Se repite</label><select id="bnNR"><option value="">Solo ese día</option><option value="s">Todas las semanas</option></select></div></div>
+    <div class="row2"><div class="field"><label>Fecha</label><input type="date" id="bnNF" value="${bnDia>=hoyISO()?bnDia:hoyISO()}"></div><div class="field"><label>Se repite</label><select id="bnNR"><option value="">Solo ese día</option><option value="s">Todas las semanas</option><option value="m">Una vez por mes</option></select></div></div>
     <div class="row2"><div class="field"><label>Desde</label><input type="text" id="bnNH" placeholder="18:30" autocomplete="off"></div><div class="field"><label>Hasta</label><input type="text" id="bnNT" placeholder="20:00" autocomplete="off"></div><div class="field"><label>Cupo</label><input type="number" id="bnNC" min="1" max="60" value="12"></div></div>
     <div class="modal-actions"><button type="button" class="btn" data-cerrar>Cancelar</button><button type="button" class="btn btn-primary" data-crear>Crear</button></div>`;
   attachAutocomplete(document.getElementById('bnNP'), ()=> [...new Set([...bnProfes(), ...profesionalesFullList.map(p=> p.nombre)])].filter(Boolean).sort());
-  bnOv().classList.add('show');
+  bnOv().classList.add('show'); bnTxtMes();
 }
+// "Una vez por mes (el 1er sábado)", según la fecha elegida
+function bnTxtMes(){ const f = document.getElementById('bnNF').value, o = document.querySelector('#bnNR [value=m]'); if(o) o.textContent = 'Una vez por mes' + (f ? ` (el ${BN_ORD[bnOrdDe(f)].toLowerCase()} ${BN_SEM[bnF(f).getDay()].toLowerCase()})` : ''); }
 async function bnCrearClase(){
   const v = id=> document.getElementById(id).value.trim(), hr = bnHr;
   const clase = mayus(v('bnN')), area = v('bnNA'), prof = mayus(v('bnNP')), f = v('bnNF'), hora = hr(v('bnNH')), hasta = hr(v('bnNT')), cupo = Math.max(1, Math.floor(+v('bnNC'))||12);
   if(!clase || !prof || !f || !hora || !hasta){ alert('Completá nombre, profesor, fecha y horario (ej. 18:30).'); return; }
   if(hasta<=hora){ alert('El horario de fin tiene que ser posterior al de inicio.'); return; }
   await bnHacer(async ()=>{
-    const semanal = v('bnNR')==='s', D = semanal ? await bnDesdeDocs(f) : {}, N = {dia:bnF(f).getDay(), hora, hasta, clase, prof, area, cupo, desde:f, fin: semanal ? '' : f};
+    const semanal = v('bnNR')!=='', D = semanal ? await bnDesdeDocs(f) : {}, N = {dia:bnF(f).getDay(), hora, hasta, clase, prof, area, cupo, desde:f, fin: semanal ? '' : f, ...(v('bnNR')==='m' ? {mes:bnOrdDe(f)} : {})};
     if(!semanal) (await db.collection('bienClases').where('fechaISO','==',f).get()).docs.forEach(d=> D[d.id] = {cid:d.id, ...d.data()});
     let ch; if(semanal) ch = bnChoques(N, D);
     else { const l = bnClasesDe(f, D), viv = l.filter(c=> !c.cancelada); ch = {ya: l.some(c=> c.cid===bnCid(f, hora, clase)), pisa: viv.filter(c=> bnPisa(c, N)).map(c=> `${c.clase} (${bnRango(c)})`)}; }
@@ -842,7 +854,7 @@ document.getElementById('bnTabsProf').addEventListener('click', e=>{ const b = e
     else if('volverdia' in d) bnAbrir({cid:bnV.dia});
     else if('okdia' in d) bnGuardarDia();
     else if('bajahor' in d){ bnV.baja = true; bnV.v = {...bnV.h}; bnPintarAlcance(); }
-    else if('seguir' in d){ const v = bnLeerEd(); if(!v) return; if(['clase','prof','dia','hora','hasta','cupo'].every(k=> v[k]===bnV.h[k])) return bnErrEd('No cambiaste nada.'); bnV.v = v; bnV.baja = false; bnPintarAlcance(); }
+    else if('seguir' in d){ const v = bnLeerEd(); if(!v) return; if(['clase','prof','dia','mes','hora','hasta','cupo'].every(k=> v[k]===bnV.h[k])) return bnErrEd('No cambiaste nada.'); bnV.v = v; bnV.baja = false; bnPintarAlcance(); }
     else if('atras' in d) bnPintarEdHor();
     else if('okalc' in d) bnGuardarAlcance();
     else if('nuevopac' in d){ const cid = bnV.cid, esc = $('bnPac').value.trim(); window.pfAlCrear = n=> bnAbrir({cid, al:n}); abrirFichaPaciente(null); const [ap, ...no] = esc.split(','); $('pfApellido').value = (ap||'').trim(); if(no.length) $('pfNombreIn').value = no.join(',').trim(); }
@@ -866,6 +878,6 @@ document.getElementById('bnTabsProf').addEventListener('click', e=>{ const b = e
     else if('pacficha' in d){ const n = bnV.pac; bnCerrar(); abrirFichaPacientePorNombre(n); }
   });
   w.addEventListener('input', e=>{ if(e.target.dataset.pr && bnV && bnV.pr){ bnV.pr[e.target.dataset.pr] = e.target.value; bnErrPr(); bnPruebaYa(); return; } if(e.target.id==='bnPac' && bnV && e.target.value!==bnV.al){ bnV.al = null; bnV.pr = null; bnV.prueba = false; bnPintarConf(); } });
-  w.addEventListener('change', e=>{ const t = e.target; if(!bnV || !bnV.edc) return; if(t.id==='bnF'){ bnV.F = t.value; bnPintarAlcance(); } else if(t.name==='bnAlc'){ bnV.alc = t.value; bnErrEd(''); } });
+  w.addEventListener('change', e=>{ const t = e.target; if(t.id==='bnNF' && bnV && bnV.nueva) return bnTxtMes(); if(!bnV || !bnV.edc) return; if(t.id==='bnF'){ bnV.F = t.value; bnPintarAlcance(); } else if(t.name==='bnAlc'){ bnV.alc = t.value; bnErrEd(''); } });
   w.addEventListener('keydown', e=>{ if(e.key==='Enter' && e.target.id==='bnNotaTxt'){ e.preventDefault(); w.querySelector('[data-notaok]').click(); } });
 })();
