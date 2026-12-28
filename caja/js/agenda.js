@@ -762,7 +762,7 @@ function agRenderOcup(){
         const E = agEstilo(b);
         let span = 1; while(celda[`${w}|${c}|${f+span}`]===b) span++;
         const k = agOcPintados.push({...b, _src:'plan', _sem:s, _w:w}) - 1;
-        tds += `<td rowspan="${span}" class="${c==='C2'?'c2':''}" data-k="${k}" style="background:${E.bg};color:${E.fg}" title="${agEsc(agEtiqueta(b))}"><span>${agEsc(b.p)}</span>${b.e?`<em>${agEsc(b.e)}</em>`:''}<small>${agHoraTxt(b.d)}–${agHoraTxt(b.h)}</small></td>`;
+        tds += `<td rowspan="${span}" class="${c==='C2'?'c2':''}" data-k="${k}" style="background:${E.bg};color:${E.fg}" title="${agEsc(agEtiqueta(b))}"><span>${b.p.split(',').map(x=> agEsc(x.trim())).filter(Boolean).join('<br>')}</span>${b.e?`<em>${agEsc(b.e)}</em>`:''}<small>${agHoraTxt(b.d)}–${agHoraTxt(b.h)}</small></td>`;
       });
       filas += `<tr><th>${min/60}</th>${tds}</tr>`;
     }

@@ -2223,7 +2223,7 @@ body.fede-nav-on #agSubTabs{padding:2px;border-radius:9px;}
 .ag-oc-cab{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;}
 .ag-oc-cab b{font-size:13px;} .ag-oc-cab span{font-size:10.5px;color:var(--muted);font-weight:600;}
 .ag-oc-scroll{overflow-x:auto;}
-.ag-oc-tab{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9px;min-width:640px;}
+.ag-oc-tab{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9px;min-width:900px;}
 .ag-oc-tab th{font-weight:700;color:#5c5444;padding:2px;font-size:9.5px;}
 .ag-oc-tab thead th small{display:block;font-weight:500;color:var(--muted);font-size:8.5px;}
 .ag-oc-tab thead tr.sub th{font-size:8.5px;color:var(--muted);}
