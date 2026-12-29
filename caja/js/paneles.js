@@ -1266,6 +1266,7 @@ function filaConceptoHTML(c, esNueva, pos, total){
         <select class="cc-mon"><option value="$" ${c.valorMoneda!=='USD'?'selected':''}>$</option><option value="USD" ${c.valorMoneda==='USD'?'selected':''}>USD</option></select>
         <input type="text" class="cc-valor" inputmode="numeric" value="${c.valor ? Number(c.valor).toLocaleString('es-AR') : ''}" placeholder="Precio" oninput="formatearInputMonto(this)">
       </span>`}
+      ${esNueva ? '' : `<button type="button" class="btn-hist-fila" data-hist="${c.id}" title="Historial de precios"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/></svg></button>`}
       ${esNueva ? `<button class="btn-eliminar-fila" data-quitar-nuevo="${c.tmp}" title="Quitar">✕</button>` : `<button class="btn-eliminar-fila" onclick="eliminarConceptoFila(this)" title="Eliminar">✕</button>`}
     </div>`;
 }
@@ -1295,6 +1296,7 @@ function renderConceptosBusqueda(){
     </div></div>`;
   cont.querySelectorAll('.lp-area').forEach(b=> b.onclick = ()=>{ lpArea = b.dataset.area; mostrarNuevoConcepto = false; renderConceptosBusqueda(); cont.querySelector('.lp-items').scrollTop = 0; });
   document.getElementById('lpAgregar').onclick = ()=>{ mostrarNuevoConcepto = true; renderConceptosBusqueda(); const n = cont.querySelector('.lp-items .lp-fila.nuevo .lp-nom'); if(n) n.focus(); };
+  cont.querySelectorAll('[data-hist]').forEach(b=> b.onclick = ()=> lpVerHistorial(b.dataset.hist));
   cont.querySelectorAll('[data-quitar-nuevo]').forEach(b=> b.onclick = ()=>{ lpNuevos = lpNuevos.filter(n=> n.tmp!==b.dataset.quitarNuevo); renderConceptosBusqueda(); });
   // cada cambio queda pendiente hasta tocar "Guardar cambios"
   cont.querySelectorAll('.lp-items .lp-fila').forEach(f=>{
@@ -1380,6 +1382,14 @@ async function guardarListaPrecios(){
     cambios.forEach(([id, v])=>{
       const prof = Object.keys(CONCEPTOS).find(p=> (CONCEPTOS[p]||[]).some(c=> c.id===id)) || '';
       const precio = lpEsProducto(prof) ? {} : {valor: v.valor || firebase.firestore.FieldValue.delete(), valorMoneda: v.valor ? v.valorMoneda : firebase.firestore.FieldValue.delete()};
+      // historial de precios (29/12/2026): si cambió el valor queda "manual" con la fecha; la primera vez se guarda también el inicial
+      const o = (CONCEPTOS[prof]||[]).find(c=> c.id===id) || {};
+      if(!lpEsProducto(prof) && ((v.valor||null)!==(o.valor||null) || (v.valor && v.valorMoneda!==(o.valorMoneda||'$')))){
+        const hist = (o.hist||[]).slice();
+        if(!hist.length && o.valor) hist.push({t:'ini', v:o.valor, m:o.valorMoneda||'$'});
+        hist.push({t:'man', f:hoyISO(), v:v.valor||null, m:v.valorMoneda||'$', por:currentUser.nombre});
+        precio.hist = hist;
+      }
       lote.update(db.collection('conceptos').doc(id), {concepto: v.concepto.trim(), tipo: v.tipo, caja: v.caja||'chica', detObligatorio: v.detObligatorio || esOtros(v.concepto), ...precio});
     });
     nuevos.forEach(n=>{
@@ -1406,6 +1416,36 @@ async function guardarListaPrecios(){
   renderConceptosBusqueda();
 }
 document.getElementById('lpGuardar').onclick = guardarListaPrecios;
+/* Historial de precios de un ítem (29/12/2026): Inicial / aumentos generales por mes ("Enero 2027") / cambios a mano con su fecha (15/01/27).
+   Tratamientos: conceptos.hist [{t:'ini'|'aum'|'man', v, m, mes?, f?}]. Productos: el historial de Productos › Stock (cremas/_stock hist) */
+const LP_AUMENTOS = ['2027-01'];   // meses de aumento general: en productos, el precio "desde el 1° de ese mes" se muestra con el nombre del mes
+function lpVerHistorial(id){
+  const prof = Object.keys(CONCEPTOS).find(p=> (CONCEPTOS[p]||[]).some(c=> c.id===id)); if(!prof) return;
+  const c = CONCEPTOS[prof].find(x=> x.id===id);
+  const mesTxt = ym=> { const [y,m] = ym.split('-'); return `${MESES[+m-1]} ${y}`; };
+  const fTxt = f=> { const [y,m,d] = f.split('-'); return `${d}/${m}/${y.slice(2)}`; };
+  const plata = (v, m)=> v==null || v==='' ? '—' : (m==='USD' ? 'USD ' + Number(v).toLocaleString('es-AR', {maximumFractionDigits:2}) : fmtPesos(Number(v)));
+  let filas = [];
+  if(lpEsProducto(prof)){
+    const k = lpClaveProd(c), st = cremasStock[k] || {}, usd = tipoProductoCrema(prof)==='crema';
+    const h = Array.isArray(st.hist) && st.hist.length ? st.hist : (st.venta!=null ? [{desde:'0000-00-00', venta: st.venta}] : []);
+    let ant = null;
+    h.forEach(x=>{ if(x.venta===ant || x.venta==='' || x.venta==null) return; ant = x.venta;
+      const lbl = x.desde==='0000-00-00' ? 'Inicial' : (x.desde.endsWith('-01') && LP_AUMENTOS.includes(x.desde.slice(0,7)) ? mesTxt(x.desde.slice(0,7)) : fTxt(x.desde));
+      filas.push([lbl, plata(x.venta, usd ? 'USD' : '$')]); });
+  } else {
+    (c.hist||[]).forEach(x=> filas.push([x.t==='ini' ? 'Inicial' : x.t==='aum' ? mesTxt(x.mes) : fTxt(x.f), plata(x.v, x.m)]));
+    if(!filas.length && c.valor) filas.push(['Inicial', plata(c.valor, c.valorMoneda)]);
+  }
+  let ov = document.getElementById('overlayLpHist');
+  if(!ov){ ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'overlayLpHist'; document.body.appendChild(ov);
+    ov.addEventListener('click', e=>{ if(e.target===ov || e.target.closest('[data-cerrar]')) ov.classList.remove('show'); }); }
+  ov.innerHTML = `<div class="modal lp-hist-modal"><button class="close-x" data-cerrar>✕</button><h2>Historial de precios</h2>
+    <div class="modal-sub">${escHtml(prof)} · ${escHtml(c.concepto)}</div>
+    ${filas.length ? `<div class="lp-hist">${filas.map(([a,b])=> `<div class="lp-hist-f"><span>${escHtml(a)}</span><b>${escHtml(b)}</b></div>`).join('')}</div>` : '<div class="empty-state">Todavía no tiene precio cargado.</div>'}
+    <div class="modal-actions"><button class="btn" data-cerrar style="margin-left:auto;">Cerrar</button></div></div>`;
+  ov.classList.add('show');
+}
 // Arrastrar con los puntitos: la fila sigue al dedo / mouse y al soltar queda ahí (se guarda el orden de toda el área)
 function lpArrastrar(e){
   if(e.button!==undefined && e.button!==0) return;
