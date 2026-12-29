@@ -46,7 +46,9 @@ function agEstilo(b){
   const c = AG_PALETA[h % AG_PALETA.length];
   return {c, bg:c, fg:'#fff'};
 }
-const agEtiqueta = b=> b.p + (b.e ? ' · ' + b.e : '');
+// (29/12/2026) "bonificado" / "bon." es solo para Ocupación: en la agenda no se muestra
+const agEsBonif = e=> /^bon(\.|ificad[oa]s?)?$/i.test(String(e||'').trim());
+const agEtiqueta = (b, ocup)=> b.p + (b.e && (ocup || !agEsBonif(b.e)) ? ' · ' + b.e : '');
 
 /* ---------- fechas ---------- */
 function agHHMM(min){ return `${String(Math.floor(min/60)).padStart(2,'0')}:${String(min%60).padStart(2,'0')}`; }
@@ -795,7 +797,7 @@ function agRenderOcup(){
         const E = agEstilo(b);
         let span = 1; while(celda[`${w}|${c}|${f+span}`]===b) span++;
         const k = agOcPintados.push({...b, _src:'plan', _sem:s, _w:w}) - 1;
-        tds += `<td rowspan="${span}" class="${c==='C2'?'c2':''}" data-k="${k}" style="background:${E.bg};color:${E.fg}" title="${agEsc(agEtiqueta(b))}"><span>${b.p.split(',').map(x=> agEsc(x.trim())).filter(Boolean).join('<br>')}</span>${b.e?`<em>${agEsc(b.e)}</em>`:''}<small>${agHoraTxt(b.d)}–${agHoraTxt(b.h)}</small></td>`;
+        tds += `<td rowspan="${span}" class="${c==='C2'?'c2':''}" data-k="${k}" style="background:${E.bg};color:${E.fg}" title="${agEsc(agEtiqueta(b, true))}"><span>${b.p.split(',').map(x=> agEsc(x.trim())).filter(Boolean).join('<br>')}</span>${b.e?`<em>${agEsc(b.e)}</em>`:''}<small>${agHoraTxt(b.d)}–${agHoraTxt(b.h)}</small></td>`;
       });
       filas += `<tr><th>${min/60}</th>${tds}</tr>`;
     }
