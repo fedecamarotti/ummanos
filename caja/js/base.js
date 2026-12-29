@@ -42,7 +42,7 @@ document.querySelectorAll('i[data-ico]').forEach(el=> el.outerHTML = ico(el.data
 
 /* ---- Lista de descuentos (editable por administradores en Menú → Descuentos).
    Se guarda en presupuestos/_descuentos (colección que ya existe: no hace falta cambiar las reglas). */
-const DESC_INICIALES = [{n:'EFECTIVO', p:10}, {n:'PROTOCOLO + DE 1 SESION', p:20}, {n:'JORNADA DE TRATAMIENTOS', p:20}, {n:'UMMANOS', p:40}, {n:'FAMILIA', p:40}];
+const DESC_INICIALES = [{n:'EFECTIVO', p:10}, {n:'EFECTIVO', p:20}, {n:'EFECTIVO', p:30}, {n:'MIEMBROS', p:10}, {n:'JORNADA DE TRATAMIENTOS', p:20}, {n:'PROTOCOLO COMPLETO', p:20}, {n:'FAMILIA / UMMANOS', p:40}];   // 29/12/2026 (igual a presupuestos/_descuentos)
 let descuentosLista = DESC_INICIALES.slice();
 const DESC_VICTORIA = [{n:'20% jornada de tratamientos', p:20}, {n:'40% ummanos / familia', p:40}];
 const descEtiqueta = d=> `${d.n.charAt(0) + d.n.slice(1).toLowerCase()} ${d.p}%`;
