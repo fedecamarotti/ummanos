@@ -3010,3 +3010,14 @@ body.tipo-v2 .modal label.bn-op{display:flex;align-items:center;gap:7px;font-siz
 .lp-hist-f span{color:#6f664f;}
 .lp-hist-f b{font-size:14px;}
 .lp-hist-f:last-child b{color:var(--text);}
+
+/* Liquidaciones: historial de valores de alquiler (29/12/2026) */
+.lq-tabs-der{gap:3px;}
+.lq-alq-modal{max-width:460px;}
+.lq-alq-per{margin-top:14px;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:#fffdf7;}
+.lq-alq-per.act{border-color:#b9a77a;background:#fbf6e8;}
+.lq-alq-tit{font-weight:700;font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:6px;color:#5a4f3a;}
+.lq-alq-t{width:100%;border-collapse:collapse;font-size:13px;}
+.lq-alq-t th{font-size:11px;font-weight:600;color:#8a7f6a;text-align:right;padding:3px 4px;}
+.lq-alq-t td{padding:5px 4px;border-top:1px solid #eee6d2;text-align:right;white-space:nowrap;}
+.lq-alq-t td:first-child,.lq-alq-t th:first-child{text-align:left;}

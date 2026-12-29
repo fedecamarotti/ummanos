@@ -51,8 +51,15 @@ const LQ_BU_TODOS = ['alq','extra','insumos','harmony','honorarios','gelesCosto'
 const LQ_BP_TODOS = ['sueldo','sueldoAdm','honGaby','honVictoria','clases','taller','grupo','jornada','asist','supl','pctSuero','gelesCostoP','gelesPctP','resPat','orientacion','horas','bonus','supPx','otroP'];
 const LQ_GRUPOS = [['consultorio','Consultorios'], ['profesor','Profesores y talleres'], ['personal','Personal']];
 // Valor hora de consultorio: turnos cortos / jornadas de 8 h o más / Consultorio 03 (psicología)
-const LQ_VH = {corto:30250, largo:27500, c03:16500};
-const lqValorHora = (consul, horas)=> consul==='03' ? LQ_VH.c03 : (Number(horas) >= 8 ? LQ_VH.largo : LQ_VH.corto);
+// Historial de valores de alquiler (29/12/2026): desde = período del alquiler (YYYY-MM). corto = 1 bloque, largo = 2 / 3 bloques (8 h o más)
+// bib / salon: alquiler por hora (solo informativo, se ve en el historial)
+const LQ_VH_HIST = [
+  {desde:'0000-00', corto:30250, largo:27500, c03:16500, c03largo:null, bib:null, salon:null},
+  {desde:'2027-01', corto:35000, largo:30000, c03:18000, c03largo:null, bib:250000, salon:250000},
+];
+const lqVH = periodo=> LQ_VH_HIST.filter(h=> h.desde <= String(periodo || hoyISO().slice(0,7))).pop() || LQ_VH_HIST[0];
+const LQ_VH = LQ_VH_HIST[0];
+const lqValorHora = (consul, horas, periodo)=>{ const v = lqVH(periodo); return consul==='03' ? v.c03 : (Number(horas) >= 8 ? v.largo : v.corto); };
 const LQ_DIAS = ['LUNES','MARTES','MIERCOLES','JUEVES','VIERNES','SABADO'];
 
 /* ---------- Históricos de las planillas (enero a octubre/noviembre 2026) ---------- */
@@ -570,7 +577,7 @@ function lqNueva(nombre, mes){
     liq.ummana = (ant.ummana||[]).filter(it=> it.cat==='alq' && !/EXTRA/.test(it.c||'') && !/\d{1,2}\/\d{1,2}/.test(it.dia||'')).map(it=>{
       // veces = cuántas veces cae ese día de la semana en el mes del alquiler; veces, horas y valor quedan como sugeridos (en gris) hasta confirmarlos
       const v = lqVecesDia(it.dia, liq.periodo);
-      return {...it, ...(v ? {veces: v} : {}), sug: {veces:1, horas:1, val:1}};
+      return {...it, ...(v ? {veces: v} : {}), ...(it.valManual ? {} : {val: lqValorHora(it.consul, it.horas, liq.periodo)}), sug: {veces:1, horas:1, val:1}};
     });
     liq.prof = (ant.prof||[]).filter(it=> it.fijo && !lqHonDe(nombre, 'prof', it)).map(it=> ({...it}));
     liq._copiado = ant.mes;
@@ -800,7 +807,7 @@ lqEditorEl.addEventListener('input', e=>{
     else { const v = lqNum(el.value); it[f] = v || ''; if(f!=='horas') el.value = v ? v.toLocaleString('es-AR') : ''; }
     if(it.cat==='alq'){
       it.c = `CONSUL ${it.consul||'01'} · ${it.dia||''}`.trim();
-      if((f==='horas' || f==='dia') && !it.valManual) it.val = lqValorHora(it.consul, it.horas);
+      if((f==='horas' || f==='dia') && !it.valManual) it.val = lqValorHora(it.consul, it.horas, lqEd.periodo);
       if(f==='val') it.valManual = true;
       if(f!=='val'){ const vi = fila.querySelector('[data-f="val"]'); vi.value = Number(it.val) ? Number(it.val).toLocaleString('es-AR') : ''; }
     }
@@ -839,12 +846,16 @@ lqEditorEl.addEventListener('change', e=>{
     lqEd.persona = nombre; if(p){ lqEd.area = p.area; lqEd.periodo = lqPeriodo(p, lqEd.mes); }
     lqRenderEditor(); return;
   }
-  if(el.id==='lqMesSel'){ const p = lqPersona(lqEd.persona); lqEd.mes = el.value; lqEd.periodo = lqPeriodo(p, el.value); lqMantRefrescar(); lqJorRefrescar(); lqRenderEditor(); return; }
-  if(el.id==='lqPeriodo'){ lqEd.periodo = el.value; if(lqMantRefrescar()) lqRenderEditor(); return; }
+  if(el.id==='lqMesSel'){ const p = lqPersona(lqEd.persona); lqEd.mes = el.value; lqEd.periodo = lqPeriodo(p, el.value); lqAlqRevalorar(); lqMantRefrescar(); lqJorRefrescar(); lqRenderEditor(); return; }
+  if(el.id==='lqPeriodo'){
+    lqEd.periodo = el.value;
+    // valor hora del alquiler según el período (los cargados a mano no se tocan)
+    const cambio = lqAlqRevalorar();
+    if(lqMantRefrescar() || cambio) lqRenderEditor(); return; }
   if(el.id==='lqLista'){ lqEd.lista = el.checked; return; }
   if(el.classList.contains('lq-consul')){
     const fila = el.closest('.lq-fila'); const it = lqEd[fila.dataset.lado][+fila.dataset.i];
-    it.consul = el.value; it.c = `CONSUL ${it.consul} · ${it.dia||''}`.trim(); if(!it.valManual) it.val = lqValorHora(it.consul, it.horas);
+    it.consul = el.value; it.c = `CONSUL ${it.consul} · ${it.dia||''}`.trim(); if(!it.valManual) it.val = lqValorHora(it.consul, it.horas, lqEd.periodo);
     fila.querySelector('[data-f="val"]').value = Number(it.val).toLocaleString('es-AR'); lqRecalc(); return;
   }
   if(el.id==='lqArchivo' && el.files[0]){ lqImportarMomoyoga(el.files[0]); el.value = ''; }
@@ -884,6 +895,12 @@ function lqJorRefrescar(){
   lqEd.jorIds = []; lqSyncJornada(lqEd);
 }
 // Mantenimiento, liquidación nueva: al cambiar el mes se vuelven a poner los martes, jueves y sábados de ese período
+// Valor hora de los alquileres según el período de la liquidación (los cargados a mano no se tocan)
+function lqAlqRevalorar(){
+  let cambio = false;
+  (lqEd.ummana||[]).forEach(it=>{ if(it.cat==='alq' && !it.valManual){ const v = lqValorHora(it.consul, it.horas, lqEd.periodo); if(v!==it.val){ it.val = v; cambio = true; } } });
+  return cambio;
+}
 function lqMantRefrescar(){
   const p = lqPersona(lqEd.persona), a = lqEd.anexos.find(x=> x.tipo==='horas' && x.porDia);
   if(lqEd.id || !a || !p || !/MANTEN/.test(p.area)) return false;
@@ -899,8 +916,8 @@ function lqQuitarAnexo(ai){
 function lqAgregar(tipo){
   const l = lqEd;
   const nuevoAnexo = (a, concepto)=>{ l.anexos.push(a); l.prof.push({c: concepto, anexo: l.anexos.length-1, cat: a.tipo==='horas' ? 'sueldo' : a.tipo==='asist' ? 'otro' : 'clases'}); lqRenderEditor(); };
-  if(tipo==='alq')     l.ummana.push({cat:'alq', consul:'01', dia:'', veces:'', horas:'', val:LQ_VH.corto, c:'CONSUL 01'});
-  if(tipo==='extra')   l.ummana.push({cat:'alq', consul:'01', dia:'HORA EXTRA ', veces:'', horas:1, val:LQ_VH.corto, c:'CONSUL 01 · HORA EXTRA'});
+  if(tipo==='alq')     l.ummana.push({cat:'alq', consul:'01', dia:'', veces:'', horas:'', val:lqVH(l.periodo).corto, c:'CONSUL 01'});
+  if(tipo==='extra')   l.ummana.push({cat:'alq', consul:'01', dia:'HORA EXTRA ', veces:'', horas:1, val:lqVH(l.periodo).corto, c:'CONSUL 01 · HORA EXTRA'});
   if(tipo==='insumos') l.ummana.push({c:'INSUMOS SUEROTERAPIA ', imp:''});
   if(tipo==='harmony') l.ummana.push({c:'LIQUIDACION HARMONY 26%', imp:''});
   if(tipo==='honorarios' || tipo==='honGaby' || tipo==='honVictoria'){
@@ -1450,3 +1467,22 @@ function lqSaldar(l){
     }catch(e){ btn.disabled = false; err.textContent = 'No se pudo guardar: ' + e.message; }
   });
 }
+
+/* ---------- Historial de valores de alquiler (botón a la izquierda de "Horas secretaría") — 29/12/2026 ----------
+   Consultorios médicos y psicología: 1 bloque / 2 o 3 bloques (valor hora). Biblioteca y salón: por hora. */
+document.getElementById('lqAlqHistBtn').onclick = ()=>{
+  let ov = document.getElementById('overlayLqAlq');
+  if(!ov){ ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'overlayLqAlq'; document.body.appendChild(ov); }
+  const p$ = v=> v==null ? '—' : lq$(v);
+  const cuando = d=> d==='0000-00' ? 'Inicial' : `${MESES[+d.split('-')[1]-1]} ${d.split('-')[0]}`;
+  const filas = [['Consultorios médicos', h=> h.corto, h=> h.largo], ['Psicología', h=> h.c03, h=> h.c03largo], ['Biblioteca (por hora)', h=> h.bib, null], ['Salón (por hora)', h=> h.salon, null]];
+  const actual = lqVH(hoyISO().slice(0,7));
+  ov.innerHTML = `<div class="modal lp-hist-modal lq-alq-modal"><button class="close-x" data-cerrar>✕</button><h2>Valores de alquiler</h2>
+    <div class="modal-sub">Valor por hora · 1 bloque = hasta 4 h</div>
+    ${LQ_VH_HIST.slice().reverse().map(h=> `<div class="lq-alq-per${h===actual ? ' act' : ''}"><div class="lq-alq-tit">${escHtml(cuando(h.desde))}${h===actual ? ' · vigente' : ''}</div>
+      <table class="lq-alq-t"><thead><tr><th></th><th>1 bloque</th><th>2 / 3 bloques</th></tr></thead><tbody>
+      ${filas.map(([n,a,b])=> `<tr><td>${n}</td><td>${p$(a(h))}</td><td>${b ? p$(b(h)) : '—'}</td></tr>`).join('')}</tbody></table></div>`).join('')}
+  </div>`;
+  ov.classList.add('show');
+  ov.onclick = e=>{ if(e.target===ov || e.target.closest('[data-cerrar]')) ov.classList.remove('show'); };
+};

@@ -86,7 +86,8 @@ const bnProfes = ()=> [...new Set([...BN_PROFES, ...bnHorario().map(h=> h.prof)]
 function bnDefPack(prof, concepto){
   const c = mayus(concepto||'').trim(); let m, cred = 0, meses = 1, area = prof;
   if(/^SALDA DEUDA|^OTROS/.test(c)) return null;
-  if(/^PACK PROFES/.test(c)) cred = 12;
+  if((m = c.match(/^PACK PROFES (\d+)/))) cred = +m[1];   // desde enero 2027: PACK PROFES 20 CREDITOS
+  else if(/^PACK PROFES/.test(c)) cred = 12;
   else if((m = c.match(/^PACK (\d+) CLASES?\b/)) || (m = c.match(/^(\d+) CREDITOS?\b/)) || (m = c.match(/^(\d+) CLASES?\b/))) cred = +m[1];
   else if(/^MES\b.*1 VEZ/.test(c)) cred = 4;
   else if(/^MES\b.*2 VECES/.test(c)) cred = 8;
