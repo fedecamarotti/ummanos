@@ -1474,7 +1474,7 @@ document.getElementById('lqAlqHistBtn').onclick = ()=>{
   let ov = document.getElementById('overlayLqAlq');
   if(!ov){ ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'overlayLqAlq'; document.body.appendChild(ov); }
   const p$ = v=> v==null ? '—' : lq$(v);
-  const cuando = d=> d==='0000-00' ? 'Inicial' : `${MESES[+d.split('-')[1]-1]} ${d.split('-')[0]}`;
+  const cuando = d=> d==='0000-00' ? 'Hasta diciembre 2026' : `${MESES[+d.split('-')[1]-1]} ${d.split('-')[0]}`;
   const filas = [['Consultorios médicos', h=> h.corto, h=> h.largo], ['Psicología', h=> h.c03, h=> h.c03largo], ['Biblioteca (por hora)', h=> h.bib, null], ['Salón (por hora)', h=> h.salon, null]];
   const actual = lqVH(hoyISO().slice(0,7));
   ov.innerHTML = `<div class="modal lp-hist-modal lq-alq-modal"><button class="close-x" data-cerrar>✕</button><h2>Valores de alquiler</h2>
