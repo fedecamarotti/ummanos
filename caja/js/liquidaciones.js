@@ -303,6 +303,70 @@ async function lqSyncJornadaGuardadas(){
     }); }catch(e){ console.warn('No se pudieron sumar las jornadas a la liquidación', e); }
   }
 }
+/* ---------- Asistencia de Florencia Torres: sale de la jornada de Victoria del mismo mes (pedido de Fede 31/12/2026) ----------
+   Cada tratamiento de Victoria con asistente es una fila en la liquidación de Flor. Si Victoria se queda sin asistente en una fila,
+   o la borra, se va de la de Flor. Lo que Fede edita a mano en la de Flor se respeta (cada fila guarda en "base" lo último que vino
+   de Victoria) y lo que borra ahí no vuelve (asiIds). Se actualiza hasta que la de Flor está Saldada, aunque esté Lista. */
+const LQ_ASI_PERSONA = 'FLORENCIA TORRES', LQ_ASI_ITEM = 'ASISTENCIA JORNADA DE TRATAMIENTOS · VER ANEXO';
+function lqAsiDeVictoria(mes){
+  const v = lqTodas.find(l=> l.persona===LQ_JOR_PERSONA && l.mes===mes); if(!v) return null;
+  const vistos = {}, out = [];
+  (v.anexos||[]).filter(a=> a.tipo==='jornada').forEach(a=> (a.filas||[]).forEach(f=>{
+    let id = f.movId || f.rid || `${f.fecha||''}|${f.paciente||''}|${f.tto||''}`;
+    vistos[id] = (vistos[id]||0) + 1; if(vistos[id] > 1) id += '#' + vistos[id];
+    if(Number(f.asist) > 0 && (f.paciente || f.tto)) out.push({id, d:{fecha: f.fecha||'', paciente: f.paciente||'', tto: f.tto||'', fijo: Number(f.asist)}});
+  }));
+  return out;
+}
+function lqSyncAsist(liq){
+  if(!liq || liq.persona!==LQ_ASI_PERSONA || liq.saldada || !liq.mes || liq.mes < LQ_AUTO_DESDE) return false;
+  const vic = lqAsiDeVictoria(liq.mes); if(!vic) return false;
+  liq.anexos = liq.anexos || []; liq.prof = liq.prof || [];
+  let cambio = false, a = liq.anexos.find(x=> x.tipo==='asist');
+  const ids = new Set(liq.asiIds||[]), hay = new Set(vic.map(x=> x.id));
+  // se fueron de la jornada de Victoria (o quedaron sin asistente)
+  if(a){ const n = a.filas.length; a.filas = a.filas.filter(f=> !f.jorId || hay.has(f.jorId)); if(a.filas.length!==n) cambio = true; }
+  [...ids].forEach(id=>{ if(!hay.has(id)){ ids.delete(id); cambio = true; } });
+  vic.forEach(({id, d})=>{
+    const f = a && a.filas.find(x=> x.jorId===id);
+    if(f){ const b = f.base || {};
+      Object.keys(d).forEach(k=>{ if(b[k]===d[k]) return; if(f[k]===b[k]) f[k] = d[k]; cambio = true; });
+      f.base = {...d}; return; }
+    if(ids.has(id)) return;   // Fede la borró de la liquidación de Flor
+    if(!a){ a = {tipo:'asist', titulo:'DETALLE ASISTENCIA JORNADA DE TRATAMIENTOS', fijo: LQ_JOR_ASIST, filas:[]}; liq.anexos.push(a); }
+    a.filas.push({...d, jorId: id, base: {...d}}); ids.add(id); cambio = true;
+  });
+  const ai = a ? liq.anexos.indexOf(a) : -1;
+  if(a && a.filas.length && !liq.prof.some(it=> it.anexo===ai)){ liq.prof.unshift({c: LQ_ASI_ITEM, anexo: ai, cat:'otro'}); cambio = true; }
+  // sin ninguna asistencia: se saca el anexo y su renglón
+  if(a && !a.filas.length && cambio){
+    liq.anexos.splice(ai, 1);
+    ['ummana','prof'].forEach(l=>{ liq[l] = (liq[l]||[]).filter(it=> it.anexo!==ai); liq[l].forEach(it=>{ if(it.anexo!=null && it.anexo > ai) it.anexo--; }); });
+  }
+  if(cambio) liq.asiIds = [...ids];
+  return cambio;
+}
+async function lqSyncAsistGuardadas(){
+  for(const l of lqTodas.filter(x=> x.persona===LQ_ASI_PERSONA && !x.saldada)){
+    if((lqEd && lqEd.id===l.id) || !lqSyncAsist(JSON.parse(JSON.stringify(l)))) continue;
+    const ref = db.collection('liquidaciones').doc(l.id);
+    try{ await db.runTransaction(async tx=>{
+      const d = await tx.get(ref); if(!d.exists || d.data().eliminado) return;
+      const c = d.data(); if(!lqSyncAsist(c)) return;
+      const t = lqTotales(c);
+      tx.update(ref, {anexos: c.anexos, prof: c.prof, ummana: c.ummana || [], asiIds: c.asiIds || [], totU: t.totU, totP: t.totP, saldo: t.saldo});
+    }); }catch(e){ console.warn('No se pudo pasar la asistencia a la liquidación de Florencia', e); }
+  }
+}
+// Al guardar la de Victoria: si la de Flor ya está saldada no se toca, y se avisa si no coincide
+function lqAsiAvisarSaldada(l){
+  if(l.persona!==LQ_JOR_PERSONA || l.mes < LQ_AUTO_DESDE) return;
+  const f = lqTodas.find(x=> x.persona===LQ_ASI_PERSONA && x.mes===l.mes); if(!f || !f.saldada) return;
+  const c = {...JSON.parse(JSON.stringify(f)), saldada: false};
+  if(!lqSyncAsist(c)) return;
+  const a = lqTotales(f).totP, b = lqTotales(c).totP;
+  if(a!==b) ummAviso(`La liquidación de Florencia Torres ya está saldada y no se modificó: con estos cambios, la asistencia ${b > a ? 'sube' : 'baja'} ${lq$(Math.abs(b-a))}.`);
+}
 let lqJorUnsub = null;
 function lqSuscribirJornada(){
   if(lqJorUnsub) return;
@@ -366,7 +430,8 @@ function lqSuscribir(){
   lqSuscribirProductos(); lqSuscribirJornada();
   lqUnsub = db.collection('liquidaciones').onSnapshot(snap=>{
     lqTodas = snap.docs.filter(d=> !d.id.startsWith('_')).map(d=> ({id:d.id, ...d.data()})).filter(l=> !l.eliminado);
-    lqSyncAutoGuardadas(); lqSyncJornadaGuardadas();
+    lqSyncAutoGuardadas(); lqSyncJornadaGuardadas(); lqSyncAsistGuardadas();
+    if(lqEd && lqSyncAsist(lqEd)) lqRenderEditor();
     if(vistaActual==='liq' && !lqEd) lqRenderResumen();
     lqHsSincronizar();
     if(typeof estSincronizar==='function') estSincronizar();   // panel de los profesores: solo lee las saldadas
@@ -596,6 +661,7 @@ function lqNueva(nombre, mes){
   }
   if(mes >= LQ_AUTO_DESDE) lqHonClaves(nombre).forEach(k=> liq[lqHonLado(nombre)].push(lqHonItem(nombre, k, mes)));   // honorarios Fede
   lqSyncJornada(liq);   // jornada de tratamientos (Victoria), desde Movimientos
+  lqSyncAsist(liq);   // asistencia (Florencia), desde la jornada de Victoria
   lqSyncAuto(liq);   // ventas de libros, geles y suplementos del período
   return liq;
 }
@@ -612,7 +678,7 @@ function lqVecesDia(dia, mes){
 function lqAbrir(liq){
   liq.ummana = liq.ummana || []; liq.prof = liq.prof || []; liq.anexos = liq.anexos || [];
   lqEd = liq; lqEdOriginal = JSON.stringify(liq);
-  if(liq.id && [lqSyncJornada(liq), lqSyncAuto(liq)].some(Boolean)) lqEdOriginal = '';   // hay ventas o jornadas nuevas: queda para guardar
+  if(liq.id && [lqSyncJornada(liq), lqSyncAsist(liq), lqSyncAuto(liq)].some(Boolean)) lqEdOriginal = '';   // hay ventas o jornadas nuevas: queda para guardar
   // Mantenimiento cargado con el formato viejo (horas por fila): pasa al formato por días (se guarda al tocar Guardar)
   const pp = lqPersona(liq.persona);
   if(pp && /MANTEN/.test(pp.area) && !liq.saldada) liq.anexos.forEach((a, ai)=>{
@@ -698,7 +764,7 @@ function lqAnexoHTML(a, ai){
       <div class="lq-atot"><span>Total pagos <b>${lq$(tot.base)}</b></span>${pctIn('Ummana')}<span>Pago a Ummana <b>${lq$(tot.prof)}</b></span></div>`;
   }
   if(a.tipo==='asist'){
-    cuerpo = `<div class="lq-tw"><table class="lq-at"><thead><tr><th style="width:80px">Fecha</th><th>Paciente</th><th>Tratamiento</th><th style="width:120px">Fijo asist.</th><th style="width:30px"></th></tr></thead><tbody>
+    cuerpo = `${a.filas.some(f=> f.jorId) ? '<div class="lq-info">Se completa sola con las asistencias de la jornada de Victoria. Lo que edites acá se respeta.</div>' : ''}<div class="lq-tw"><table class="lq-at"><thead><tr><th style="width:80px">Fecha</th><th>Paciente</th><th>Tratamiento</th><th style="width:120px">Fijo asist.</th><th style="width:30px"></th></tr></thead><tbody>
       ${a.filas.map((f,fi)=> `<tr>
         <td><input type="text" class="c" data-fi="${fi}" data-k="fecha" value="${escHtml(f.fecha||'')}" placeholder="DD/MM"></td>
         <td><input type="text" data-fi="${fi}" data-k="paciente" value="${escHtml(f.paciente||'')}" placeholder="APELLIDO, NOMBRE">${(f.avisos||[]).map(x=> `<small class="lq-jor-av">${escHtml(x)}</small>`).join('')}</td>
@@ -890,6 +956,7 @@ lqEditorEl.addEventListener('click', async e=>{
 });
 // Victoria, liquidación nueva: al cambiar el mes se sacan las jornadas traídas y se ponen las del mes que corresponde
 function lqJorRefrescar(){
+  if(!lqEd.id && lqEd.persona===LQ_ASI_PERSONA){ lqEd.anexos.forEach(a=>{ if(a.tipo==='asist') a.filas = a.filas.filter(f=> !f.jorId); }); lqEd.asiIds = []; lqSyncAsist(lqEd); return; }
   if(lqEd.id || lqEd.persona!==LQ_JOR_PERSONA) return;
   lqEd.anexos.forEach(a=>{ if(a.tipo==='jornada') a.filas = a.filas.filter(f=> !f.movId); });
   lqEd.jorIds = []; lqSyncJornada(lqEd);
@@ -1014,6 +1081,8 @@ async function lqGuardar(){
   const id = l.id || lqDocId(l.mes, l.persona);
   if(l.id && (lqTodas.find(x=> x.id===id) || {}).saldada){ ummAviso('Esta liquidación está saldada: ya no se modifica. Si de verdad hay que cambiarla, primero quitale el tilde de saldada.'); return; }
   if(!l.id && lqTodas.some(x=> x.id===id)){ ummAviso(`${l.persona} ya tiene liquidación de ${lqMesLargo(l.mes).toLowerCase()}.`); return; }
+  // cada fila de jornada lleva un identificador fijo, para que la de Flor la siga aunque se edite
+  if(l.persona===LQ_JOR_PERSONA) l.anexos.filter(a=> a.tipo==='jornada').forEach(a=> a.filas.forEach(f=>{ if(!f.movId && !f.rid) f.rid = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }));
   const t = lqTotales(l);
   const datos = JSON.parse(JSON.stringify({...l, id: undefined, _copiado: undefined}));
   datos.persona = mayus(l.persona); datos.area = mayus(l.area||'');
@@ -1029,6 +1098,7 @@ async function lqGuardar(){
     await db.collection('liquidaciones').doc(id).set(datos);
     l.id = id; delete l._copiado; lqEdOriginal = JSON.stringify(l);
     btn.textContent = 'Guardado ✓'; setTimeout(()=>{ const b = document.getElementById('lqGuardar'); if(b) b.textContent = 'Guardar'; }, 1600);
+    lqAsiAvisarSaldada(datos);
     try{ await lqHonPropagar(JSON.parse(JSON.stringify(l)), antesGuardado); }
     catch(err){ ummAviso('La liquidación se guardó, pero no se pudo pasar el honorario a la otra: ' + err.message); }
   }catch(err){ ummAviso('No se pudo guardar: ' + err.message); }
