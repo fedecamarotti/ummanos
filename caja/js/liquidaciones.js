@@ -305,8 +305,8 @@ async function lqSyncJornadaGuardadas(){
 }
 /* ---------- Asistencia de Florencia Torres: sale de la jornada de Victoria del mismo mes (pedido de Fede 31/12/2026) ----------
    Cada tratamiento de Victoria con asistente es una fila en la liquidación de Flor. Si Victoria se queda sin asistente en una fila,
-   o la borra, se va de la de Flor. Lo que Fede edita a mano en la de Flor se respeta (cada fila guarda en "base" lo último que vino
-   de Victoria) y lo que borra ahí no vuelve (asiIds). Se actualiza hasta que la de Flor está Saldada, aunque esté Lista. */
+   o la borra, se va de la de Flor. Todo lo que se edita en la de Victoria pasa a la de Flor. Lo que Fede edita a mano en la de
+   Flor queda hasta que ese mismo dato se cambie en la de Victoria ("base" = lo último que vino de ahí); lo que borra ahí no vuelve (asiIds). Se actualiza hasta que la de Flor está Saldada, aunque esté Lista. */
 const LQ_ASI_PERSONA = 'FLORENCIA TORRES', LQ_ASI_ITEM = 'ASISTENCIA JORNADA DE TRATAMIENTOS · VER ANEXO';
 function lqAsiDeVictoria(mes){
   const v = lqTodas.find(l=> l.persona===LQ_JOR_PERSONA && l.mes===mes); if(!v) return null;
@@ -330,7 +330,7 @@ function lqSyncAsist(liq){
   vic.forEach(({id, d})=>{
     const f = a && a.filas.find(x=> x.jorId===id);
     if(f){ const b = f.base || {};
-      Object.keys(d).forEach(k=>{ if(b[k]===d[k]) return; if(f[k]===b[k]) f[k] = d[k]; cambio = true; });
+      Object.keys(d).forEach(k=>{ if(b[k]===d[k]) return; f[k] = d[k]; cambio = true; });
       f.base = {...d}; return; }
     if(ids.has(id)) return;   // Fede la borró de la liquidación de Flor
     if(!a){ a = {tipo:'asist', titulo:'DETALLE ASISTENCIA JORNADA DE TRATAMIENTOS', fijo: LQ_JOR_ASIST, filas:[]}; liq.anexos.push(a); }
@@ -764,7 +764,7 @@ function lqAnexoHTML(a, ai){
       <div class="lq-atot"><span>Total pagos <b>${lq$(tot.base)}</b></span>${pctIn('Ummana')}<span>Pago a Ummana <b>${lq$(tot.prof)}</b></span></div>`;
   }
   if(a.tipo==='asist'){
-    cuerpo = `${a.filas.some(f=> f.jorId) ? '<div class="lq-info">Se completa sola con las asistencias de la jornada de Victoria. Lo que edites acá se respeta.</div>' : ''}<div class="lq-tw"><table class="lq-at"><thead><tr><th style="width:80px">Fecha</th><th>Paciente</th><th>Tratamiento</th><th style="width:120px">Fijo asist.</th><th style="width:30px"></th></tr></thead><tbody>
+    cuerpo = `${a.filas.some(f=> f.jorId) ? '<div class="lq-info">Se completa sola con las asistencias de la jornada de Victoria. Lo que cambies allá se cambia acá.</div>' : ''}<div class="lq-tw"><table class="lq-at"><thead><tr><th style="width:80px">Fecha</th><th>Paciente</th><th>Tratamiento</th><th style="width:120px">Fijo asist.</th><th style="width:30px"></th></tr></thead><tbody>
       ${a.filas.map((f,fi)=> `<tr>
         <td><input type="text" class="c" data-fi="${fi}" data-k="fecha" value="${escHtml(f.fecha||'')}" placeholder="DD/MM"></td>
         <td><input type="text" data-fi="${fi}" data-k="paciente" value="${escHtml(f.paciente||'')}" placeholder="APELLIDO, NOMBRE">${(f.avisos||[]).map(x=> `<small class="lq-jor-av">${escHtml(x)}</small>`).join('')}</td>
